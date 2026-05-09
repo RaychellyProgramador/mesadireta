@@ -1,4 +1,7 @@
 
-// Este arquivo foi desativado para resolver conflitos de rota.
-// A rota principal agora está em /src/app/kitchen/page.tsx.
-export default function Page() { return null; }
+/**
+ * ARQUIVO DESATIVADO PARA RESOLVER CONFLITO DE ROTAS (Parallel Pages).
+ * A lógica principal reside em /src/app/kitchen/page.tsx.
+ */
+const DeactivatedPage = () => null;
+export default DeactivatedPage;
