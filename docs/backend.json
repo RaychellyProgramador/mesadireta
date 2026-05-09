@@ -8,20 +8,22 @@
       "properties": {
         "name": { "type": "string" },
         "slug": { "type": "string", "description": "Identificador único para URL/acesso" },
-        "ownerId": { "type": "string" },
+        "ownerId": { "type": "string", "description": "ID do usuário que criou a empresa" },
         "plan": { "type": "string", "enum": ["basic", "premium", "master"] },
-        "active": { "type": "boolean" },
+        "active": { "type": "boolean", "description": "Se a empresa pode acessar o sistema" },
         "createdAt": { "type": "number" },
+        "expiresAt": { "type": "number", "description": "Data de expiração do plano" },
         "settings": {
           "type": "object",
           "properties": {
             "logo": { "type": "string" },
             "themeColor": { "type": "string" },
-            "currency": { "type": "string", "default": "BRL" }
+            "currency": { "type": "string", "default": "BRL" },
+            "maxTables": { "type": "number", "default": 10 }
           }
         }
       },
-      "required": ["name", "slug", "ownerId"]
+      "required": ["name", "slug", "ownerId", "plan", "active"]
     },
     "User": {
       "title": "Usuário",
@@ -31,31 +33,22 @@
         "name": { "type": "string" },
         "email": { "type": "string", "format": "email" },
         "role": { "type": "string", "enum": ["admin", "waiter", "kitchen", "cashier", "master"] },
-        "companyId": { "type": "string", "description": "ID da empresa. Nulo para Master Admin." },
+        "companyId": { "type": "string", "description": "ID da empresa vinculada. Nulo para Master Admin." },
         "avatar": { "type": "string" },
-        "active": { "type": "boolean" }
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "number" }
       },
-      "required": ["name", "email", "role"]
-    },
-    "Product": {
-      "title": "Produto",
-      "type": "object",
-      "properties": {
-        "name": { "type": "string" },
-        "price": { "type": "number" },
-        "categoryId": { "type": "string" },
-        "available": { "type": "boolean" },
-        "description": { "type": "string" }
-      }
+      "required": ["name", "email", "role", "active"]
     },
     "SystemConfig": {
-      "title": "Configuração do Sistema",
-      "description": "Configurações globais controladas pelo Master Admin.",
+      "title": "Configuração Global",
+      "description": "Configurações controladas apenas pelo Master Admin.",
       "type": "object",
       "properties": {
         "maintenanceMode": { "type": "boolean" },
-        "allowedPlans": { "type": "array", "items": { "type": "string" } },
-        "supportEmail": { "type": "string" }
+        "announcement": { "type": "string", "description": "Aviso global para todas as empresas" },
+        "supportEmail": { "type": "string" },
+        "platformFee": { "type": "number", "description": "Taxa base da plataforma" }
       }
     }
   },
@@ -65,15 +58,11 @@
   "firestore": {
     "/companies/{companyId}": {
       "schema": "Company",
-      "description": "Documento principal de cada empresa cliente."
+      "description": "Empresas clientes do sistema."
     },
     "/users/{userId}": {
       "schema": "User",
-      "description": "Perfis de usuários. O Master Admin tem role 'master'."
-    },
-    "/companies/{companyId}/products/{productId}": {
-      "schema": "Product",
-      "description": "Produtos específicos de cada empresa."
+      "description": "Todos os usuários. Master Admins têm companyId null."
     },
     "/system/config": {
       "schema": "SystemConfig",
