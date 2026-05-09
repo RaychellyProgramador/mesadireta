@@ -50,6 +50,7 @@ function KitchenContent() {
 
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [loginEmail, setLoginEmail] = useState(searchParams.get('email') || '');
+  const [loginName, setLoginName] = useState(searchParams.get('name') || '');
   const [loginCode, setLoginCode] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   
@@ -119,7 +120,7 @@ function KitchenContent() {
       toast({ 
         variant: "destructive", 
         title: "Erro de Acesso", 
-        description: "E-mail ou código de acesso inválidos." 
+        description: "Código de acesso inválido para este colaborador." 
       });
     } finally {
       setIsLoggingIn(false);
@@ -183,18 +184,21 @@ function KitchenContent() {
             </DialogHeader>
             <form onSubmit={handleKitchenLogin} className="space-y-4 py-4">
               <div className="space-y-2">
-                <Label htmlFor="email" className="text-xs uppercase tracking-widest opacity-70">E-mail do Setor</Label>
+                <Label htmlFor="email" className="text-xs uppercase tracking-widest opacity-70">Nome do Colaborador</Label>
                 <Input 
                   id="email"
-                  type="email" 
-                  placeholder="cozinha@empresa.com"
-                  value={loginEmail}
-                  onChange={e => setLoginEmail(e.target.value)}
+                  type="text" 
+                  placeholder="Nome ou E-mail"
+                  value={loginName || loginEmail}
+                  onChange={e => {
+                    if (loginName) setLoginName('');
+                    setLoginEmail(e.target.value);
+                  }}
                   required
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="code" className="text-xs uppercase tracking-widest opacity-70">Código de Acesso (6 dígitos)</Label>
+                <Label htmlFor="code" className="text-xs uppercase tracking-widest opacity-70">Código (6 dígitos)</Label>
                 <div className="relative">
                   <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input 

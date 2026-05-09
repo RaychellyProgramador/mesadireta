@@ -137,8 +137,8 @@ export default function StaffManagementPage() {
 
   const copyAccessLink = (member: User) => {
     const baseUrl = window.location.origin;
-    // O link agora leva apenas o e-mail, forçando a inserção da senha via pop-up na cozinha
-    const link = `${baseUrl}/kitchen?email=${member.email}`;
+    // Link aprimorado passando nome e e-mail para o monitor
+    const link = `${baseUrl}/kitchen?email=${member.email}&name=${encodeURIComponent(member.name)}`;
     
     navigator.clipboard.writeText(link);
     setCopiedId(member.id);
