@@ -11,20 +11,29 @@
         "ownerId": { "type": "string" },
         "plan": { "type": "string", "enum": ["basic", "premium", "master"] },
         "active": { "type": "boolean" },
-        "createdAt": { "type": "number" }
+        "createdAt": { "type": "number" },
+        "settings": {
+          "type": "object",
+          "properties": {
+            "logo": { "type": "string" },
+            "themeColor": { "type": "string" },
+            "currency": { "type": "string", "default": "BRL" }
+          }
+        }
       },
       "required": ["name", "slug", "ownerId"]
     },
     "User": {
       "title": "Usuário",
-      "description": "Perfil de usuário vinculado a uma empresa.",
+      "description": "Perfil de usuário vinculado a uma empresa ou administrador global.",
       "type": "object",
       "properties": {
         "name": { "type": "string" },
         "email": { "type": "string", "format": "email" },
         "role": { "type": "string", "enum": ["admin", "waiter", "kitchen", "cashier", "master"] },
-        "companyId": { "type": "string", "description": "ID da empresa à qual este usuário pertence" },
-        "avatar": { "type": "string" }
+        "companyId": { "type": "string", "description": "ID da empresa. Nulo para Master Admin." },
+        "avatar": { "type": "string" },
+        "active": { "type": "boolean" }
       },
       "required": ["name", "email", "role"]
     },
@@ -35,17 +44,18 @@
         "name": { "type": "string" },
         "price": { "type": "number" },
         "categoryId": { "type": "string" },
-        "companyId": { "type": "string" },
-        "available": { "type": "boolean" }
+        "available": { "type": "boolean" },
+        "description": { "type": "string" }
       }
     },
-    "Table": {
-      "title": "Mesa",
+    "SystemConfig": {
+      "title": "Configuração do Sistema",
+      "description": "Configurações globais controladas pelo Master Admin.",
       "type": "object",
       "properties": {
-        "number": { "type": "number" },
-        "status": { "type": "string", "enum": ["available", "occupied", "billing", "cleaning"] },
-        "companyId": { "type": "string" }
+        "maintenanceMode": { "type": "boolean" },
+        "allowedPlans": { "type": "array", "items": { "type": "string" } },
+        "supportEmail": { "type": "string" }
       }
     }
   },
@@ -55,23 +65,19 @@
   "firestore": {
     "/companies/{companyId}": {
       "schema": "Company",
-      "description": "Documento principal da empresa"
+      "description": "Documento principal de cada empresa cliente."
     },
     "/users/{userId}": {
       "schema": "User",
-      "description": "Perfis de usuários globais vinculados a empresas"
+      "description": "Perfis de usuários. O Master Admin tem role 'master'."
     },
     "/companies/{companyId}/products/{productId}": {
       "schema": "Product",
-      "description": "Produtos específicos de uma empresa"
+      "description": "Produtos específicos de cada empresa."
     },
-    "/companies/{companyId}/tables/{tableId}": {
-      "schema": "Table",
-      "description": "Mesas de uma empresa"
-    },
-    "/companies/{companyId}/orders/{orderId}": {
-      "schema": "#/backend/entities/Order",
-      "description": "Pedidos realizados em uma empresa"
+    "/system/config": {
+      "schema": "SystemConfig",
+      "description": "Configurações globais do sistema Mesa Direta."
     }
   }
 }

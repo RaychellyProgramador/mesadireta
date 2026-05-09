@@ -6,8 +6,9 @@ export interface User {
   name: string;
   email: string;
   role: Role;
-  companyId?: string; // Nulo apenas para o Master Admin Global
+  companyId: string | null; // Nulo apenas para o Master Admin Global
   avatar?: string;
+  active: boolean;
 }
 
 export interface Company {
@@ -18,6 +19,11 @@ export interface Company {
   plan: 'basic' | 'premium' | 'master';
   active: boolean;
   createdAt: number;
+  settings?: {
+    logo?: string;
+    themeColor?: string;
+    currency?: string;
+  };
 }
 
 export interface Category {
@@ -75,4 +81,10 @@ export interface Order {
   total: number;
   createdAt: number;
   updatedAt: number;
+}
+
+export interface SystemConfig {
+  maintenanceMode: boolean;
+  allowedPlans: string[];
+  supportEmail: string;
 }
