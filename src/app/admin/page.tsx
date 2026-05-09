@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Building2, Search, Plus } from "lucide-react";
+import { Building2, Search, Plus, Power, ShieldAlert } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useCollection, useFirestore } from '@/firebase';
 import { collection, doc, updateDoc, query, orderBy } from 'firebase/firestore';
@@ -16,24 +16,27 @@ import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { cn } from '@/lib/utils';
 
 export default function MasterAdminPage() {
   const db = useFirestore();
   const [searchTerm, setSearchTerm] = useState('');
 
-  // Busca apenas as empresas
+  // Busca as empresas para o Master gerenciar
   const companiesQuery = db ? query(collection(db, 'companies'), orderBy('createdAt', 'desc')) : null;
-  const { data: companies, loading: loadingCompanies } = useCollection<Company>(companiesQuery);
+  const { data: companies, loading: loadingCompanies, error } = useCollection<Company>(companiesQuery);
 
   const handleToggleCompanyStatus = (company: Company) => {
     if (!db) return;
     const ref = doc(db, 'companies', company.id);
-    updateDoc(ref, { active: !company.active })
+    const newStatus = !company.active;
+    
+    updateDoc(ref, { active: newStatus })
       .catch(async (error) => {
         const permissionError = new FirestorePermissionError({
           path: ref.path,
           operation: 'update',
-          requestResourceData: { active: !company.active },
+          requestResourceData: { active: newStatus },
         });
         errorEmitter.emit('permission-error', permissionError);
       });
@@ -48,6 +51,16 @@ export default function MasterAdminPage() {
     <div className="min-h-screen bg-background pb-24 md:pt-20">
       <Navbar />
       <main className="container mx-auto p-4">
+        {error && (
+          <div className="mb-6 flex items-center gap-3 rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-destructive">
+            <ShieldAlert className="h-5 w-5" />
+            <div className="flex flex-col">
+              <span className="font-bold">Erro de Acesso</span>
+              <span className="text-sm">Você não tem permissão para visualizar a lista de empresas.</span>
+            </div>
+          </div>
+        )}
+
         <header className="mb-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
             <h1 className="font-headline text-3xl font-bold">Gestão de Empresas</h1>
@@ -156,9 +169,13 @@ export default function MasterAdminPage() {
                         <Button 
                           variant="outline" 
                           size="sm" 
-                          className={cn(company.active ? "text-destructive hover:text-destructive" : "text-emerald-400 hover:text-emerald-400")}
+                          className={cn(
+                            "gap-2",
+                            company.active ? "text-destructive hover:text-destructive" : "text-emerald-400 hover:text-emerald-400"
+                          )}
                           onClick={() => handleToggleCompanyStatus(company)}
                         >
+                          <Power className="h-3 w-3" />
                           {company.active ? 'Bloquear' : 'Ativar'}
                         </Button>
                       </TableCell>
@@ -172,8 +189,4 @@ export default function MasterAdminPage() {
       </main>
     </div>
   );
-}
-
-function cn(...classes: any[]) {
-  return classes.filter(Boolean).join(' ');
 }

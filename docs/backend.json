@@ -3,7 +3,7 @@
   "entities": {
     "Company": {
       "title": "Empresa",
-      "description": "Dados da empresa/restaurante cadastrado no sistema.",
+      "description": "Dados da empresa/restaurante cadastrado no sistema. Master Admins têm controle total sobre este recurso.",
       "type": "object",
       "properties": {
         "name": { "type": "string" },
@@ -27,7 +27,7 @@
     },
     "User": {
       "title": "Usuário",
-      "description": "Perfil de usuário vinculado a uma empresa ou administrador global.",
+      "description": "Perfil de usuário. O Master Admin (role: 'master') possui privilégios globais de leitura e escrita em todas as coleções.",
       "type": "object",
       "properties": {
         "name": { "type": "string" },
@@ -41,7 +41,7 @@
     },
     "SystemConfig": {
       "title": "Configuração Global",
-      "description": "Configurações controladas apenas pelo Master Admin para gerenciar a plataforma.",
+      "description": "Configurações controladas exclusivamente pelo Master Admin.",
       "type": "object",
       "properties": {
         "maintenanceMode": { 
@@ -71,15 +71,15 @@
   "firestore": {
     "/companies/{companyId}": {
       "schema": "Company",
-      "description": "Empresas clientes do sistema."
+      "description": "Empresas clientes. Master Admin pode gerenciar todas."
     },
     "/users/{userId}": {
       "schema": "User",
-      "description": "Todos os usuários. Master Admins têm companyId null."
+      "description": "Usuários do sistema. Master Admin tem acesso irrestrito."
     },
     "/system/config": {
       "schema": "SystemConfig",
-      "description": "Configurações de controle global do Master Admin."
+      "description": "Configurações de controle global gerenciadas pelo Master Admin."
     }
   }
 }
