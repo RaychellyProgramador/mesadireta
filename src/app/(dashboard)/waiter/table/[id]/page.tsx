@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { 
   Card, 
@@ -39,8 +39,13 @@ export default function TableDetailPage() {
   const db = useFirestore();
   const { toast } = useToast();
   const tableId = params.id as string;
+  const [now, setNow] = useState<number | null>(null);
 
-  const userDocRef = useMemo(() => {
+  useEffect(() => {
+    setNow(Date.now());
+  }, []);
+
+  const userDocRef = useMemoFirebase(() => {
     if (!db || !user) return null;
     return doc(db, 'users', user.uid);
   }, [db, user?.uid]);
@@ -60,7 +65,7 @@ export default function TableDetailPage() {
   const currentOrder = orders && orders.length > 0 ? orders[0] : null;
 
   const handleAddItem = (productName: string, price: number) => {
-    if (!db || !profile?.companyId || !user) return;
+    if (!db || !profile?.companyId || !user || !now) return;
 
     const newItem: OrderItem = {
       id: Math.random().toString(36).substring(7),
@@ -69,7 +74,7 @@ export default function TableDetailPage() {
       quantity: 1,
       price,
       status: 'pending',
-      createdAt: Date.now()
+      createdAt: now
     };
 
     if (currentOrder) {
@@ -80,7 +85,7 @@ export default function TableDetailPage() {
       updateDoc(orderRef, { 
         items: updatedItems, 
         total: newTotal,
-        updatedAt: Date.now() 
+        updatedAt: now 
       }).catch(e => {
         errorEmitter.emit('permission-error', new FirestorePermissionError({
           path: orderRef.path,
@@ -98,8 +103,8 @@ export default function TableDetailPage() {
         items: [newItem],
         status: 'open',
         total: price,
-        createdAt: Date.now(),
-        updatedAt: Date.now()
+        createdAt: now,
+        updatedAt: now
       };
 
       addDoc(collection(db, 'orders'), newOrder).catch(e => {
@@ -115,9 +120,9 @@ export default function TableDetailPage() {
   };
 
   const handleCloseBill = () => {
-    if (!db || !currentOrder) return;
+    if (!db || !currentOrder || !now) return;
     const orderRef = doc(db, 'orders', currentOrder.id);
-    updateDoc(orderRef, { status: 'billing', updatedAt: Date.now() })
+    updateDoc(orderRef, { status: 'billing', updatedAt: now })
       .then(() => {
         toast({ title: "Conta Solicitada", description: "O caixa foi notificado." });
         router.push('/waiter');
