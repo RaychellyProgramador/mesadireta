@@ -35,6 +35,9 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { initializeApp, deleteApp } from 'firebase/app';
+import { getAuth, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
+import { firebaseConfig } from '@/firebase/config';
 
 function MasterAdminContent() {
   const db = useFirestore();
@@ -125,8 +128,33 @@ function MasterAdminContent() {
     e.preventDefault();
     if (!db) return;
 
+    if (newCompany.password.length < 6) {
+      toast({ variant: "destructive", title: "Senha Fraca", description: "A senha deve ter no mínimo 6 caracteres." });
+      return;
+    }
+
     setIsSubmitting(true);
+    
+    // Criamos uma instância secundária do Firebase para registrar o usuário no Auth
+    // sem deslogar o Master Admin atual.
+    const secondaryAppName = `SecondaryApp-${Date.now()}`;
+    const secondaryApp = initializeApp(firebaseConfig, secondaryAppName);
+    const secondaryAuth = getAuth(secondaryApp);
+
     try {
+      // 1. Criar no Firebase Authentication
+      const userCredential = await createUserWithEmailAndPassword(
+        secondaryAuth, 
+        newCompany.ownerEmail, 
+        newCompany.password
+      );
+      const uid = userCredential.user.uid;
+
+      // Deslogamos da instância secundária e deletamos o app temporário
+      await signOut(secondaryAuth);
+      await deleteApp(secondaryApp);
+
+      // 2. Criar a Empresa no Firestore
       const companyRef = await addDoc(collection(db, 'companies'), {
         name: newCompany.name,
         slug: newCompany.slug.toLowerCase().replace(/\s+/g, '-'),
@@ -134,14 +162,15 @@ function MasterAdminContent() {
         billingCycle: newCompany.billingCycle,
         active: true,
         createdAt: Date.now(),
-        ownerId: 'pending_setup',
+        ownerId: uid,
         settings: {
           currency: 'BRL',
           maxTables: 100 
         }
       });
 
-      await addDoc(collection(db, 'users'), {
+      // 3. Criar Perfil do Usuário no Firestore vinculado ao UID do Auth
+      await setDoc(doc(db, 'users', uid), {
         name: newCompany.ownerName,
         email: newCompany.ownerEmail,
         role: 'admin',
@@ -150,11 +179,22 @@ function MasterAdminContent() {
         createdAt: Date.now()
       });
 
-      toast({ title: "Empresa Cadastrada!", description: `A empresa ${newCompany.name} foi registrada. Senha enviada.` });
+      toast({ 
+        title: "Empresa Cadastrada!", 
+        description: `A empresa ${newCompany.name} foi registrada no Authentication e Firestore com sucesso.` 
+      });
+      
       setIsDialogOpen(false);
       setNewCompany({ name: '', slug: '', plan: 'basic', billingCycle: 'monthly', ownerEmail: '', ownerName: '', password: '' });
     } catch (e: any) {
-      toast({ variant: "destructive", title: "Erro ao cadastrar", description: e.message });
+      console.error(e);
+      toast({ 
+        variant: "destructive", 
+        title: "Erro ao cadastrar", 
+        description: e.message || "Ocorreu um erro ao criar a conta no Authentication." 
+      });
+      // Limpeza em caso de erro se o app secundário ainda existir
+      try { await deleteApp(secondaryApp); } catch (err) {}
     } finally {
       setIsSubmitting(false);
     }
@@ -185,7 +225,7 @@ function MasterAdminContent() {
               <form onSubmit={handleCreateCompany}>
                 <DialogHeader>
                   <DialogTitle>Cadastrar Nova Empresa</DialogTitle>
-                  <DialogDescription>Configure o acesso inicial e o plano do cliente.</DialogDescription>
+                  <DialogDescription>Configure o acesso inicial e o plano do cliente. O usuário será criado no sistema de Autenticação.</DialogDescription>
                 </DialogHeader>
                 <div className="grid gap-6 py-4">
                   <div className="grid grid-cols-2 gap-4">
@@ -220,14 +260,15 @@ function MasterAdminContent() {
                     </div>
                   </div>
                   <div className="space-y-4 rounded-lg bg-muted/30 p-4 border border-border/50">
-                    <Label className="text-primary font-bold">Dados do Administrador</Label>
+                    <Label className="text-primary font-bold">Dados do Administrador (Acesso ao Painel)</Label>
                     <div className="grid grid-cols-2 gap-4 mt-2">
                       <Input placeholder="Nome Completo" value={newCompany.ownerName} onChange={e => setNewCompany({...newCompany, ownerName: e.target.value})} required />
                       <Input placeholder="E-mail de Acesso" type="email" value={newCompany.ownerEmail} onChange={e => setNewCompany({...newCompany, ownerEmail: e.target.value})} required />
                     </div>
                     <div className="flex gap-2">
                       <Input 
-                        placeholder="Senha de Acesso" 
+                        placeholder="Senha de Acesso (min. 6 chars)" 
+                        type="text"
                         value={newCompany.password} 
                         onChange={e => setNewCompany({...newCompany, password: e.target.value})} 
                         required 
@@ -236,10 +277,13 @@ function MasterAdminContent() {
                         <RefreshCw className="h-4 w-4" />
                       </Button>
                     </div>
+                    <p className="text-[10px] text-muted-foreground">A senha será salva no banco de Autenticação do Firebase para permitir o login direto.</p>
                   </div>
                 </div>
                 <DialogFooter>
-                  <Button type="submit" disabled={isSubmitting} className="w-full">Finalizar Cadastro e Ativar</Button>
+                  <Button type="submit" disabled={isSubmitting} className="w-full">
+                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Finalizar Cadastro e Criar Acesso"}
+                  </Button>
                 </DialogFooter>
               </form>
             </DialogContent>
