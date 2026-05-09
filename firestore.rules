@@ -9,10 +9,14 @@ service cloud.firestore {
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'master';
     }
 
-    // Função para verificar se o usuário logado é Admin da empresa do documento solicitado
-    function isCompanyAdmin(companyId) {
-      let userData = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
-      return request.auth != null && userData.role == 'admin' && userData.companyId == companyId;
+    // Função para obter dados do usuário logado
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    // Função para verificar se o usuário pertence a uma empresa específica
+    function belongsToCompany(companyId) {
+      return request.auth != null && getUserData().companyId == companyId;
     }
 
     // Regras para Usuários
@@ -20,16 +24,17 @@ service cloud.firestore {
       allow read: if request.auth != null && (
         request.auth.uid == userId || 
         isMaster() || 
-        (resource != null && isCompanyAdmin(resource.data.companyId))
+        (resource != null && belongsToCompany(resource.data.companyId))
       );
       allow create: if isMaster() || (
         request.auth != null && 
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' &&
-        request.resource.data.companyId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId
+        getUserData().role == 'admin' &&
+        request.resource.data.companyId == getUserData().companyId
       );
       allow update: if isMaster() || (
         request.auth != null && 
-        isCompanyAdmin(resource.data.companyId) &&
+        getUserData().role == 'admin' &&
+        resource.data.companyId == getUserData().companyId &&
         request.resource.data.companyId == resource.data.companyId
       );
       allow delete: if isMaster();
@@ -38,10 +43,27 @@ service cloud.firestore {
     // Regras para Empresas
     match /companies/{companyId} {
       allow read: if request.auth != null && (
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId == companyId || 
+        getUserData().companyId == companyId || 
         isMaster()
       );
       allow write: if isMaster();
+    }
+
+    // Regras para Pedidos (Orders)
+    match /orders/{orderId} {
+      allow read: if request.auth != null && (
+        isMaster() || 
+        belongsToCompany(resource.data.companyId)
+      );
+      allow create: if request.auth != null && (
+        isMaster() || 
+        belongsToCompany(request.resource.data.companyId)
+      );
+      allow update: if request.auth != null && (
+        isMaster() || 
+        belongsToCompany(resource.data.companyId)
+      );
+      allow delete: if isMaster();
     }
 
     // Regras para Configuração do Sistema

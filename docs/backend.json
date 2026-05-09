@@ -41,6 +41,24 @@
       },
       "required": ["name", "email", "role", "active"]
     },
+    "Order": {
+      "title": "Pedido",
+      "description": "Pedido de consumo vinculado a uma mesa e empresa.",
+      "type": "object",
+      "properties": {
+        "tableId": { "type": "string" },
+        "tableNumber": { "type": "number" },
+        "waiterId": { "type": "string" },
+        "waiterName": { "type": "string" },
+        "companyId": { "type": "string" },
+        "items": { "type": "array" },
+        "status": { "type": "string", "enum": ["open", "billing", "closed"] },
+        "total": { "type": "number" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["tableNumber", "companyId", "status", "items"]
+    },
     "SystemConfig": {
       "title": "Configuração Global",
       "description": "Configurações controladas exclusivamente pelo Master Admin.",
@@ -86,6 +104,10 @@
     "/users/{userId}": {
       "schema": "User",
       "description": "Usuários do sistema (Master, Admin e Staff)."
+    },
+    "/orders/{orderId}": {
+      "schema": "Order",
+      "description": "Pedidos realizados nas mesas."
     },
     "/system/config": {
       "schema": "SystemConfig",
