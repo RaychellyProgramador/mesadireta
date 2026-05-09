@@ -337,7 +337,7 @@ export default function MasterAdminPage() {
               {(['basic'] as const).map((planKey) => (
                 <Card key={planKey} className="border-border/40 bg-card/40">
                   <CardHeader>
-                    <CardTitle className="capitalize text-primary">{planKey}</CardTitle>
+                    <CardTitle className="capitalize text-primary">Planos</CardTitle>
                     <CardDescription>Configure valores para este nível de serviço.</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
