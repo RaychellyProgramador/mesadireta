@@ -4,26 +4,26 @@
 
 @layer base {
   :root {
-    --background: 250 15% 15%;
+    --background: 250 15% 7%;
     --foreground: 250 10% 95%;
-    --card: 250 15% 18%;
+    --card: 250 15% 10%;
     --card-foreground: 250 10% 95%;
-    --popover: 250 15% 15%;
+    --popover: 250 15% 7%;
     --popover-foreground: 250 10% 95%;
     --primary: 250 70% 70%;
-    --primary-foreground: 250 15% 15%;
-    --secondary: 250 10% 25%;
+    --primary-foreground: 250 15% 10%;
+    --secondary: 250 10% 15%;
     --secondary-foreground: 250 10% 95%;
-    --muted: 250 10% 25%;
+    --muted: 250 10% 15%;
     --muted-foreground: 250 10% 65%;
     --accent: 220 80% 70%;
-    --accent-foreground: 250 15% 15%;
+    --accent-foreground: 250 15% 10%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
-    --border: 250 10% 25%;
-    --input: 250 10% 25%;
+    --border: 250 10% 15%;
+    --input: 250 10% 15%;
     --ring: 250 70% 70%;
-    --radius: 0.75rem;
+    --radius: 1rem;
     --sidebar-background: 250 15% 12%;
     --sidebar-foreground: 250 10% 85%;
     --sidebar-primary: 250 70% 70%;
@@ -40,16 +40,41 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground font-body;
+    @apply bg-background text-foreground font-body antialiased;
   }
   h1, h2, h3, h4, h5, h6 {
-    @apply font-headline;
+    @apply font-headline tracking-tight;
   }
 }
 
-/* Custom scrollbar for dark mode */
+@layer utilities {
+  .glass {
+    @apply bg-card/40 backdrop-blur-xl border border-white/10 shadow-2xl;
+  }
+  
+  .animate-blob {
+    animation: blob 7s infinite;
+  }
+  
+  .animation-delay-2000 {
+    animation-delay: 2s;
+  }
+  
+  .animation-delay-4000 {
+    animation-delay: 4s;
+  }
+  
+  @keyframes blob {
+    0% { transform: translate(0px, 0px) scale(1); }
+    33% { transform: translate(30px, -50px) scale(1.1); }
+    66% { transform: translate(-20px, 20px) scale(0.9); }
+    100% { transform: translate(0px, 0px) scale(1); }
+  }
+}
+
+/* Custom scrollbar */
 ::-webkit-scrollbar {
-  width: 8px;
+  width: 6px;
 }
 ::-webkit-scrollbar-track {
   @apply bg-background;

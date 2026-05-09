@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, User as FirebaseUser } from 'firebase/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
@@ -9,9 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Utensils, Mail, Lock, Loader2 } from "lucide-react";
+import { Utensils, Mail, Lock, Loader2, ArrowRight } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { User } from '@/lib/types';
+import { cn } from '@/lib/utils';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -21,6 +22,11 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   const ensureUserProfile = async (firebaseUser: FirebaseUser) => {
     if (!db) return null;
@@ -46,8 +52,21 @@ export default function LoginPage() {
       
       return { ...userSnap.data(), id: userSnap.id } as User;
     } catch (e) {
-      console.error("Erro ao verificar/criar perfil:", e);
       return null;
+    }
+  };
+
+  const redirectByRole = (profile: User | null) => {
+    if (!profile) return;
+    
+    if (profile.role === 'master' || profile.role === 'admin') {
+      router.push('/admin');
+    } else if (profile.role === 'kitchen') {
+      router.push('/kitchen');
+    } else if (profile.role === 'cashier') {
+      router.push('/cashier');
+    } else {
+      router.push('/waiter');
     }
   };
 
@@ -59,16 +78,7 @@ export default function LoginPage() {
     try {
       const result = await signInWithEmailAndPassword(auth, email, password);
       const profile = await ensureUserProfile(result.user);
-      
-      if (profile?.role === 'master' || profile?.role === 'admin') {
-        router.push('/admin');
-      } else if (profile?.role === 'kitchen') {
-        router.push('/kitchen');
-      } else if (profile?.role === 'cashier') {
-        router.push('/cashier');
-      } else {
-        router.push('/waiter');
-      }
+      redirectByRole(profile);
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -87,16 +97,7 @@ export default function LoginPage() {
     try {
       const result = await signInWithPopup(auth, provider);
       const profile = await ensureUserProfile(result.user);
-      
-      if (profile?.role === 'master' || profile?.role === 'admin') {
-        router.push('/admin');
-      } else if (profile?.role === 'kitchen') {
-        router.push('/kitchen');
-      } else if (profile?.role === 'cashier') {
-        router.push('/cashier');
-      } else {
-        router.push('/waiter');
-      }
+      redirectByRole(profile);
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -108,34 +109,40 @@ export default function LoginPage() {
     }
   };
 
+  if (!isMounted) return null;
+
   return (
-    <div className="w-full max-w-md relative">
-      <div className="absolute -left-20 -top-20 h-64 w-64 rounded-full bg-primary/10 blur-3xl" />
-      <div className="absolute -right-20 -bottom-20 h-64 w-64 rounded-full bg-accent/10 blur-3xl" />
-      
-      <Card className="w-full border-border/50 bg-card/50 backdrop-blur-xl shadow-2xl relative z-10">
-        <CardHeader className="space-y-1 text-center">
-          <div className="flex justify-center mb-4">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary shadow-lg shadow-primary/20">
-              <Utensils className="h-7 w-7 text-primary-foreground" />
+    <div className="w-full max-w-[420px] transition-all duration-500 animate-in fade-in zoom-in slide-in-from-bottom-8">
+      <Card className="glass overflow-hidden border-white/5 shadow-[0_0_50px_-12px_rgba(0,0,0,0.5)]">
+        <CardHeader className="space-y-2 pb-8 text-center pt-8">
+          <div className="flex justify-center mb-6">
+            <div className="group relative">
+              <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-primary to-accent opacity-75 blur transition duration-1000 group-hover:opacity-100 group-hover:duration-200" />
+              <div className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-card shadow-inner">
+                <Utensils className="h-8 w-8 text-primary" />
+              </div>
             </div>
           </div>
-          <CardTitle className="font-headline text-3xl font-bold tracking-tight text-foreground">MesaDireta</CardTitle>
-          <CardDescription>
-            Entre com suas credenciais para acessar o painel
+          <CardTitle className="font-headline text-4xl font-black tracking-tighter bg-gradient-to-b from-white to-white/60 bg-clip-text text-transparent">
+            MesaDireta
+          </CardTitle>
+          <CardDescription className="text-muted-foreground/80 font-medium">
+            Sistema inteligente para gestão de comandas
           </CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-4">
+        <CardContent className="grid gap-6">
           <form onSubmit={handleEmailLogin} className="grid gap-4">
             <div className="grid gap-2">
-              <Label htmlFor="email">E-mail</Label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Label htmlFor="email" className="text-xs uppercase tracking-widest font-bold text-muted-foreground ml-1">
+                Identificação
+              </Label>
+              <div className="relative group">
+                <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within:text-primary" />
                 <Input 
                   id="email" 
                   type="email" 
-                  placeholder="nome@empresa.com" 
-                  className="pl-10 h-11" 
+                  placeholder="seu@email.com" 
+                  className="pl-10 h-12 bg-white/5 border-white/10 focus:bg-white/10 focus:border-primary/50 transition-all rounded-xl" 
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required 
@@ -143,47 +150,54 @@ export default function LoginPage() {
               </div>
             </div>
             <div className="grid gap-2">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="password">Senha</Label>
-                <Button variant="link" className="h-auto p-0 text-xs text-primary" type="button">
-                  Esqueceu a senha?
-                </Button>
+              <div className="flex items-center justify-between ml-1">
+                <Label htmlFor="password" className="text-xs uppercase tracking-widest font-bold text-muted-foreground">
+                  Senha
+                </Label>
+                <button type="button" className="text-[10px] uppercase tracking-tighter text-primary font-black hover:underline">
+                  Recuperar
+                </button>
               </div>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <div className="relative group">
+                <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within:text-primary" />
                 <Input 
                   id="password" 
                   type="password" 
-                  className="pl-10 h-11" 
+                  className="pl-10 h-12 bg-white/5 border-white/10 focus:bg-white/10 focus:border-primary/50 transition-all rounded-xl" 
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required 
                 />
               </div>
             </div>
-            <Button className="w-full h-11 font-bold shadow-lg shadow-primary/20" type="submit" disabled={loading}>
-              {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Acessar Sistema"}
+            <Button className="w-full h-12 font-black text-sm uppercase tracking-widest shadow-xl shadow-primary/20 hover:shadow-primary/40 transition-all active:scale-[0.98] rounded-xl mt-2 group" type="submit" disabled={loading}>
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : (
+                <>
+                  Entrar no Sistema
+                  <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
+                </>
+              )}
             </Button>
           </form>
           
-          <div className="relative my-4">
+          <div className="relative my-2">
             <div className="absolute inset-0 flex items-center">
-              <span className="w-full border-t border-muted" />
+              <span className="w-full border-t border-white/10" />
             </div>
-            <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-card px-2 text-muted-foreground">Ou continue com</span>
+            <div className="relative flex justify-center text-[10px] uppercase tracking-[0.2em] font-black text-muted-foreground">
+              <span className="bg-[#121214] px-3">Conexão Rápida</span>
             </div>
           </div>
           
           <Button 
             variant="outline" 
-            className="w-full h-11 border-border/50 hover:bg-secondary/50" 
+            className="w-full h-12 border-white/10 bg-white/5 hover:bg-white/10 rounded-xl transition-all font-bold" 
             onClick={handleGoogleLogin}
             disabled={loading}
           >
-            {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : (
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : (
               <>
-                <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24">
+                <svg className="mr-3 h-5 w-5" viewBox="0 0 24 24">
                   <path
                     d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
                     fill="#4285F4"
@@ -201,18 +215,23 @@ export default function LoginPage() {
                     fill="#EA4335"
                   />
                 </svg>
-                Google
+                Acessar com Google
               </>
             )}
           </Button>
         </CardContent>
-        <CardFooter className="flex flex-wrap justify-center gap-1 text-sm text-muted-foreground">
-          Dúvidas no acesso? 
-          <Button variant="link" className="h-auto p-0 text-primary font-bold">
-            Contate o Suporte
-          </Button>
+        <CardFooter className="flex flex-col gap-4 pb-8 border-t border-white/5 pt-6 bg-white/[0.02]">
+          <p className="text-[10px] text-center text-muted-foreground/60 leading-relaxed max-w-[280px]">
+            Ao acessar, você concorda com nossos <span className="text-primary hover:underline cursor-pointer">Termos de Serviço</span> e <span className="text-primary hover:underline cursor-pointer">Política de Privacidade</span>.
+          </p>
         </CardFooter>
       </Card>
+      
+      <div className="mt-8 text-center animate-in fade-in slide-in-from-top-4 duration-1000 delay-500">
+        <p className="text-xs text-muted-foreground/40 font-medium tracking-widest uppercase">
+          Powered by MesaDireta Intelligent Systems
+        </p>
+      </div>
     </div>
   );
 }
