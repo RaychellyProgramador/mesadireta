@@ -1,14 +1,30 @@
+
 "use client"
 
 import { usePathname, useRouter } from 'next/navigation';
 import { Button } from "@/components/ui/button";
-import { Utensils, ChefHat, Wallet, UserCircle, LayoutDashboard, Menu } from "lucide-react";
+import { Utensils, ChefHat, Wallet, UserCircle, LayoutDashboard, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Role } from "@/lib/types";
+import { useAuth } from "@/firebase";
+import { signOut } from "firebase/auth";
 
 export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
+  const auth = useAuth();
+
+  const handleLogout = async () => {
+    try {
+      if (auth) {
+        await signOut(auth);
+      }
+      router.push('/login');
+    } catch (error) {
+      console.error("Erro ao realizar logout:", error);
+      // Fallback para garantir que o usuário volte ao login em caso de erro na sessão
+      router.push('/login');
+    }
+  };
 
   const navItems = [
     { name: 'Garçom', icon: Utensils, path: '/waiter', role: 'waiter' },
@@ -50,15 +66,21 @@ export default function Navbar() {
           </div>
 
           <div className="hidden items-center gap-4 md:flex">
-            <div className="flex items-center gap-3 rounded-full bg-secondary py-1 pl-1 pr-3">
-              <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center">
-                <UserCircle className="h-6 w-6 text-muted-foreground" />
+            <Button 
+              variant="ghost" 
+              className="flex items-center gap-3 rounded-full bg-secondary/50 py-1 pl-1 pr-3 h-auto hover:bg-secondary group transition-all"
+              onClick={handleLogout}
+              title="Sair do sistema"
+            >
+              <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center group-hover:bg-primary/20 transition-colors">
+                <UserCircle className="h-6 w-6 text-muted-foreground group-hover:text-primary" />
               </div>
-              <div className="flex flex-col">
+              <div className="flex flex-col items-start text-left">
                 <span className="text-xs font-semibold leading-none">Admin</span>
-                <span className="text-[10px] text-muted-foreground">Logado</span>
+                <span className="text-[10px] text-muted-foreground group-hover:text-primary">Sair</span>
               </div>
-            </div>
+              <LogOut className="h-4 w-4 text-muted-foreground group-hover:text-primary" />
+            </Button>
           </div>
         </div>
       </div>
