@@ -2,7 +2,8 @@
 "use client"
 
 import { usePathname } from 'next/navigation';
-import { Utensils, SidebarTrigger } from "lucide-react";
+import { Utensils } from "lucide-react";
+import { SidebarTrigger } from "@/components/ui/sidebar";
 import { useUser, useDoc, useFirestore } from "@/firebase";
 import { doc } from 'firebase/firestore';
 import { User } from '@/lib/types';
