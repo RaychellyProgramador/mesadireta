@@ -137,9 +137,8 @@ export default function StaffManagementPage() {
 
   const copyAccessLink = (member: User) => {
     const baseUrl = window.location.origin;
-    // Se for cozinha, manda direto para a rota de cozinha, senão para o login padrão
-    const path = member.role === 'kitchen' ? '/kitchen' : '/login';
-    const link = `${baseUrl}${path}?email=${member.email}&code=${member.accessCode}`;
+    // O link agora leva apenas o e-mail, forçando a inserção da senha via pop-up na cozinha
+    const link = `${baseUrl}/kitchen?email=${member.email}`;
     
     navigator.clipboard.writeText(link);
     setCopiedId(member.id);
@@ -147,7 +146,7 @@ export default function StaffManagementPage() {
     
     toast({ 
       title: member.role === 'kitchen' ? "Link da Cozinha Copiado" : "Link de Acesso Copiado", 
-      description: "Envie este link para o colaborador acessar o painel." 
+      description: "Envie este link para o colaborador. Ele precisará do código de acesso." 
     });
   };
 

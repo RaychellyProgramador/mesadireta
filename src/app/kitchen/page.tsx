@@ -1,7 +1,8 @@
 
 "use client"
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
 import Navbar from "@/components/layout/Navbar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -19,27 +20,35 @@ import {
   Volume2, 
   VolumeX,
   LogIn,
-  LayoutGrid
+  LayoutGrid,
+  Lock
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Order, OrderStatus, User } from "@/lib/types";
-import { useRouter } from 'next/navigation';
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { doc, updateDoc, query, collection, where, orderBy } from 'firebase/firestore';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { useToast } from '@/hooks/use-toast';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
-export default function KitchenPage() {
+function KitchenContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user, loading: loadingAuth } = useUser();
   const auth = useAuth();
   const db = useFirestore();
   const { toast } = useToast();
 
   const [soundEnabled, setSoundEnabled] = useState(true);
-  const [loginEmail, setLoginEmail] = useState('');
+  const [loginEmail, setLoginEmail] = useState(searchParams.get('email') || '');
   const [loginCode, setLoginCode] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   
@@ -81,7 +90,7 @@ export default function KitchenPage() {
       const gainNode = audioCtx.createGain();
 
       oscillator.type = 'sine';
-      oscillator.frequency.setValueAtTime(880, audioCtx.currentTime); // Nota Lá
+      oscillator.frequency.setValueAtTime(880, audioCtx.currentTime); 
       oscillator.connect(gainNode);
       gainNode.connect(audioCtx.destination);
 
@@ -144,22 +153,24 @@ export default function KitchenPage() {
     );
   }
 
-  // Se não estiver logado, mostra tela de acesso simplificada
+  // Se não estiver logado, exibe a janela Pop-up para entrar com a senha
   if (!user) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background p-4">
-        <Card className="w-full max-w-md border-primary/20 bg-card/50 backdrop-blur-xl">
-          <CardHeader className="text-center">
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary shadow-lg shadow-primary/20">
-              <ChefHat className="h-10 w-10 text-primary-foreground" />
-            </div>
-            <CardTitle className="font-headline text-2xl font-bold">Acesso à Cozinha</CardTitle>
-            <p className="text-sm text-muted-foreground">Informe as credenciais do setor para abrir o painel.</p>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleKitchenLogin} className="space-y-4">
+        <Dialog open={true}>
+          <DialogContent className="sm:max-w-[400px] border-primary/20 bg-card/95 backdrop-blur-xl">
+            <DialogHeader className="text-center">
+              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary shadow-lg shadow-primary/20">
+                <ChefHat className="h-10 w-10 text-primary-foreground" />
+              </div>
+              <DialogTitle className="text-2xl font-black">Acesso Cozinha</DialogTitle>
+              <DialogDescription>
+                Informe o código de acesso para abrir o monitor de pedidos.
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleKitchenLogin} className="space-y-4 py-4">
               <div className="space-y-2">
-                <Label htmlFor="email">E-mail do Colaborador</Label>
+                <Label htmlFor="email" className="text-xs uppercase tracking-widest opacity-70">E-mail do Setor</Label>
                 <Input 
                   id="email"
                   type="email" 
@@ -170,24 +181,28 @@ export default function KitchenPage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="code">Código de Acesso (6 dígitos)</Label>
-                <Input 
-                  id="code"
-                  type="password" 
-                  placeholder="000000"
-                  maxLength={6}
-                  value={loginCode}
-                  onChange={e => setLoginCode(e.target.value)}
-                  required
-                />
+                <Label htmlFor="code" className="text-xs uppercase tracking-widest opacity-70">Código de Acesso (6 dígitos)</Label>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input 
+                    id="code"
+                    type="password" 
+                    placeholder="000000"
+                    maxLength={6}
+                    className="pl-10 text-center font-mono text-xl tracking-[0.5em]"
+                    value={loginCode}
+                    onChange={e => setLoginCode(e.target.value.replace(/\D/g, ''))}
+                    required
+                  />
+                </div>
               </div>
-              <Button type="submit" className="w-full gap-2" disabled={isLoggingIn}>
-                {isLoggingIn ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogIn className="h-4 w-4" />}
-                Abrir Painel em Tempo Real
+              <Button type="submit" className="w-full h-12 text-lg font-bold gap-2" disabled={isLoggingIn}>
+                {isLoggingIn ? <Loader2 className="h-5 w-5 animate-spin" /> : <LogIn className="h-5 w-5" />}
+                Entrar no Monitor
               </Button>
             </form>
-          </CardContent>
-        </Card>
+          </DialogContent>
+        </Dialog>
       </div>
     );
   }
@@ -225,33 +240,32 @@ export default function KitchenPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background pb-24 md:pt-20">
-      <Navbar />
-      <main className="container mx-auto p-4">
+    <div className="min-h-screen bg-background pb-24">
+      <main className="container mx-auto p-4 md:p-8">
         <header className="mb-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center gap-4">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 border border-primary/20">
-              <ChefHat className="h-7 w-7 text-primary" />
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 border border-primary/20 shadow-inner">
+              <ChefHat className="h-8 w-8 text-primary" />
             </div>
             <div>
-              <h1 className="font-headline text-3xl font-bold">Monitor da Cozinha</h1>
-              <p className="text-muted-foreground">Visualização em tempo real dos pedidos.</p>
+              <h1 className="font-headline text-4xl font-black text-foreground">Monitor Cozinha</h1>
+              <p className="text-muted-foreground font-medium uppercase tracking-widest text-[10px]">Operação em Tempo Real</p>
             </div>
           </div>
           
           <div className="flex flex-wrap items-center gap-3">
             <Button 
               variant="outline" 
-              size="sm" 
-              className={cn("gap-2", soundEnabled ? "text-primary border-primary/50" : "text-muted-foreground")}
+              size="lg" 
+              className={cn("gap-2 font-bold h-12", soundEnabled ? "text-primary border-primary/50" : "text-muted-foreground")}
               onClick={() => setSoundEnabled(!soundEnabled)}
             >
-              {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-              {soundEnabled ? "Som Ativo" : "Som Mudo"}
+              {soundEnabled ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
+              {soundEnabled ? "SOM ATIVO" : "MUDO"}
             </Button>
-            <div className="flex items-center gap-2 rounded-lg bg-secondary/50 border border-border/50 px-4 py-2">
+            <div className="flex items-center gap-2 rounded-xl bg-secondary/30 border border-border/50 px-6 py-3">
               <Timer className="h-5 w-5 text-primary" />
-              <span className="text-sm font-bold">Pedidos: {orders?.length || 0}</span>
+              <span className="text-xl font-black">{orders?.length || 0}</span>
             </div>
           </div>
         </header>
@@ -267,88 +281,86 @@ export default function KitchenPage() {
               const minutesSince = Math.floor((Date.now() - order.createdAt) / 60000);
               const isUrgent = minutesSince > 15;
               
-              // Filtra apenas itens que ainda não foram entregues para a cozinha principal
               const activeItems = order.items.filter(i => i.status !== 'cancelled');
-              
               if (activeItems.length === 0) return null;
 
               return (
                 <Card key={order.id} className={cn(
-                  "border-2 transition-all overflow-hidden flex flex-col h-full",
-                  isUrgent ? "border-destructive shadow-[0_0_20px_rgba(239,68,68,0.15)]" : "border-border/50"
+                  "border-2 transition-all overflow-hidden flex flex-col h-full bg-card/30 backdrop-blur-sm",
+                  isUrgent ? "border-destructive shadow-[0_0_25px_rgba(239,68,68,0.2)] scale-[1.02]" : "border-border/50"
                 )}>
                   <CardHeader className={cn(
-                    "flex flex-row items-center justify-between space-y-0 border-b p-4",
+                    "flex flex-row items-center justify-between space-y-0 border-b p-5",
                     isUrgent ? "bg-destructive/10" : "bg-muted/30"
                   )}>
                     <div className="flex flex-col">
-                      <CardTitle className="font-headline text-2xl font-extrabold">Mesa #{order.tableNumber}</CardTitle>
-                      <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Garçom: {order.waiterName}</span>
+                      <CardTitle className="font-headline text-3xl font-black">#{order.tableNumber}</CardTitle>
+                      <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">{order.waiterName}</span>
                     </div>
                     <div className="flex flex-col items-end">
                       <div className={cn(
-                        "flex items-center gap-1.5 text-sm font-black px-2 py-1 rounded-md", 
-                        isUrgent ? "bg-destructive text-white" : "bg-primary/20 text-primary"
+                        "flex items-center gap-2 text-lg font-black px-3 py-1.5 rounded-xl", 
+                        isUrgent ? "bg-destructive text-white animate-pulse" : "bg-primary text-primary-foreground"
                       )}>
-                        <Clock className="h-4 w-4" />
-                        {minutesSince} min
+                        <Clock className="h-5 w-5" />
+                        {minutesSince}'
                       </div>
                     </div>
                   </CardHeader>
                   <CardContent className="p-0 flex-1">
-                    <ul className="divide-y">
+                    <ul className="divide-y border-t-0">
                       {activeItems.map((item) => (
                         <li key={item.id} className={cn(
-                          "p-4 transition-colors",
-                          item.status === 'ready' ? "bg-emerald-500/5 opacity-80" : "bg-card/40"
+                          "p-5 transition-colors",
+                          item.status === 'ready' ? "bg-emerald-500/10 opacity-60" : "bg-transparent"
                         )}>
                           <div className="flex items-start justify-between gap-4">
                             <div className="flex flex-col gap-2 flex-1">
-                              <span className="text-xl font-black leading-none">
+                              <span className="text-2xl font-black leading-tight">
                                 {item.quantity}x {item.productName}
                               </span>
                               {item.observation && (
-                                <div className="flex items-center gap-2 rounded-lg bg-destructive/10 px-3 py-1.5 text-xs text-destructive font-bold border border-destructive/20 animate-pulse">
-                                  <AlertCircle className="h-4 w-4" />
+                                <div className="flex items-center gap-2 rounded-xl bg-destructive/10 px-4 py-2 text-sm text-destructive font-black border border-destructive/20">
+                                  <AlertCircle className="h-5 w-5 shrink-0" />
                                   OBS: {item.observation}
                                 </div>
                               )}
                             </div>
-                            <Badge variant="outline" className={cn("shrink-0 h-7 text-[10px] font-bold uppercase", getStatusColor(item.status))}>
+                            <Badge variant="outline" className={cn("shrink-0 h-8 px-3 text-[10px] font-black uppercase tracking-widest", getStatusColor(item.status))}>
                               {getStatusLabel(item.status)}
                             </Badge>
                           </div>
                           
-                          <div className="mt-5 flex flex-col gap-2">
+                          <div className="mt-6 flex flex-col gap-3">
                             {item.status === 'pending' && (
                               <Button 
-                                className="w-full bg-amber-500 text-white hover:bg-amber-600 font-bold h-12 text-lg shadow-lg" 
+                                className="w-full bg-amber-500 text-white hover:bg-amber-600 font-black h-14 text-xl shadow-xl active:scale-95 transition-transform" 
                                 onClick={() => handleStatusChange(order.id, item.id, 'preparing')}
                               >
-                                Iniciar Preparo
+                                INICIAR PREPARO
                               </Button>
                             )}
                             {item.status === 'preparing' && (
                               <Button 
-                                className="w-full bg-emerald-500 text-white hover:bg-emerald-600 font-bold h-12 text-lg shadow-lg" 
+                                className="w-full bg-emerald-500 text-white hover:bg-emerald-600 font-black h-14 text-xl shadow-xl active:scale-95 transition-transform" 
                                 onClick={() => handleStatusChange(order.id, item.id, 'ready')}
                               >
-                                Marcar Pronto
+                                MARCAR PRONTO
                               </Button>
                             )}
                             {item.status === 'ready' && (
                               <Button 
                                 variant="outline"
-                                className="w-full border-emerald-500 text-emerald-500 hover:bg-emerald-500 hover:text-white font-bold h-12" 
+                                className="w-full border-emerald-500 text-emerald-500 hover:bg-emerald-500 hover:text-white font-black h-14 text-xl active:scale-95 transition-transform" 
                                 onClick={() => handleStatusChange(order.id, item.id, 'delivered')}
                               >
-                                Confirmar Entrega
+                                ENTREGUE
                               </Button>
                             )}
                             {item.status === 'delivered' && (
-                              <div className="flex w-full items-center justify-center gap-2 text-muted-foreground py-2 border border-dashed rounded-md">
-                                <CheckCircle2 className="h-4 w-4" />
-                                <span className="text-xs font-bold uppercase tracking-widest">Item Entregue</span>
+                              <div className="flex w-full items-center justify-center gap-2 text-emerald-500/50 py-3 border border-dashed border-emerald-500/20 rounded-xl">
+                                <CheckCircle2 className="h-6 w-6" />
+                                <span className="text-xs font-black uppercase tracking-[0.2em]">ITEM ENTREGUE</span>
                               </div>
                             )}
                           </div>
@@ -361,17 +373,25 @@ export default function KitchenPage() {
             })}
             
             {(!orders || orders.length === 0) && (
-              <div className="col-span-full flex flex-col items-center justify-center py-32 text-center bg-card/10 rounded-3xl border-4 border-dashed border-border/20">
-                <div className="h-24 w-24 rounded-full bg-secondary flex items-center justify-center mb-6">
-                  <UtensilsCrossed className="h-12 w-12 text-muted-foreground/30" />
+              <div className="col-span-full flex flex-col items-center justify-center py-40 text-center bg-card/10 rounded-[3rem] border-4 border-dashed border-border/10">
+                <div className="h-32 w-32 rounded-full bg-secondary/50 flex items-center justify-center mb-8">
+                  <UtensilsCrossed className="h-16 w-16 text-muted-foreground/20" />
                 </div>
-                <h3 className="text-3xl font-black text-primary">Cozinha Limpa!</h3>
-                <p className="text-muted-foreground max-w-sm mx-auto mt-4 text-lg">Nenhum pedido pendente. Aguarde o som de notificação para novos pedidos.</p>
+                <h3 className="text-4xl font-black text-primary/80">Cozinha em Ordem!</h3>
+                <p className="text-muted-foreground max-w-sm mx-auto mt-4 text-xl">Aguardando novos pedidos dos garçons.</p>
               </div>
             )}
           </div>
         )}
       </main>
     </div>
+  );
+}
+
+export default function KitchenPage() {
+  return (
+    <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-background"><Loader2 className="animate-spin text-primary h-12 w-12" /></div>}>
+      <KitchenContent />
+    </Suspense>
   );
 }

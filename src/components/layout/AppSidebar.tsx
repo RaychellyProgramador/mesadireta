@@ -44,6 +44,9 @@ export function AppSidebar() {
   const userDocRef = db && user ? doc(db, 'users', user.uid) : null
   const { data: profile } = useDoc<User>(userDocRef)
 
+  // Oculta sidebar no painel da cozinha para foco total nos pedidos
+  if (pathname === '/kitchen') return null;
+
   const handleLogout = async () => {
     if (auth) {
       await signOut(auth)
