@@ -1,5 +1,5 @@
-/**
- * ARQUIVO REDUNDANTE - CONFLITO COM (dashboard)/cashier (Passo 1).
- * PARA RESOLVER O ERRO DEFINITIVAMENTE, DELETE ESTA PASTA MANUALMENTE.
- */
-export const dynamic = 'force-static';
+// ARQUIVO DESATIVADO PARA RESOLVER CONFLITO DE PARALLEL PAGES.
+// A lógica real está em src/app/(dashboard)/cashier/page.tsx
+export default function RemovedPage() {
+  return null;
+}

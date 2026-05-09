@@ -5,10 +5,6 @@ import { initializeFirebase } from './index';
 import { FirebaseProvider } from './provider';
 import { FirebaseErrorListener } from '@/components/FirebaseErrorListener';
 
-/**
- * Client Provider Seguro.
- * Garante que o Firebase e seus listeners só sejam ativados após a hidratação completa no cliente.
- */
 export const FirebaseClientProvider = ({ children }: { children: ReactNode }) => {
   const [services, setServices] = useState<{
     firebaseApp: any;
@@ -17,15 +13,18 @@ export const FirebaseClientProvider = ({ children }: { children: ReactNode }) =>
   } | null>(null);
 
   useEffect(() => {
-    // Inicializa o Firebase estritamente no lado do cliente
     const initialized = initializeFirebase();
-    setServices(initialized);
+    if (initialized.firebaseApp) {
+      setServices(initialized);
+    }
   }, []);
 
-  // Enquanto não está montado no cliente, renderiza apenas os filhos
-  // Isso evita que o Firebase tente rodar durante a renderização no servidor (SSR)
   if (!services) {
-    return <>{children}</>;
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="animate-pulse text-primary font-bold">Iniciando serviços...</div>
+      </div>
+    );
   }
 
   return (
