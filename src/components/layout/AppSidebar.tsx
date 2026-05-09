@@ -35,17 +35,27 @@ import { User } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 export function AppSidebar() {
+  const [mounted, setMounted] = React.useState(false)
   const pathname = usePathname()
   const router = useRouter()
   const auth = useAuth()
   const { user } = useUser()
   const db = useFirestore()
 
-  const userDocRef = db && user ? doc(db, 'users', user.uid) : null
+  const userDocRef = React.useMemo(() => {
+    if (!db || !user) return null;
+    return doc(db, 'users', user.uid);
+  }, [db, user?.uid]);
+  
   const { data: profile } = useDoc<User>(userDocRef)
 
+  React.useEffect(() => {
+    setMounted(true)
+  }, [])
+
   // Oculta sidebar na tela de login e painel da cozinha
-  if (pathname === '/login' || pathname === '/kitchen') return null;
+  // Adicionamos o check de 'mounted' para evitar erro de hidratação
+  if (!mounted || pathname === '/login' || pathname === '/kitchen') return null;
 
   const handleLogout = async () => {
     if (auth) {
@@ -97,7 +107,7 @@ export function AppSidebar() {
           <SidebarGroupContent>
             <SidebarMenu>
               {navItems.map((item) => {
-                const isActive = pathname === item.path || (item.path.includes('?') && pathname + (typeof window !== 'undefined' ? window.location.search : '') === item.path);
+                const isActive = pathname === item.path;
                 return (
                   <SidebarMenuItem key={item.path}>
                     <SidebarMenuButton

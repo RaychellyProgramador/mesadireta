@@ -31,6 +31,7 @@ export default function GlobalSettingsPage() {
   const { toast } = useToast();
   const [isSaving, setIsSaving] = useState(false);
   const [isBackingUp, setIsBackingUp] = useState(false);
+  const [lastBackupText, setLastBackupText] = useState<string>("Carregando...");
 
   // Referência para o documento de configuração global
   const configRef = db ? doc(db, 'system', 'config') : null;
@@ -69,6 +70,13 @@ export default function GlobalSettingsPage() {
           backupFrequency: 'daily',
         }
       });
+
+      // Formatamos a data apenas no cliente para evitar Hydration Error
+      if (systemConfig.backupSettings?.lastBackupAt) {
+        setLastBackupText(format(systemConfig.backupSettings.lastBackupAt, "dd 'de' MMMM 'às' HH:mm", { locale: ptBR }));
+      } else {
+        setLastBackupText("Nunca realizado");
+      }
     }
   }, [systemConfig]);
 
@@ -179,7 +187,7 @@ export default function GlobalSettingsPage() {
                   value={formData.paymentSettings?.webhookSecret}
                   onChange={(e) => setFormData(prev => ({ 
                     ...prev, 
-                    paymentSettings: { ...prev.webhookSecret!, webhookSecret: e.target.value } 
+                    paymentSettings: { ...prev.paymentSettings!, webhookSecret: e.target.value } 
                   }))}
                 />
               </div>
@@ -239,11 +247,7 @@ export default function GlobalSettingsPage() {
                   <div className="flex items-center gap-2 text-sm">
                     <Clock className="h-4 w-4 text-muted-foreground" />
                     <span className="text-muted-foreground">Último Backup:</span>
-                    <span className="font-medium">
-                      {systemConfig?.backupSettings?.lastBackupAt 
-                        ? format(systemConfig.backupSettings.lastBackupAt, "dd 'de' MMMM 'às' HH:mm", { locale: ptBR })
-                        : "Nunca realizado"}
-                    </span>
+                    <span className="font-medium">{lastBackupText}</span>
                   </div>
                   <Button 
                     variant="outline" 

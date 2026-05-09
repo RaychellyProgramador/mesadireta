@@ -53,8 +53,16 @@ function KitchenContent() {
   const [loginName, setLoginName] = useState(searchParams.get('name') || '');
   const [loginCode, setLoginCode] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [currentTime, setCurrentTime] = useState<number | null>(null);
   
   const lastOrderCount = useRef(0);
+
+  useEffect(() => {
+    // Definimos o tempo atual apenas no cliente para evitar erro de hidratação
+    setCurrentTime(Date.now());
+    const interval = setInterval(() => setCurrentTime(Date.now()), 60000);
+    return () => clearInterval(interval);
+  }, []);
 
   const userDocRef = useMemo(() => {
     if (!db || !user) return null;
@@ -295,7 +303,7 @@ function KitchenContent() {
         ) : (
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
             {orders?.map((order) => {
-              const minutesSince = Math.floor((Date.now() - order.createdAt) / 60000);
+              const minutesSince = currentTime ? Math.floor((currentTime - order.createdAt) / 60000) : 0;
               const isUrgent = minutesSince > 15;
               
               const activeItems = order.items.filter(i => i.status !== 'cancelled');
