@@ -1,8 +1,8 @@
 
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useState, useMemo, useEffect, use } from 'react';
+import { useRouter } from 'next/navigation';
 import { 
   Card, 
   CardContent, 
@@ -31,7 +31,6 @@ import {
   where, 
   addDoc, 
   updateDoc,
-  serverTimestamp
 } from 'firebase/firestore';
 import { Order, OrderItem, User as AppUser } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
@@ -47,13 +46,13 @@ interface LocalItem {
   quantity: number;
 }
 
-export default function TableDetailPage() {
-  const params = useParams();
+export default function TableDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const resolvedParams = use(params);
+  const tableId = resolvedParams.id;
   const router = useRouter();
   const { user } = useUser();
   const db = useFirestore();
   const { toast } = useToast();
-  const tableId = params.id as string;
   const [mounted, setMounted] = useState(false);
   
   // Carrinho local antes de salvar para o caixa

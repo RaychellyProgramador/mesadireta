@@ -1,6 +1,7 @@
+
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, use } from 'react';
 import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
 import { AppSidebar } from '@/components/layout/AppSidebar';
 import Navbar from '@/components/layout/Navbar';
@@ -8,7 +9,16 @@ import { FirebaseClientProvider } from '@/firebase/client-provider';
 import { Toaster } from '@/components/ui/toaster';
 import { Loader2 } from 'lucide-react';
 
-export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+export default function DashboardLayout({ 
+  children,
+  params
+}: { 
+  children: React.ReactNode;
+  params: Promise<any>;
+}) {
+  // Desempacota params para evitar erro de enumeração no Next.js 15
+  use(params);
+  
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
