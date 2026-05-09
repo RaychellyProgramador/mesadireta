@@ -15,18 +15,17 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const pathname = usePathname();
   const [mounted, setMounted] = useState(false);
+  const pathname = usePathname();
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  // Rotas que não devem exibir o layout de dashboard (Sidebar, Navbar, etc)
+  // Define se a página atual deve exibir a estrutura de dashboard (Sidebar/Navbar)
   const isAuthPage = pathname === '/login' || pathname === '/';
-  
-  // O monitor de cozinha geralmente é exibido em tela cheia/tablet e não usa o sidebar padrão
-  const isKitchenPage = pathname === '/kitchen';
+  const isKitchenMonitor = pathname === '/kitchen';
+  const showDashboardLayout = !isAuthPage && !isKitchenMonitor;
 
   return (
     <html lang="pt-BR" className="dark">
@@ -37,29 +36,22 @@ export default function RootLayout({
       </head>
       <body className="font-body antialiased selection:bg-primary selection:text-primary-foreground">
         <FirebaseClientProvider>
-          {mounted ? (
-            isAuthPage ? (
-              <div className="min-h-screen bg-background">
-                {children}
-              </div>
-            ) : isKitchenPage ? (
-              <div className="min-h-screen bg-background">
-                {children}
-              </div>
-            ) : (
-              <SidebarProvider>
-                <AppSidebar />
-                <div className="relative flex min-h-screen flex-1 flex-col overflow-hidden">
-                  <Navbar />
-                  <main className="flex-1 overflow-y-auto">
-                    {children}
-                  </main>
-                </div>
-              </SidebarProvider>
-            )
-          ) : (
-            // Shell inicial para evitar Hydration Error
+          {!mounted ? (
             <div className="min-h-screen bg-background" />
+          ) : showDashboardLayout ? (
+            <SidebarProvider>
+              <AppSidebar />
+              <div className="relative flex min-h-screen flex-1 flex-col overflow-hidden">
+                <Navbar />
+                <main className="flex-1 overflow-y-auto">
+                  {children}
+                </main>
+              </div>
+            </SidebarProvider>
+          ) : (
+            <div className="min-h-screen bg-background">
+              {children}
+            </div>
           )}
           <Toaster />
         </FirebaseClientProvider>

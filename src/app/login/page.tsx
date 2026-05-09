@@ -121,7 +121,7 @@ export default function LoginPage() {
               <Utensils className="h-7 w-7 text-primary-foreground" />
             </div>
           </div>
-          <CardTitle className="font-headline text-3xl font-bold tracking-tight">MesaDireta</CardTitle>
+          <CardTitle className="font-headline text-3xl font-bold tracking-tight text-foreground">MesaDireta</CardTitle>
           <CardDescription>
             Entre com suas credenciais para acessar o painel
           </CardDescription>
