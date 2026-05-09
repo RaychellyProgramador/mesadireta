@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Utensils, Mail, Lock, Loader2, ArrowRight } from "lucide-react";
+import { Utensils, Mail, Lock, Loader2, ArrowRight, CheckCircle2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { User } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -20,6 +20,7 @@ export default function LoginPage() {
   const db = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
+  const [isSuccess, setIsSuccess] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isMounted, setIsMounted] = useState(false);
@@ -59,15 +60,20 @@ export default function LoginPage() {
   const redirectByRole = (profile: User | null) => {
     if (!profile) return;
     
-    if (profile.role === 'master' || profile.role === 'admin') {
-      router.push('/admin');
-    } else if (profile.role === 'kitchen') {
-      router.push('/kitchen');
-    } else if (profile.role === 'cashier') {
-      router.push('/cashier');
-    } else {
-      router.push('/waiter');
-    }
+    setIsSuccess(true);
+    
+    // Pequeno delay para a animação de sucesso rodar
+    setTimeout(() => {
+      if (profile.role === 'master' || profile.role === 'admin') {
+        router.push('/admin');
+      } else if (profile.role === 'kitchen') {
+        router.push('/kitchen');
+      } else if (profile.role === 'cashier') {
+        router.push('/cashier');
+      } else {
+        router.push('/waiter');
+      }
+    }, 1200);
   };
 
   const handleEmailLogin = async (e: React.FormEvent) => {
@@ -85,7 +91,6 @@ export default function LoginPage() {
         title: "Erro ao entrar",
         description: "E-mail ou senha inválidos.",
       });
-    } finally {
       setLoading(false);
     }
   };
@@ -104,7 +109,6 @@ export default function LoginPage() {
         title: "Erro no Login Social",
         description: "Não foi possível autenticar com o Google.",
       });
-    } finally {
       setLoading(false);
     }
   };
@@ -112,7 +116,22 @@ export default function LoginPage() {
   if (!isMounted) return null;
 
   return (
-    <div className="w-full max-w-[420px] transition-all duration-500 animate-in fade-in zoom-in slide-in-from-bottom-8">
+    <div className={cn(
+      "w-full max-w-[420px] transition-all duration-700 ease-in-out",
+      isSuccess ? "scale-95 opacity-0 blur-sm" : "animate-in fade-in zoom-in slide-in-from-bottom-8"
+    )}>
+      {/* Overlay de Sucesso */}
+      {isSuccess && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-md animate-in fade-in duration-500">
+          <div className="flex flex-col items-center gap-4 animate-bounce">
+            <div className="rounded-full bg-primary/20 p-4">
+              <CheckCircle2 className="h-12 w-12 text-primary" />
+            </div>
+            <p className="font-headline text-xl font-bold tracking-tight">Acesso Autorizado</p>
+          </div>
+        </div>
+      )}
+
       <Card className="glass overflow-hidden border-white/5 shadow-[0_0_50px_-12px_rgba(0,0,0,0.5)]">
         <CardHeader className="space-y-2 pb-8 text-center pt-8">
           <div className="flex justify-center mb-6">
@@ -145,6 +164,7 @@ export default function LoginPage() {
                   className="pl-10 h-12 bg-white/5 border-white/10 focus:bg-white/10 focus:border-primary/50 transition-all rounded-xl" 
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  disabled={loading || isSuccess}
                   required 
                 />
               </div>
@@ -166,11 +186,16 @@ export default function LoginPage() {
                   className="pl-10 h-12 bg-white/5 border-white/10 focus:bg-white/10 focus:border-primary/50 transition-all rounded-xl" 
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  disabled={loading || isSuccess}
                   required 
                 />
               </div>
             </div>
-            <Button className="w-full h-12 font-black text-sm uppercase tracking-widest shadow-xl shadow-primary/20 hover:shadow-primary/40 transition-all active:scale-[0.98] rounded-xl mt-2 group" type="submit" disabled={loading}>
+            <Button 
+              className="w-full h-12 font-black text-sm uppercase tracking-widest shadow-xl shadow-primary/20 hover:shadow-primary/40 transition-all active:scale-[0.98] rounded-xl mt-2 group" 
+              type="submit" 
+              disabled={loading || isSuccess}
+            >
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : (
                 <>
                   Entrar no Sistema
@@ -193,7 +218,7 @@ export default function LoginPage() {
             variant="outline" 
             className="w-full h-12 border-white/10 bg-white/5 hover:bg-white/10 rounded-xl transition-all font-bold" 
             onClick={handleGoogleLogin}
-            disabled={loading}
+            disabled={loading || isSuccess}
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : (
               <>
