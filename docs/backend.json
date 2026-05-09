@@ -34,7 +34,6 @@
         "email": { "type": "string", "format": "email" },
         "role": { "type": "string", "enum": ["admin", "waiter", "kitchen", "cashier", "master"] },
         "companyId": { "type": "string", "description": "ID da empresa vinculada. Nulo para Master Admin." },
-        "avatar": { "type": "string" },
         "active": { "type": "boolean" },
         "createdAt": { "type": "number" }
       },
@@ -42,14 +41,28 @@
     },
     "SystemConfig": {
       "title": "Configuração Global",
-      "description": "Configurações controladas apenas pelo Master Admin.",
+      "description": "Configurações controladas apenas pelo Master Admin para gerenciar a plataforma.",
       "type": "object",
       "properties": {
-        "maintenanceMode": { "type": "boolean" },
-        "announcement": { "type": "string", "description": "Aviso global para todas as empresas" },
-        "supportEmail": { "type": "string" },
-        "platformFee": { "type": "number", "description": "Taxa base da plataforma" }
-      }
+        "maintenanceMode": { 
+          "type": "boolean", 
+          "description": "Se ativado, bloqueia o acesso de todos os usuários para manutenção." 
+        },
+        "announcement": { 
+          "type": "string", 
+          "description": "Mensagem exibida no topo de todos os dashboards dos clientes." 
+        },
+        "supportEmail": { 
+          "type": "string", 
+          "format": "email",
+          "description": "E-mail oficial para contato de suporte técnico." 
+        },
+        "platformFee": { 
+          "type": "number", 
+          "description": "Taxa base cobrada pela plataforma (uso futuro)." 
+        }
+      },
+      "required": ["maintenanceMode", "supportEmail"]
     }
   },
   "auth": {
@@ -66,7 +79,7 @@
     },
     "/system/config": {
       "schema": "SystemConfig",
-      "description": "Configurações globais do sistema Mesa Direta."
+      "description": "Configurações de controle global do Master Admin."
     }
   }
 }
