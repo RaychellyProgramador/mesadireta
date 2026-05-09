@@ -106,14 +106,16 @@ export default function StaffManagementPage() {
     setNewCode('');
   };
 
-  const getAccessLink = (role: string) => {
+  const getAccessLink = (member: User) => {
     const baseUrl = typeof window !== 'undefined' ? window.location.origin : '';
-    switch (role) {
-      case 'kitchen': return `${baseUrl}/kitchen`;
-      case 'waiter': return `${baseUrl}/waiter`;
-      case 'cashier': return `${baseUrl}/cashier`;
-      case 'admin': return `${baseUrl}/admin`;
-      default: return `${baseUrl}/login`;
+    const queryParams = `?email=${encodeURIComponent(member.email)}&name=${encodeURIComponent(member.name)}`;
+    
+    switch (member.role) {
+      case 'kitchen': return `${baseUrl}/kitchen${queryParams}`;
+      case 'waiter': return `${baseUrl}/waiter${queryParams}`;
+      case 'cashier': return `${baseUrl}/cashier${queryParams}`;
+      case 'admin': return `${baseUrl}/admin${queryParams}`;
+      default: return `${baseUrl}/login${queryParams}`;
     }
   };
 
@@ -247,7 +249,7 @@ export default function StaffManagementPage() {
               </TableHeader>
               <TableBody>
                 {filteredStaff?.map(member => {
-                  const accessLink = getAccessLink(member.role);
+                  const accessLink = getAccessLink(member);
                   return (
                     <TableRow key={member.id} className="border-white/5 hover:bg-white/[0.02] transition-colors">
                       <TableCell className="font-bold">{member.name}</TableCell>

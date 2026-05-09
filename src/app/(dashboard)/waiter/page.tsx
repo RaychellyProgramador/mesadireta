@@ -19,6 +19,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 
 function WaiterContent() {
   const router = useRouter();
@@ -29,6 +30,7 @@ function WaiterContent() {
   const { toast } = useToast();
 
   const [loginEmail, setLoginEmail] = useState(searchParams.get('email') || '');
+  const [loginName, setLoginName] = useState(searchParams.get('name') || '');
   const [loginCode, setLoginCode] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [tables, setTables] = useState<Table[]>([]);
@@ -85,7 +87,9 @@ function WaiterContent() {
                 <Utensils className="h-10 w-10 text-primary-foreground" />
               </div>
               <DialogTitle className="text-2xl font-black">Área do Garçom</DialogTitle>
-              <DialogDescription>Digite seu código para começar.</DialogDescription>
+              <DialogDescription>
+                Olá {loginName || 'integrante'}, digite seu código para começar.
+              </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleWaiterLogin} className="space-y-6 py-4">
               <Input 
@@ -145,8 +149,6 @@ function WaiterContent() {
     </div>
   );
 }
-
-const cn = (...classes: any[]) => classes.filter(Boolean).join(' ');
 
 export default function WaiterPage() {
   return (

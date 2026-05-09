@@ -165,7 +165,9 @@ function KitchenContent() {
                 <ChefHat className="h-10 w-10 text-primary-foreground" />
               </div>
               <DialogTitle className="text-2xl font-black">Acesso Cozinha</DialogTitle>
-              <DialogDescription>Digite seu código para entrar.</DialogDescription>
+              <DialogDescription>
+                Olá {loginName || 'integrante'}, digite seu código para entrar.
+              </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleKitchenLogin} className="space-y-6 py-4">
               <Input 
