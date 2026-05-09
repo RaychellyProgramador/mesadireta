@@ -113,14 +113,15 @@ function KitchenContent() {
 
     setIsLoggingIn(true);
     try {
+      // O código de acesso é usado como senha do Firebase Auth
       await signInWithEmailAndPassword(auth, loginEmail, loginCode);
-      toast({ title: "Bem-vindo!", description: "Painel da cozinha autenticado." });
+      toast({ title: "Acesso Liberado", description: "Monitor da cozinha iniciado com sucesso." });
       setLoginCode('');
     } catch (error: any) {
       toast({ 
         variant: "destructive", 
-        title: "Erro de Acesso", 
-        description: "Código de acesso inválido para este colaborador." 
+        title: "Código Inválido", 
+        description: "O código de acesso informado está incorreto para este colaborador." 
       });
     } finally {
       setIsLoggingIn(false);
@@ -131,7 +132,7 @@ function KitchenContent() {
     if (auth) {
       try {
         await signOut(auth);
-        toast({ title: "Painel Fechado", description: "Sessão da cozinha encerrada." });
+        toast({ title: "Sessão Encerrada", description: "Retornando para a tela de login." });
       } catch (error) {
         console.error("Erro ao sair:", error);
       }
@@ -167,7 +168,7 @@ function KitchenContent() {
     );
   }
 
-  // Se não estiver logado, exibe a janela Pop-up para entrar com a senha
+  // Se não estiver logado, exibe a janela Pop-up para entrar com o código
   if (!user) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background p-4">
@@ -179,43 +180,32 @@ function KitchenContent() {
               </div>
               <DialogTitle className="text-2xl font-black">Acesso Cozinha</DialogTitle>
               <DialogDescription>
-                Informe o código de acesso para abrir o monitor de pedidos.
+                Olá, {loginName || 'Colaborador'}. Digite seu código de 6 dígitos para entrar.
               </DialogDescription>
             </DialogHeader>
-            <form onSubmit={handleKitchenLogin} className="space-y-4 py-4">
+            <form onSubmit={handleKitchenLogin} className="space-y-6 py-4">
               <div className="space-y-2">
-                <Label htmlFor="email" className="text-xs uppercase tracking-widest opacity-70">Nome do Colaborador</Label>
-                <Input 
-                  id="email"
-                  type="text" 
-                  placeholder="Nome ou E-mail"
-                  value={loginName || loginEmail}
-                  onChange={e => {
-                    if (loginName) setLoginName('');
-                    setLoginEmail(e.target.value);
-                  }}
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="code" className="text-xs uppercase tracking-widest opacity-70">Código (6 dígitos)</Label>
+                <Label htmlFor="code" className="text-xs uppercase tracking-[0.2em] opacity-70 font-bold text-center block">
+                  Código de Acesso
+                </Label>
                 <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Lock className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-primary/50" />
                   <Input 
                     id="code"
                     type="password" 
-                    placeholder="000000"
+                    placeholder="••••••"
                     maxLength={6}
-                    className="pl-10 text-center font-mono text-xl tracking-[0.5em]"
+                    autoFocus
+                    className="pl-12 h-16 text-center font-mono text-3xl tracking-[0.5em] bg-background/50 border-2 border-primary/20 focus:border-primary transition-all"
                     value={loginCode}
                     onChange={e => setLoginCode(e.target.value.replace(/\D/g, ''))}
                     required
                   />
                 </div>
               </div>
-              <Button type="submit" className="w-full h-12 text-lg font-bold gap-2" disabled={isLoggingIn}>
-                {isLoggingIn ? <Loader2 className="h-5 w-5 animate-spin" /> : <LogIn className="h-5 w-5" />}
-                Entrar no Monitor
+              <Button type="submit" className="w-full h-14 text-xl font-black gap-3 shadow-xl shadow-primary/20 active:scale-95 transition-transform" disabled={isLoggingIn}>
+                {isLoggingIn ? <Loader2 className="h-6 w-6 animate-spin" /> : <LogIn className="h-6 w-6" />}
+                ENTRAR NO MONITOR
               </Button>
             </form>
           </DialogContent>
@@ -229,11 +219,11 @@ function KitchenContent() {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4 text-center">
         <AlertCircle className="mb-4 h-16 w-16 text-destructive" />
-        <h1 className="text-2xl font-bold">Acesso Restrito</h1>
-        <p className="mt-2 text-muted-foreground">Este painel é exclusivo para o setor de cozinha e administradores.</p>
+        <h1 className="text-2xl font-bold">Cargo Não Autorizado</h1>
+        <p className="mt-2 text-muted-foreground">Sua conta não possui permissão de monitoramento de cozinha.</p>
         <div className="mt-6 flex gap-4">
-          <Button variant="outline" onClick={handleLogout}>Sair e Trocar Conta</Button>
-          <Button onClick={() => router.push('/login')}>Voltar ao Início</Button>
+          <Button variant="outline" onClick={handleLogout}>Trocar de Conta</Button>
+          <Button onClick={() => router.push('/login')}>Ir para Login Geral</Button>
         </div>
       </div>
     );

@@ -19,7 +19,8 @@ import {
   Search, 
   RefreshCw,
   ChefHat,
-  ExternalLink
+  ExternalLink,
+  Key
 } from "lucide-react";
 import { useUser, useFirestore, useCollection, useDoc, useMemoFirebase } from '@/firebase';
 import { collection, doc, updateDoc, query, where, setDoc } from 'firebase/firestore';
@@ -116,7 +117,7 @@ export default function StaffManagementPage() {
 
       toast({ 
         title: "Colaborador Adicionado", 
-        description: `${newStaff.name} agora pode acessar o sistema.` 
+        description: `${newStaff.name} agora pode acessar o sistema usando o código ${newStaff.accessCode}.` 
       });
       
       setIsDialogOpen(false);
@@ -137,7 +138,6 @@ export default function StaffManagementPage() {
 
   const copyAccessLink = (member: User) => {
     const baseUrl = window.location.origin;
-    // Link aprimorado passando nome e e-mail para o monitor
     const link = `${baseUrl}/kitchen?email=${member.email}&name=${encodeURIComponent(member.name)}`;
     
     navigator.clipboard.writeText(link);
@@ -146,7 +146,7 @@ export default function StaffManagementPage() {
     
     toast({ 
       title: member.role === 'kitchen' ? "Link da Cozinha Copiado" : "Link de Acesso Copiado", 
-      description: "Envie este link para o colaborador. Ele precisará do código de acesso." 
+      description: "Envie este link para o colaborador. Ele precisará do código de acesso para entrar." 
     });
   };
 
@@ -170,7 +170,7 @@ export default function StaffManagementPage() {
         <header className="mb-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
             <h1 className="font-headline text-3xl font-bold text-primary">Gestão de Equipe</h1>
-            <p className="text-muted-foreground">Cadastre e gerencie os acessos dos seus colaboradores.</p>
+            <p className="text-muted-foreground">Cadastre e gerencie os acessos dos seus colaboradores via código.</p>
           </div>
 
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
@@ -183,7 +183,7 @@ export default function StaffManagementPage() {
               <form onSubmit={handleCreateStaff}>
                 <DialogHeader>
                   <DialogTitle>Adicionar Colaborador</DialogTitle>
-                  <DialogDescription>Defina o nome, função e o código de acesso para o novo funcionário.</DialogDescription>
+                  <DialogDescription>O código definido aqui será a única senha necessária para o funcionário entrar no painel dele.</DialogDescription>
                 </DialogHeader>
                 <div className="grid gap-4 py-4">
                   <div className="space-y-2">
@@ -207,11 +207,14 @@ export default function StaffManagementPage() {
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label>Código de Acesso (6 dígitos)</Label>
+                    <Label className="flex items-center gap-2">
+                      <Key className="h-3 w-3" /> Código de Acesso (6 dígitos)
+                    </Label>
                     <div className="flex gap-2">
                       <Input 
                         placeholder="000000" 
                         maxLength={6}
+                        className="font-mono text-center tracking-widest"
                         value={newStaff.accessCode} 
                         onChange={e => setNewStaff({...newStaff, accessCode: e.target.value.replace(/\D/g, '')})} 
                         required 
@@ -224,7 +227,7 @@ export default function StaffManagementPage() {
                 </div>
                 <DialogFooter>
                   <Button type="submit" disabled={isSubmitting} className="w-full">
-                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Criar Acesso"}
+                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Criar Acesso por Código"}
                   </Button>
                 </DialogFooter>
               </form>
@@ -269,7 +272,9 @@ export default function StaffManagementPage() {
                       <TableCell className="font-medium">{member.name}</TableCell>
                       <TableCell>{getRoleBadge(member.role)}</TableCell>
                       <TableCell>
-                        <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{member.accessCode}</code>
+                        <Badge variant="secondary" className="font-mono tracking-wider font-bold">
+                          {member.accessCode}
+                        </Badge>
                       </TableCell>
                       <TableCell>
                         <Badge variant={member.active ? "default" : "destructive"} className="h-5 text-[10px] px-1.5">
