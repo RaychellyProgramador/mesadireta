@@ -3,16 +3,36 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // Função auxiliar para verificar se o usuário é Master Admin
+    // Função para verificar se é Master Admin
     function isMaster() {
       return request.auth != null && 
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'master';
     }
 
+    // Função para verificar se o usuário logado é Admin da empresa do documento solicitado
+    function isCompanyAdmin(companyId) {
+      let userData = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return request.auth != null && userData.role == 'admin' && userData.companyId == companyId;
+    }
+
     // Regras para Usuários
     match /users/{userId} {
-      allow read: if request.auth != null && (request.auth.uid == userId || isMaster());
-      allow write: if isMaster();
+      allow read: if request.auth != null && (
+        request.auth.uid == userId || 
+        isMaster() || 
+        (resource != null && isCompanyAdmin(resource.data.companyId))
+      );
+      allow create: if isMaster() || (
+        request.auth != null && 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' &&
+        request.resource.data.companyId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId
+      );
+      allow update: if isMaster() || (
+        request.auth != null && 
+        isCompanyAdmin(resource.data.companyId) &&
+        request.resource.data.companyId == resource.data.companyId
+      );
+      allow delete: if isMaster();
     }
 
     // Regras para Empresas

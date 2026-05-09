@@ -25,7 +25,8 @@ import {
   LogOut,
   Settings,
   Wallet2,
-  BarChart3
+  BarChart3,
+  Users
 } from "lucide-react"
 import { useUser, useDoc, useFirestore, useAuth } from "@/firebase"
 import { signOut } from "firebase/auth"
@@ -64,6 +65,7 @@ export function AppSidebar() {
 
     return [
       { name: 'Painel', icon: LayoutDashboard, path: '/admin', roles: ['admin'] },
+      { name: 'Equipe', icon: Users, path: '/admin/staff', roles: ['admin'] },
       { name: 'Atendimento', icon: Utensils, path: '/waiter', roles: ['admin', 'waiter'] },
       { name: 'Cozinha', icon: ChefHat, path: '/kitchen', roles: ['admin', 'kitchen'] },
       { name: 'Caixa', icon: Wallet, path: '/cashier', roles: ['admin', 'cashier'] },

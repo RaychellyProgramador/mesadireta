@@ -1,0 +1,310 @@
+
+"use client"
+
+import { useState, useEffect } from 'react';
+import Navbar from "@/components/layout/Navbar";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { 
+  Users, 
+  UserPlus, 
+  Power, 
+  Copy, 
+  Check, 
+  Loader2, 
+  ShieldCheck, 
+  Search, 
+  RefreshCw,
+  MoreVertical
+} from "lucide-react";
+import { useUser, useFirestore, useCollection, useDoc } from '@/firebase';
+import { collection, doc, updateDoc, query, where, setDoc, addDoc } from 'firebase/firestore';
+import { User } from '@/lib/types';
+import { useToast } from "@/hooks/use-toast";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { initializeApp, deleteApp } from 'firebase/app';
+import { getAuth, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
+import { firebaseConfig } from '@/firebase/config';
+
+export default function StaffManagementPage() {
+  const { user: currentUser } = useUser();
+  const db = useFirestore();
+  const { toast } = useToast();
+  
+  const [searchTerm, setSearchTerm] = useState('');
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  // Perfil do admin atual para saber o companyId
+  const adminDocRef = db && currentUser ? doc(db, 'users', currentUser.uid) : null;
+  const { data: adminProfile } = useDoc<User>(adminDocRef);
+
+  // Busca colaboradores da mesma empresa
+  const staffQuery = db && adminProfile?.companyId 
+    ? query(collection(db, 'users'), where('companyId', '==', adminProfile.companyId)) 
+    : null;
+  const { data: staff, loading } = useCollection<User>(staffQuery);
+
+  const [newStaff, setNewStaff] = useState({
+    name: '',
+    role: 'waiter' as User['role'],
+    accessCode: ''
+  });
+
+  const generateCode = () => {
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    setNewStaff(prev => ({ ...prev, accessCode: code }));
+  };
+
+  const handleCreateStaff = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!db || !adminProfile?.companyId) return;
+
+    if (newStaff.accessCode.length < 6) {
+      toast({ variant: "destructive", title: "Erro", description: "O código deve ter 6 dígitos." });
+      return;
+    }
+
+    setIsSubmitting(true);
+    
+    // Gerar um e-mail fake baseado no código e empresa para o Authentication
+    const fakeEmail = `staff-${newStaff.accessCode}@${adminProfile.companyId.slice(0, 5)}.mesadireta.com`;
+    const secondaryAppName = `StaffApp-${Date.now()}`;
+    const secondaryApp = initializeApp(firebaseConfig, secondaryAppName);
+    const secondaryAuth = getAuth(secondaryApp);
+
+    try {
+      // 1. Criar no Authentication
+      const userCredential = await createUserWithEmailAndPassword(
+        secondaryAuth, 
+        fakeEmail, 
+        newStaff.accessCode
+      );
+      const uid = userCredential.user.uid;
+
+      await signOut(secondaryAuth);
+      await deleteApp(secondaryApp);
+
+      // 2. Salvar no Firestore
+      await setDoc(doc(db, 'users', uid), {
+        name: newStaff.name,
+        email: fakeEmail,
+        role: newStaff.role,
+        companyId: adminProfile.companyId,
+        accessCode: newStaff.accessCode,
+        active: true,
+        createdAt: Date.now()
+      });
+
+      toast({ 
+        title: "Colaborador Adicionado", 
+        description: `${newStaff.name} agora pode acessar o sistema.` 
+      });
+      
+      setIsDialogOpen(false);
+      setNewStaff({ name: '', role: 'waiter', accessCode: '' });
+    } catch (e: any) {
+      console.error(e);
+      toast({ variant: "destructive", title: "Erro", description: e.message });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleToggleStatus = (member: User) => {
+    if (!db) return;
+    const ref = doc(db, 'users', member.id);
+    updateDoc(ref, { active: !member.active });
+  };
+
+  const copyAccessLink = (member: User) => {
+    const link = `${window.location.origin}/login?email=${member.email}&code=${member.accessCode}`;
+    navigator.clipboard.writeText(link);
+    setCopiedId(member.id);
+    setTimeout(() => setCopiedId(null), 2000);
+    toast({ title: "Link Copiado", description: "Envie este link para o colaborador." });
+  };
+
+  const filteredStaff = staff?.filter(s => 
+    s.name.toLowerCase().includes(searchTerm.toLowerCase()) && s.role !== 'admin'
+  );
+
+  const getRoleBadge = (role: string) => {
+    switch(role) {
+      case 'waiter': return <Badge variant="secondary">Garçom</Badge>;
+      case 'kitchen': return <Badge variant="outline" className="border-amber-500/50 text-amber-400">Cozinha</Badge>;
+      case 'cashier': return <Badge variant="outline" className="border-emerald-500/50 text-emerald-400">Caixa</Badge>;
+      default: return <Badge>{role}</Badge>;
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-background pb-24 md:pt-20">
+      <Navbar />
+      <main className="container mx-auto p-4">
+        <header className="mb-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div>
+            <h1 className="font-headline text-3xl font-bold text-primary">Gestão de Equipe</h1>
+            <p className="text-muted-foreground">Cadastre e gerencie os acessos dos seus colaboradores.</p>
+          </div>
+
+          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <DialogTrigger asChild>
+              <Button className="gap-2 shadow-lg shadow-primary/20">
+                <UserPlus className="h-4 w-4" /> Novo Colaborador
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-[450px]">
+              <form onSubmit={handleCreateStaff}>
+                <DialogHeader>
+                  <DialogTitle>Adicionar Colaborador</DialogTitle>
+                  <DialogDescription>Defina o nome, função e o código de acesso para o novo funcionário.</DialogDescription>
+                </DialogHeader>
+                <div className="grid gap-4 py-4">
+                  <div className="space-y-2">
+                    <Label>Nome Completo</Label>
+                    <Input 
+                      placeholder="Ex: João Silva" 
+                      value={newStaff.name} 
+                      onChange={e => setNewStaff({...newStaff, name: e.target.value})} 
+                      required 
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Função / Cargo</Label>
+                    <Select value={newStaff.role} onValueChange={v => setNewStaff({...newStaff, role: v as any})}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="waiter">Garçom / Atendimento</SelectItem>
+                        <SelectItem value="kitchen">Cozinha / Preparo</SelectItem>
+                        <SelectItem value="cashier">Caixa / Financeiro</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Código de Acesso (6 dígitos)</Label>
+                    <div className="flex gap-2">
+                      <Input 
+                        placeholder="000000" 
+                        maxLength={6}
+                        value={newStaff.accessCode} 
+                        onChange={e => setNewStaff({...newStaff, accessCode: e.target.value.replace(/\D/g, '')})} 
+                        required 
+                      />
+                      <Button type="button" variant="outline" size="icon" onClick={generateCode}>
+                        <RefreshCw className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button type="submit" disabled={isSubmitting} className="w-full">
+                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Criar Acesso"}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+        </header>
+
+        <Card className="border-border/50 bg-card/30 backdrop-blur-sm">
+          <CardHeader className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <CardTitle className="flex items-center gap-2">
+              <Users className="h-5 w-5 text-primary" /> Colaboradores Ativos
+            </CardTitle>
+            <div className="relative w-full md:w-64">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input 
+                className="pl-9 h-9" 
+                placeholder="Filtrar por nome..." 
+                value={searchTerm}
+                onChange={e => setSearchTerm(e.target.value)}
+              />
+            </div>
+          </CardHeader>
+          <CardContent>
+            {loading ? (
+              <div className="flex h-32 items-center justify-center">
+                <Loader2 className="h-8 w-8 animate-spin text-primary/50" />
+              </div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Nome</TableHead>
+                    <TableHead>Função</TableHead>
+                    <TableHead>Código</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Ações</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredStaff?.map((member) => (
+                    <TableRow key={member.id}>
+                      <TableCell className="font-medium">{member.name}</TableCell>
+                      <TableCell>{getRoleBadge(member.role)}</TableCell>
+                      <TableCell>
+                        <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{member.accessCode}</code>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={member.active ? "default" : "destructive"} className="h-5 text-[10px] px-1.5">
+                          {member.active ? 'Ativo' : 'Inativo'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right space-x-2">
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          className="h-8 px-2 text-xs gap-1.5"
+                          onClick={() => copyAccessLink(member)}
+                        >
+                          {copiedId === member.id ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                          Link
+                        </Button>
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          className={member.active ? "text-destructive" : "text-emerald-400"}
+                          onClick={() => handleToggleStatus(member)}
+                        >
+                          <Power className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  {filteredStaff?.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">
+                        Nenhum colaborador encontrado.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      </main>
+    </div>
+  );
+}

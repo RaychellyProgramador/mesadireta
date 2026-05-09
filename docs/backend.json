@@ -9,7 +9,7 @@
         "name": { "type": "string" },
         "slug": { "type": "string", "description": "Identificador único para URL/acesso" },
         "ownerId": { "type": "string", "description": "ID do usuário que criou a empresa" },
-        "plan": { "type": "string", "enum": ["basic", "premium", "master"] },
+        "plan": { "type": "string", "enum": ["basic"] },
         "billingCycle": { "type": "string", "enum": ["daily", "monthly"], "default": "monthly" },
         "active": { "type": "boolean", "description": "Se a empresa pode acessar o sistema" },
         "createdAt": { "type": "number" },
@@ -28,13 +28,14 @@
     },
     "User": {
       "title": "Usuário",
-      "description": "Perfil de usuário. O Master Admin (role: 'master') possui privilégios globais de leitura e escrita em todas as coleções.",
+      "description": "Perfil de usuário. O Master Admin possui privilégios globais. Admins de empresa gerenciam seus colaboradores.",
       "type": "object",
       "properties": {
         "name": { "type": "string" },
         "email": { "type": "string", "format": "email" },
         "role": { "type": "string", "enum": ["admin", "waiter", "kitchen", "cashier", "master"] },
         "companyId": { "type": "string", "description": "ID da empresa vinculada. Nulo para Master Admin." },
+        "accessCode": { "type": "string", "description": "Código de acesso rápido/senha para funcionários" },
         "active": { "type": "boolean" },
         "createdAt": { "type": "number" }
       },
@@ -45,19 +46,9 @@
       "description": "Configurações controladas exclusivamente pelo Master Admin.",
       "type": "object",
       "properties": {
-        "maintenanceMode": { 
-          "type": "boolean", 
-          "description": "Se ativado, bloqueia o acesso de todos os usuários para manutenção." 
-        },
-        "announcement": { 
-          "type": "string", 
-          "description": "Mensagem exibida no topo de todos os dashboards dos clientes." 
-        },
-        "supportEmail": { 
-          "type": "string", 
-          "format": "email",
-          "description": "E-mail oficial para contato de suporte técnico." 
-        },
+        "maintenanceMode": { "type": "boolean" },
+        "announcement": { "type": "string" },
+        "supportEmail": { "type": "string", "format": "email" },
         "paymentSettings": {
           "type": "object",
           "properties": {
@@ -90,15 +81,15 @@
   "firestore": {
     "/companies/{companyId}": {
       "schema": "Company",
-      "description": "Empresas clientes. Master Admin pode gerenciar todas."
+      "description": "Empresas clientes."
     },
     "/users/{userId}": {
       "schema": "User",
-      "description": "Usuários do sistema. Master Admin tem acesso irrestrito."
+      "description": "Usuários do sistema (Master, Admin e Staff)."
     },
     "/system/config": {
       "schema": "SystemConfig",
-      "description": "Configurações de controle global gerenciadas pelo Master Admin."
+      "description": "Configurações globais."
     }
   }
 }

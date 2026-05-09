@@ -8,6 +8,7 @@ export interface User {
   role: Role;
   companyId: string | null;
   avatar?: string;
+  accessCode?: string; // Código de acesso rápido/senha para funcionários
   active: boolean;
   createdAt: number;
 }
@@ -22,7 +23,7 @@ export interface Company {
   name: string;
   slug: string;
   ownerId: string;
-  plan: 'basic' | 'premium' | 'master';
+  plan: 'basic';
   billingCycle: 'daily' | 'monthly';
   active: boolean;
   createdAt: number;
@@ -42,8 +43,6 @@ export interface SystemConfig {
   supportEmail: string;
   plans: {
     basic: PlanPricing;
-    premium: PlanPricing;
-    enterprise: PlanPricing;
   };
   paymentSettings?: {
     stripePublicKey: string;
