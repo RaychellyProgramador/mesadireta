@@ -10,7 +10,7 @@ export const metadata = {
 /**
  * Layout Raiz (Root). 
  * Contém apenas a estrutura HTML base e provedores globais.
- * A lógica de Sidebar/Navbar foi movida para o layout do Dashboard.
+ * Sidebar e lógica de dashboard removidos daqui (Passo 3).
  */
 export default function RootLayout({
   children,
