@@ -20,7 +20,15 @@
             "logo": { "type": "string" },
             "themeColor": { "type": "string" },
             "currency": { "type": "string", "default": "BRL" },
-            "maxTables": { "type": "number", "default": 100 }
+            "maxTables": { "type": "number", "default": 100 },
+            "paymentMethods": {
+              "type": "object",
+              "properties": {
+                "pix": { "type": "boolean", "default": true },
+                "card": { "type": "boolean", "default": true },
+                "cash": { "type": "boolean", "default": true }
+              }
+            }
           }
         }
       },

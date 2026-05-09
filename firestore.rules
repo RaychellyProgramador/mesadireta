@@ -46,7 +46,12 @@ service cloud.firestore {
         getUserData().companyId == companyId || 
         isMaster()
       );
-      allow write: if isMaster();
+      allow update: if isMaster() || (
+        request.auth != null && 
+        getUserData().role == 'admin' &&
+        getUserData().companyId == companyId
+      );
+      allow create, delete: if isMaster();
     }
 
     // Regras para Pedidos (Orders)

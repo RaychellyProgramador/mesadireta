@@ -69,6 +69,7 @@ export function AppSidebar() {
       { name: 'Atendimento', icon: Utensils, path: '/waiter', roles: ['admin', 'waiter'] },
       { name: 'Cozinha', icon: ChefHat, path: '/kitchen', roles: ['admin', 'kitchen'] },
       { name: 'Caixa', icon: Wallet, path: '/cashier', roles: ['admin', 'cashier'] },
+      { name: 'Configurações', icon: Settings, path: '/admin/company-settings', roles: ['admin'] },
     ].filter(item => !item.roles || item.roles.includes(profile.role))
   }
 

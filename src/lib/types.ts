@@ -33,6 +33,11 @@ export interface Company {
     themeColor?: string;
     currency: string;
     maxTables: number;
+    paymentMethods?: {
+      pix: boolean;
+      card: boolean;
+      cash: boolean;
+    };
   };
 }
 
