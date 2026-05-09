@@ -1,13 +1,18 @@
+
 "use client"
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Navbar from "@/components/layout/Navbar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DollarSign, CreditCard, Receipt, TrendingUp, Users } from "lucide-react";
+import { DollarSign, CreditCard, Receipt, TrendingUp, Users, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { User } from '@/lib/types';
+import { useRouter } from 'next/navigation';
+import { useUser, useFirestore, useDoc } from '@/firebase';
+import { doc } from 'firebase/firestore';
 
 const MOCK_SALES = [
   { id: '1', table: 4, value: 125.50, method: 'Cartão', status: 'pago' },
@@ -16,6 +21,27 @@ const MOCK_SALES = [
 ];
 
 export default function CashierPage() {
+  const router = useRouter();
+  const { user, loading: loadingAuth } = useUser();
+  const db = useFirestore();
+
+  const userDocRef = db && user ? doc(db, 'users', user.uid) : null;
+  const { data: profile, loading: loadingProfile } = useDoc<User>(userDocRef);
+
+  useEffect(() => {
+    if (!loadingProfile && profile && profile.role === 'master') {
+      router.push('/admin');
+    }
+  }, [profile, loadingProfile, router]);
+
+  if (loadingAuth || loadingProfile) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-background pb-24 md:pt-20">
       <Navbar />
@@ -129,15 +155,6 @@ export default function CashierPage() {
               <Button className="w-full justify-start gap-3" variant="outline">
                 <CreditCard className="h-4 w-4" /> Conciliação de Cartão
               </Button>
-              <div className="mt-4 rounded-lg bg-secondary/50 p-4">
-                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Operador</span>
-                <div className="mt-1 flex items-center gap-2">
-                  <div className="h-8 w-8 rounded-full bg-primary/20 flex items-center justify-center">
-                    <Users className="h-4 w-4 text-primary" />
-                  </div>
-                  <span className="text-sm font-bold">José Roberto</span>
-                </div>
-              </div>
             </CardContent>
           </Card>
         </div>

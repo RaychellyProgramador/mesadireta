@@ -1,13 +1,17 @@
+
 "use client"
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Navbar from "@/components/layout/Navbar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CheckCircle2, Clock, Timer, AlertCircle } from "lucide-react";
+import { CheckCircle2, Clock, Timer, AlertCircle, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { OrderStatus } from "@/lib/types";
+import { OrderStatus, User } from "@/lib/types";
+import { useRouter } from 'next/navigation';
+import { useUser, useFirestore, useDoc } from '@/firebase';
+import { doc } from 'firebase/firestore';
 
 interface KitchenOrder {
   id: string;
@@ -55,7 +59,27 @@ const MOCK_KITCHEN_ORDERS: KitchenOrder[] = [
 ];
 
 export default function KitchenPage() {
+  const router = useRouter();
+  const { user, loading: loadingAuth } = useUser();
+  const db = useFirestore();
   const [orders, setOrders] = useState<KitchenOrder[]>(MOCK_KITCHEN_ORDERS);
+
+  const userDocRef = db && user ? doc(db, 'users', user.uid) : null;
+  const { data: profile, loading: loadingProfile } = useDoc<User>(userDocRef);
+
+  useEffect(() => {
+    if (!loadingProfile && profile && profile.role === 'master') {
+      router.push('/admin');
+    }
+  }, [profile, loadingProfile, router]);
+
+  if (loadingAuth || loadingProfile) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   const getStatusColor = (status: OrderStatus) => {
     switch (status) {

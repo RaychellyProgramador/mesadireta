@@ -1,14 +1,17 @@
+
 "use client"
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Navbar from "@/components/layout/Navbar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Plus, Users, Clock, ArrowRight } from "lucide-react";
+import { Plus, Users, Clock, ArrowRight, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Table } from "@/lib/types";
+import { Table, User } from "@/lib/types";
 import { useRouter } from 'next/navigation';
+import { useUser, useFirestore, useDoc } from '@/firebase';
+import { doc } from 'firebase/firestore';
 
 const MOCK_TABLES: Table[] = Array.from({ length: 12 }, (_, i) => ({
   id: `table-${i + 1}`,
@@ -17,11 +20,31 @@ const MOCK_TABLES: Table[] = Array.from({ length: 12 }, (_, i) => ({
   guestsCount: i % 3 === 0 ? 0 : 2 + (i % 3),
   status: i % 3 === 0 ? 'available' : i % 5 === 0 ? 'billing' : 'occupied',
   lastUpdated: Date.now() - (i * 1000 * 60),
+  companyId: 'mock-company',
 }));
 
 export default function WaiterPage() {
   const router = useRouter();
+  const { user, loading: loadingAuth } = useUser();
+  const db = useFirestore();
   const [tables] = useState<Table[]>(MOCK_TABLES);
+
+  const userDocRef = db && user ? doc(db, 'users', user.uid) : null;
+  const { data: profile, loading: loadingProfile } = useDoc<User>(userDocRef);
+
+  useEffect(() => {
+    if (!loadingProfile && profile && profile.role === 'master') {
+      router.push('/admin');
+    }
+  }, [profile, loadingProfile, router]);
+
+  if (loadingAuth || loadingProfile) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   const getStatusColor = (status: Table['status']) => {
     switch (status) {
