@@ -17,7 +17,7 @@ import {
   Bell
 } from "lucide-react";
 import { User, Order } from '@/lib/types';
-import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
+import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { doc, updateDoc, collection, query, where, orderBy } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -35,26 +35,26 @@ export default function CashierPage() {
   
   const { data: profile, loading: loadingProfile } = useDoc<User>(userDocRef);
 
+  // Consulta pedidos abertos ou em fechamento da empresa do caixa
   const activeOrdersQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
+    // Removido orderBy temporariamente para evitar erro de índice ausente no Firestore
     return query(
       collection(db, 'orders'),
       where('companyId', '==', profile.companyId),
-      where('status', 'in', ['open', 'billing']),
-      orderBy('updatedAt', 'desc')
+      where('status', 'in', ['open', 'billing'])
     );
   }, [db, profile?.companyId]);
 
   const { data: orders, loading: loadingOrders } = useCollection<Order>(activeOrdersQuery);
 
-  // Filtra ordens que possuem itens aguardando aprovação
+  // Filtra ordens que possuem itens aguardando aprovação (lançados pelo garçom)
   const ordersAwaitingApproval = useMemo(() => {
-    return orders?.filter(order => 
-      order.items.some(item => item.status === 'awaiting_approval')
-    ) || [];
+    if (!orders) return [];
+    return orders
+      .filter(order => order.items.some(item => item.status === 'awaiting_approval'))
+      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)); // Ordenação em memória
   }, [orders]);
-
-  const awaitingApprovalCount = ordersAwaitingApproval.length;
 
   const handleApproveAllInOrder = (order: Order) => {
     if (!db) return;
@@ -103,7 +103,7 @@ export default function CashierPage() {
       </header>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        {/* Monitor de Aprovação (Onde o Caixa salva os pedidos) */}
+        {/* Monitor de Aprovação (Onde o Caixa salva os pedidos dos garçons) */}
         <Card className="lg:col-span-2 border-2 border-primary/10 shadow-xl overflow-hidden">
           <CardHeader className="flex flex-row items-center justify-between border-b bg-muted/30 py-4">
             <div className="space-y-1">
@@ -113,9 +113,9 @@ export default function CashierPage() {
               </CardTitle>
               <CardDescription>Estes pedidos só chegam na cozinha após você salvar.</CardDescription>
             </div>
-            {awaitingApprovalCount > 0 && (
+            {ordersAwaitingApproval.length > 0 && (
               <Badge variant="destructive" className="animate-pulse px-3 py-1 font-black">
-                {awaitingApprovalCount} PENDENTE(S)
+                {ordersAwaitingApproval.length} PENDENTE(S)
               </Badge>
             )}
           </CardHeader>
@@ -212,10 +212,6 @@ export default function CashierPage() {
                 <h3 className="font-black uppercase tracking-widest text-xs">Desempenho Hoje</h3>
               </div>
               <div className="space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Pedidos Aprovados</span>
-                  <span className="font-bold">{orders?.filter(o => o.items.some(i => i.status !== 'awaiting_approval')).length || 0}</span>
-                </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Total em Vendas</span>
                   <span className="font-bold text-emerald-500">R$ {orders?.reduce((acc, o) => acc + o.total, 0).toFixed(2) || '0,00'}</span>
