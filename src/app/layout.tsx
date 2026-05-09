@@ -3,6 +3,8 @@ import type { Metadata } from 'next';
 import './globals.css';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
 import { Toaster } from '@/components/ui/toaster';
+import { SidebarProvider } from '@/components/ui/sidebar';
+import { AppSidebar } from '@/components/layout/AppSidebar';
 
 export const metadata: Metadata = {
   title: 'Mesa Direta | Sistema de Comanda Digital',
@@ -23,8 +25,13 @@ export default function RootLayout({
       </head>
       <body className="font-body antialiased selection:bg-primary selection:text-primary-foreground">
         <FirebaseClientProvider>
-          {children}
-          <Toaster />
+          <SidebarProvider>
+            <AppSidebar />
+            <div className="relative flex min-h-screen flex-1 flex-col overflow-hidden">
+              {children}
+            </div>
+            <Toaster />
+          </SidebarProvider>
         </FirebaseClientProvider>
       </body>
     </html>
