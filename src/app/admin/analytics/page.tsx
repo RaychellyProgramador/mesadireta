@@ -1,7 +1,5 @@
 /**
- * ARQUIVO REDUNDANTE. DELETE ESTE ARQUIVO MANUALMENTE.
- * Página movida para /src/app/(dashboard)/admin/analytics/page.tsx.
+ * ARQUIVO REDUNDANTE - POR FAVOR, DELETE ESTA PASTA MANUALMENTE.
+ * Conflita com src/app/(dashboard)/admin/analytics/page.tsx.
  */
-export default function RedundantAnalyticsPage() {
-  return null;
-}
+export const dynamic = 'force-static';

@@ -1,8 +1,6 @@
 /**
  * ARQUIVO REDUNDANTE - POR FAVOR, DELETE ESTA PASTA MANUALMENTE.
- * Este arquivo causa o erro "Parallel Pages" porque conflita com src/app/(auth)/login/page.tsx.
- * Removido o export default para evitar conflito de rotas.
+ * Conflita com src/app/(auth)/login/page.tsx.
+ * O export default foi removido para resolver o erro "Parallel Pages".
  */
-export default function RedundantLoginPage() {
-  return null;
-}
+export const dynamic = 'force-static';

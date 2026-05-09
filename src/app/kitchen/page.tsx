@@ -1,7 +1,6 @@
 /**
  * ARQUIVO REDUNDANTE - POR FAVOR, DELETE ESTA PASTA MANUALMENTE.
  * Conflita com src/app/(dashboard)/kitchen/page.tsx.
+ * O export default foi removido para resolver o erro "Parallel Pages".
  */
-export default function RedundantKitchenPage() {
-  return null;
-}
+export const dynamic = 'force-static';

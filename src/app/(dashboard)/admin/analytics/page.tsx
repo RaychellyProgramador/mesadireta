@@ -31,22 +31,12 @@ const PLAN_DISTRIBUTION = [
   { name: 'Diário', value: 25, color: 'hsl(var(--accent))' },
 ];
 
-const GROWTH_DATA = [
-  { day: 'Seg', users: 120 },
-  { day: 'Ter', users: 150 },
-  { day: 'Qua', users: 180 },
-  { day: 'Qui', users: 220 },
-  { day: 'Sex', users: 310 },
-  { day: 'Sáb', users: 450 },
-  { day: 'Dom', users: 380 },
-];
-
 export default function AnalyticsPage() {
   return (
     <div className="container mx-auto p-4 md:p-8">
       <header className="mb-8">
         <h1 className="font-headline text-3xl font-bold text-primary">Relatórios do Sistema</h1>
-        <p className="text-muted-foreground">Visão geral de crescimento, adesão e movimentação financeira.</p>
+        <p className="text-muted-foreground">Visão geral de crescimento e movimentação financeira.</p>
       </header>
 
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
@@ -71,7 +61,7 @@ export default function AnalyticsPage() {
           <CardContent>
             <div className="text-2xl font-bold">+12</div>
             <p className="flex items-center gap-1 text-xs text-emerald-400">
-              <ArrowUpRight className="h-3 w-3" /> +4 em relação à semana passada
+              <ArrowUpRight className="h-3 w-3" /> +4 esta semana
             </p>
           </CardContent>
         </Card>
@@ -83,9 +73,7 @@ export default function AnalyticsPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">1.240</div>
-            <p className="flex items-center gap-1 text-xs text-muted-foreground">
-              Pico de acessos: Sábados
-            </p>
+            <p className="flex items-center gap-1 text-xs text-muted-foreground">Pico aos Sábados</p>
           </CardContent>
         </Card>
 
@@ -97,7 +85,7 @@ export default function AnalyticsPage() {
           <CardContent>
             <div className="text-2xl font-bold">1.2%</div>
             <p className="flex items-center gap-1 text-xs text-emerald-400">
-              <ArrowDownRight className="h-3 w-3" /> -0.5% este mês
+              <ArrowDownRight className="h-3 w-3" /> -0.5%
             </p>
           </CardContent>
         </Card>
@@ -125,7 +113,7 @@ export default function AnalyticsPage() {
         <Card className="border-border/50 bg-card/40">
           <CardHeader>
             <CardTitle>Ciclos de Cobrança</CardTitle>
-            <CardDescription>Planos ativos.</CardDescription>
+            <CardDescription>Distribuição de planos ativos.</CardDescription>
           </CardHeader>
           <CardContent className="flex h-[300px] items-center justify-center">
             <ResponsiveContainer width="100%" height="100%">
