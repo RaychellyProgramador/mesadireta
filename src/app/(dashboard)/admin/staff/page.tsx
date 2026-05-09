@@ -132,6 +132,14 @@ export default function StaffManagementPage() {
     setTimeout(() => setCopiedId(null), 2000);
   };
 
+  const roleTranslations: Record<string, string> = {
+    admin: 'Administrador',
+    waiter: 'Garçom',
+    kitchen: 'Cozinha',
+    cashier: 'Caixa',
+    master: 'Master',
+  };
+
   return (
     <div className="container mx-auto p-4 md:p-8">
       <header className="mb-8 flex justify-between items-center">
@@ -256,8 +264,8 @@ export default function StaffManagementPage() {
                     <TableRow key={member.id} className="border-white/5 hover:bg-white/[0.02] transition-colors">
                       <TableCell className="font-bold">{member.name}</TableCell>
                       <TableCell>
-                        <Badge variant="outline" className="capitalize font-bold border-primary/20 bg-primary/5 text-primary">
-                          {member.role}
+                        <Badge variant="outline" className="font-bold border-primary/20 bg-primary/5 text-primary">
+                          {roleTranslations[member.role] || member.role}
                         </Badge>
                       </TableCell>
                       <TableCell>
