@@ -35,7 +35,6 @@ import { User } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 export function AppSidebar() {
-  const [mounted, setMounted] = React.useState(false)
   const pathname = usePathname()
   const router = useRouter()
   const auth = useAuth()
@@ -49,13 +48,8 @@ export function AppSidebar() {
   
   const { data: profile } = useDoc<User>(userDocRef)
 
-  React.useEffect(() => {
-    setMounted(true)
-  }, [])
-
-  // Oculta sidebar na tela de login e painel da cozinha
-  // Adicionamos o check de 'mounted' para evitar erro de hidratação
-  if (!mounted || pathname === '/login' || pathname === '/kitchen') return null;
+  // Oculta sidebar no monitor de cozinha (mesmo estando no dashboard layout)
+  if (pathname === '/kitchen') return null;
 
   const handleLogout = async () => {
     if (auth) {
