@@ -86,7 +86,7 @@ export interface Product {
   available: boolean;
 }
 
-export type OrderStatus = 'pending' | 'preparing' | 'ready' | 'delivered' | 'cancelled';
+export type OrderStatus = 'awaiting_approval' | 'pending' | 'preparing' | 'ready' | 'delivered' | 'cancelled';
 
 export interface OrderItem {
   id: string;

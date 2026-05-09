@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -16,7 +17,8 @@ import {
   Utensils,
   Loader2,
   Receipt,
-  Plus
+  Plus,
+  Clock
 } from "lucide-react";
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
 import { 
@@ -31,6 +33,7 @@ import { Order, OrderItem, User as AppUser } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { cn } from '@/lib/utils';
 
 export default function TableDetailPage() {
   const params = useParams();
@@ -74,7 +77,7 @@ export default function TableDetailPage() {
       productName,
       quantity: 1,
       price,
-      status: 'pending',
+      status: 'awaiting_approval', // Inicia aguardando aprovação do caixa
       createdAt: now
     };
 
@@ -117,7 +120,7 @@ export default function TableDetailPage() {
       });
     }
     
-    toast({ title: "Item Adicionado", description: `${productName} lançado na mesa ${tableId}.` });
+    toast({ title: "Pedido Enviado ao Caixa", description: `${productName} aguardando aprovação.` });
   };
 
   const handleCloseBill = () => {
@@ -168,12 +171,23 @@ export default function TableDetailPage() {
               <ul className="space-y-3">
                 {currentOrder.items.map((item, idx) => (
                   <li key={idx} className="flex justify-between items-center p-3 bg-card border rounded-lg shadow-sm">
-                    <div>
-                      <div className="font-bold">{item.productName}</div>
+                    <div className="flex-1">
+                      <div className="font-bold flex items-center gap-2">
+                        {item.productName}
+                        {item.status === 'awaiting_approval' && (
+                          <Clock className="h-3 w-3 text-amber-500 animate-pulse" />
+                        )}
+                      </div>
                       <div className="text-xs text-muted-foreground">R$ {item.price.toFixed(2)}</div>
                     </div>
-                    <Badge variant={item.status === 'ready' ? 'default' : 'outline'} className="capitalize">
-                      {item.status}
+                    <Badge 
+                      variant={item.status === 'ready' ? 'default' : item.status === 'awaiting_approval' ? 'outline' : 'secondary'} 
+                      className={cn(
+                        "capitalize text-[10px] font-black tracking-widest",
+                        item.status === 'awaiting_approval' && "border-amber-500 text-amber-500"
+                      )}
+                    >
+                      {item.status === 'awaiting_approval' ? 'No Caixa' : item.status}
                     </Badge>
                   </li>
                 ))}

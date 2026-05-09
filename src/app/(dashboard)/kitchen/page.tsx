@@ -81,16 +81,23 @@ function KitchenContent() {
 
   const { data: orders, loading: loadingOrders } = useCollection<Order>(kitchenOrdersQuery);
 
+  // Filtrar ordens para mostrar apenas aquelas que têm itens prontos para produção (já aprovados pelo caixa)
+  const productionOrders = useMemo(() => {
+    return orders?.filter(order => 
+      order.items.some(item => item.status === 'pending' || item.status === 'preparing')
+    );
+  }, [orders]);
+
   useEffect(() => {
-    if (orders && orders.length > lastOrderCount.current) {
+    if (productionOrders && productionOrders.length > lastOrderCount.current) {
       if (soundEnabled && lastOrderCount.current !== 0) {
         playNotificationSound();
       }
-      lastOrderCount.current = orders.length;
-    } else if (orders) {
-      lastOrderCount.current = orders.length;
+      lastOrderCount.current = productionOrders.length;
+    } else if (productionOrders) {
+      lastOrderCount.current = productionOrders.length;
     }
-  }, [orders, soundEnabled]);
+  }, [productionOrders, soundEnabled]);
 
   const playNotificationSound = () => {
     try {
@@ -136,7 +143,7 @@ function KitchenContent() {
     }
   };
 
-  const handleStatusChange = (orderId: string, itemId: string, nextStatus: OrderStatus) => {
+  const handleStatusChange = (orderId: string, itemId: string, nextStatus: any) => {
     if (!db || !orders) return;
     const order = orders.find(o => o.id === orderId);
     if (!order) return;
@@ -153,7 +160,7 @@ function KitchenContent() {
   };
 
   if (loadingAuth || loadingProfile) {
-    return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin" /></div>;
+    return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin text-primary" /></div>;
   }
 
   if (!user) {
@@ -196,32 +203,82 @@ function KitchenContent() {
   return (
     <div className="min-h-screen bg-background p-4 md:p-8">
       <header className="mb-8 flex justify-between items-center">
-        <h1 className="text-3xl font-black">Monitor Cozinha</h1>
-        <Button variant="ghost" onClick={handleLogout} className="text-destructive font-bold">SAIR</Button>
+        <div className="flex items-center gap-4">
+          <h1 className="text-3xl font-black text-primary tracking-tighter uppercase">Monitor Cozinha</h1>
+          <Button variant="outline" size="icon" onClick={() => setSoundEnabled(!soundEnabled)} className="h-10 w-10">
+            {soundEnabled ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5 text-destructive" />}
+          </Button>
+        </div>
+        <Button variant="ghost" onClick={handleLogout} className="text-destructive font-black tracking-widest text-xs">SAIR</Button>
       </header>
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {orders?.map(order => (
-          <Card key={order.id} className="border-2">
-            <CardHeader className="flex flex-row justify-between items-center border-b bg-muted/30">
-              <CardTitle className="text-2xl font-black">Mesa #{order.tableNumber}</CardTitle>
-              <Badge variant="outline" className="font-bold">Aguardando</Badge>
+
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {productionOrders?.map(order => (
+          <Card key={order.id} className="border-2 shadow-lg overflow-hidden flex flex-col">
+            <CardHeader className="flex flex-row justify-between items-center border-b bg-muted/30 p-4">
+              <CardTitle className="text-2xl font-black tracking-tighter">Mesa #{order.tableNumber}</CardTitle>
+              <Badge variant="secondary" className="font-bold text-[10px] uppercase">
+                {Math.floor((currentTime! - order.createdAt) / 60000)}m
+              </Badge>
             </CardHeader>
-            <CardContent className="p-0">
-              <ul className="divide-y">
-                {order.items.map(item => (
-                  <li key={item.id} className="p-4 space-y-3">
-                    <div className="flex justify-between font-bold">
-                      <span>{item.quantity}x {item.productName}</span>
-                      <span className="text-xs opacity-50">{item.status}</span>
+            <CardContent className="p-0 flex-1">
+              <ul className="divide-y border-b">
+                {order.items.filter(item => item.status === 'pending' || item.status === 'preparing').map(item => (
+                  <li key={item.id} className={cn(
+                    "p-4 space-y-3 transition-colors",
+                    item.status === 'preparing' ? "bg-primary/5" : "bg-transparent"
+                  )}>
+                    <div className="flex justify-between items-start gap-2">
+                      <div className="font-black text-lg leading-tight flex items-center gap-2">
+                        <span className="bg-primary/20 px-1.5 py-0.5 rounded text-primary text-sm">{item.quantity}x</span>
+                        {item.productName}
+                      </div>
+                      <Badge variant="outline" className={cn(
+                        "text-[9px] uppercase font-black tracking-widest",
+                        item.status === 'preparing' && "border-primary text-primary"
+                      )}>
+                        {item.status === 'pending' ? 'Fila' : 'Fogo'}
+                      </Badge>
                     </div>
-                    {item.status === 'pending' && <Button className="w-full" size="sm" onClick={() => handleStatusChange(order.id, item.id, 'preparing')}>Preparar</Button>}
-                    {item.status === 'preparing' && <Button className="w-full bg-emerald-500 hover:bg-emerald-600" size="sm" onClick={() => handleStatusChange(order.id, item.id, 'ready')}>Pronto</Button>}
+                    {item.observation && (
+                      <div className="text-[10px] text-destructive font-bold uppercase p-2 bg-destructive/5 rounded border border-destructive/10">
+                        OBS: {item.observation}
+                      </div>
+                    )}
+                    <div className="flex gap-2 pt-1">
+                      {item.status === 'pending' ? (
+                        <Button 
+                          className="w-full h-10 font-black uppercase text-xs tracking-widest" 
+                          onClick={() => handleStatusChange(order.id, item.id, 'preparing')}
+                        >
+                          Preparar
+                        </Button>
+                      ) : (
+                        <Button 
+                          className="w-full h-10 bg-emerald-600 hover:bg-emerald-700 font-black uppercase text-xs tracking-widest" 
+                          onClick={() => handleStatusChange(order.id, item.id, 'ready')}
+                        >
+                          Finalizar
+                        </Button>
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>
             </CardContent>
+            <div className="p-3 bg-muted/20 text-center">
+              <span className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">
+                Garçom: {order.waiterName}
+              </span>
+            </div>
           </Card>
         ))}
+        {(!productionOrders || productionOrders.length === 0) && (
+          <div className="col-span-full h-80 flex flex-col items-center justify-center gap-4 opacity-20 grayscale">
+            <UtensilsCrossed className="h-20 w-20" />
+            <p className="text-xl font-black uppercase tracking-[0.3em]">Cozinha Vazia</p>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -229,7 +286,7 @@ function KitchenContent() {
 
 export default function KitchenPage() {
   return (
-    <Suspense fallback={<div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin" /></div>}>
+    <Suspense fallback={<div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin text-primary" /></div>}>
       <KitchenContent />
     </Suspense>
   );
