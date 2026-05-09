@@ -3,15 +3,22 @@
 
 import { usePathname, useRouter } from 'next/navigation';
 import { Button } from "@/components/ui/button";
-import { Utensils, ChefHat, Wallet, UserCircle, LayoutDashboard, LogOut } from "lucide-react";
+import { Utensils, ChefHat, Wallet, UserCircle, LayoutDashboard, LogOut, Building2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useAuth } from "@/firebase";
+import { useAuth, useUser, useDoc, useFirestore } from "@/firebase";
 import { signOut } from "firebase/auth";
+import { doc } from 'firebase/firestore';
+import { User } from '@/lib/types';
 
 export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const auth = useAuth();
+  const { user } = useUser();
+  const db = useFirestore();
+
+  const userDocRef = db && user ? doc(db, 'users', user.uid) : null;
+  const { data: profile } = useDoc<User>(userDocRef);
 
   const handleLogout = async () => {
     try {
@@ -20,18 +27,36 @@ export default function Navbar() {
       }
       router.push('/login');
     } catch (error) {
-      console.error("Erro ao realizar logout:", error);
-      // Fallback para garantir que o usuário volte ao login em caso de erro na sessão
       router.push('/login');
     }
   };
 
-  const navItems = [
-    { name: 'Garçom', icon: Utensils, path: '/waiter', role: 'waiter' },
-    { name: 'Cozinha', icon: ChefHat, path: '/kitchen', role: 'kitchen' },
-    { name: 'Caixa', icon: Wallet, path: '/cashier', role: 'cashier' },
-    { name: 'Painel', icon: LayoutDashboard, path: '/admin', role: 'admin' },
-  ];
+  // Define itens de navegação baseados no cargo
+  const getNavItems = () => {
+    if (!profile) return [];
+
+    if (profile.role === 'master') {
+      return [
+        { name: 'Empresas', icon: Building2, path: '/admin' },
+      ];
+    }
+
+    return [
+      { name: 'Garçom', icon: Utensils, path: '/waiter' },
+      { name: 'Cozinha', icon: ChefHat, path: '/kitchen' },
+      { name: 'Caixa', icon: Wallet, path: '/cashier' },
+      { name: 'Painel', icon: LayoutDashboard, path: '/admin' },
+    ].filter(item => {
+      // Se for admin da empresa, vê tudo exceto master (ou lógica similar)
+      if (profile.role === 'admin') return true;
+      if (profile.role === 'waiter') return item.path === '/waiter';
+      if (profile.role === 'kitchen') return item.path === '/kitchen';
+      if (profile.role === 'cashier') return item.path === '/cashier';
+      return false;
+    });
+  };
+
+  const navItems = getNavItems();
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-50 border-t bg-card/80 backdrop-blur-lg md:top-0 md:bottom-auto md:border-t-0 md:border-b">
@@ -47,7 +72,7 @@ export default function Navbar() {
           <div className="flex w-full items-center justify-around gap-2 md:w-auto md:justify-end">
             {navItems.map((item) => {
               const Icon = item.icon;
-              const isActive = pathname.startsWith(item.path);
+              const isActive = pathname === item.path;
               return (
                 <Button
                   key={item.path}
@@ -76,8 +101,8 @@ export default function Navbar() {
                 <UserCircle className="h-6 w-6 text-muted-foreground group-hover:text-primary" />
               </div>
               <div className="flex flex-col items-start text-left">
-                <span className="text-xs font-semibold leading-none">Admin</span>
-                <span className="text-[10px] text-muted-foreground group-hover:text-primary">Sair</span>
+                <span className="text-xs font-semibold leading-none">{profile?.name || 'Usuário'}</span>
+                <span className="text-[10px] text-muted-foreground group-hover:text-primary capitalize">{profile?.role || 'Acessando...'}</span>
               </div>
               <LogOut className="h-4 w-4 text-muted-foreground group-hover:text-primary" />
             </Button>
