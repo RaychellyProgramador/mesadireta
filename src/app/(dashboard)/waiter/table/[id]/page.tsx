@@ -27,7 +27,7 @@ import {
   addDoc, 
   updateDoc 
 } from 'firebase/firestore';
-import { Order, OrderItem, User } from "@/lib/types";
+import { Order, OrderItem, User as AppUser } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -50,7 +50,7 @@ export default function TableDetailPage() {
     return doc(db, 'users', user.uid);
   }, [db, user?.uid]);
   
-  const { data: profile } = useDoc<User>(userDocRef);
+  const { data: profile } = useDoc<AppUser>(userDocRef);
 
   const tableQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
@@ -126,6 +126,13 @@ export default function TableDetailPage() {
       .then(() => {
         toast({ title: "Conta Solicitada", description: "O caixa foi notificado." });
         router.push('/waiter');
+      })
+      .catch(e => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: orderRef.path,
+          operation: 'update',
+          requestResourceData: { status: 'billing' }
+        }));
       });
   };
 
