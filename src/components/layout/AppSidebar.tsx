@@ -24,7 +24,8 @@ import {
   UserCircle, 
   LogOut,
   Settings,
-  Wallet2
+  Wallet2,
+  BarChart3
 } from "lucide-react"
 import { useUser, useDoc, useFirestore, useAuth } from "@/firebase"
 import { signOut } from "firebase/auth"
@@ -55,6 +56,7 @@ export function AppSidebar() {
     if (profile.role === 'master') {
       return [
         { name: 'Empresas', icon: Building2, path: '/admin' },
+        { name: 'Relatórios', icon: BarChart3, path: '/admin/analytics' },
         { name: 'Gestão de Planos', icon: Wallet2, path: '/admin?tab=plans' },
         { name: 'Configurações', icon: Settings, path: '/admin/settings' },
       ]
@@ -89,7 +91,7 @@ export function AppSidebar() {
           <SidebarGroupContent>
             <SidebarMenu>
               {navItems.map((item) => {
-                const isActive = pathname === item.path || (item.path.includes('?') && pathname + window.location.search === item.path);
+                const isActive = pathname === item.path || (item.path.includes('?') && pathname + (typeof window !== 'undefined' ? window.location.search : '') === item.path);
                 return (
                   <SidebarMenuItem key={item.path}>
                     <SidebarMenuButton
