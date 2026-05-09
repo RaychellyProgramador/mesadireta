@@ -1,6 +1,5 @@
+
 import './globals.css';
-import { FirebaseClientProvider } from '@/firebase/client-provider';
-import { Toaster } from '@/components/ui/toaster';
 
 export const metadata = {
   title: 'MesaDireta - Gestão de Restaurantes',
@@ -8,9 +7,8 @@ export const metadata = {
 };
 
 /**
- * Layout Raiz (Root) - PASSO 3.
- * Contém apenas a estrutura HTML base e provedores globais.
- * Sidebar e Navbar movidos para (dashboard)/layout.tsx.
+ * Root Layout (PASSO 3).
+ * Minimalista: contém apenas a estrutura base HTML.
  */
 export default function RootLayout({
   children,
@@ -25,10 +23,7 @@ export default function RootLayout({
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
       </head>
       <body className="font-body antialiased selection:bg-primary selection:text-primary-foreground">
-        <FirebaseClientProvider>
-          {children}
-          <Toaster />
-        </FirebaseClientProvider>
+        {children}
       </body>
     </html>
   );

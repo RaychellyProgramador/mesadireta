@@ -1,13 +1,16 @@
-"use client"
 
+'use client';
+
+import { useState, useEffect } from 'react';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { AppSidebar } from '@/components/layout/AppSidebar';
 import Navbar from '@/components/layout/Navbar';
-import { useState, useEffect } from 'react';
+import { FirebaseClientProvider } from '@/firebase/client-provider';
+import { Toaster } from '@/components/ui/toaster';
 
 /**
- * Layout principal para áreas privadas (Dashboard) - PASSO 2 & 6.
- * Gerencia Sidebar e Navbar com proteção contra Hydration Mismatch.
+ * Layout para Áreas Privadas (Dashboard).
+ * Gerencia Sidebar, Navbar e Hydration Guard.
  */
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
@@ -16,28 +19,28 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     setMounted(true);
   }, []);
 
-  // HTML inicial do servidor idêntico ao do cliente antes da hidratação
   if (!mounted) {
     return (
-      <div className="min-h-screen bg-background flex flex-col">
-        <div className="flex-1">
-          {children}
-        </div>
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center">
+        <div className="animate-pulse text-primary font-bold">Carregando interface...</div>
       </div>
     );
   }
 
   return (
-    <SidebarProvider>
-      <div className="relative flex min-h-screen flex-1 flex-col overflow-hidden">
-        <AppSidebar />
-        <div className="flex-1 flex flex-col overflow-hidden">
-          <Navbar />
-          <main className="flex-1 overflow-y-auto">
-            {children}
-          </main>
+    <FirebaseClientProvider>
+      <SidebarProvider>
+        <div className="relative flex min-h-screen flex-1 flex-col overflow-hidden">
+          <AppSidebar />
+          <div className="flex-1 flex flex-col overflow-hidden">
+            <Navbar />
+            <main className="flex-1 overflow-y-auto">
+              {children}
+            </main>
+          </div>
         </div>
-      </div>
-    </SidebarProvider>
+      </SidebarProvider>
+      <Toaster />
+    </FirebaseClientProvider>
   );
 }

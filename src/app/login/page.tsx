@@ -1,7 +1,9 @@
+
 /**
- * ARQUIVO REDUNDANTE - PASSO 1.
- * POR FAVOR, DELETE ESTA PASTA MANUALMENTE PARA RESOLVER O ERRO DE PARALLEL PAGES.
- * A lógica agora reside exclusivamente em src/app/(auth)/login/page.tsx.
+ * REDUNDANT FILE - PASSO 1.
+ * PLEASE DELETE THIS FOLDER MANUALLY TO RESOLVE THE NEXTJS "PARALLEL PAGES" CONFLICT.
+ * The logic now resides in src/app/(auth)/login/page.tsx.
+ * We removed the default export to break the routing conflict.
  */
 export const dynamic = 'force-static';
-export default function InactivePage() { return null; }
+// export default function Redundant() { return null; }
