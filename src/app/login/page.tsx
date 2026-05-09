@@ -61,8 +61,12 @@ export default function LoginPage() {
       const result = await signInWithEmailAndPassword(auth, email, password);
       const profile = await ensureUserProfile(result.user);
       
-      if (profile?.role === 'master') {
+      if (profile?.role === 'master' || profile?.role === 'admin') {
         router.push('/admin');
+      } else if (profile?.role === 'kitchen') {
+        router.push('/kitchen');
+      } else if (profile?.role === 'cashier') {
+        router.push('/cashier');
       } else {
         router.push('/waiter');
       }
@@ -85,8 +89,12 @@ export default function LoginPage() {
       const result = await signInWithPopup(auth, provider);
       const profile = await ensureUserProfile(result.user);
       
-      if (profile?.role === 'master') {
+      if (profile?.role === 'master' || profile?.role === 'admin') {
         router.push('/admin');
+      } else if (profile?.role === 'kitchen') {
+        router.push('/kitchen');
+      } else if (profile?.role === 'cashier') {
+        router.push('/cashier');
       } else {
         router.push('/waiter');
       }
@@ -128,7 +136,7 @@ export default function LoginPage() {
                   id="email" 
                   type="email" 
                   placeholder="nome@empresa.com" 
-                  className="pl-10" 
+                  className="pl-10 h-11" 
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required 
@@ -147,19 +155,19 @@ export default function LoginPage() {
                 <Input 
                   id="password" 
                   type="password" 
-                  className="pl-10" 
+                  className="pl-10 h-11" 
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required 
                 />
               </div>
             </div>
-            <Button className="w-full font-bold" type="submit" disabled={loading}>
+            <Button className="w-full h-11 font-bold shadow-lg shadow-primary/20" type="submit" disabled={loading}>
               {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Acessar Sistema"}
             </Button>
           </form>
           
-          <div className="relative my-2">
+          <div className="relative my-4">
             <div className="absolute inset-0 flex items-center">
               <span className="w-full border-t border-muted" />
             </div>
@@ -170,7 +178,7 @@ export default function LoginPage() {
           
           <Button 
             variant="outline" 
-            className="w-full border-border/50 hover:bg-secondary/50" 
+            className="w-full h-11 border-border/50 hover:bg-secondary/50" 
             onClick={handleGoogleLogin}
             disabled={loading}
           >
@@ -200,9 +208,9 @@ export default function LoginPage() {
           </Button>
         </CardContent>
         <CardFooter className="flex flex-wrap justify-center gap-1 text-sm text-muted-foreground">
-          Ainda não tem uma conta?
+          Dúvidas no acesso? 
           <Button variant="link" className="h-auto p-0 text-primary font-bold">
-            Cadastre sua Empresa
+            Contate o Suporte
           </Button>
         </CardFooter>
       </Card>
