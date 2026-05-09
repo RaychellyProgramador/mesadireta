@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -9,8 +8,8 @@ import { FirebaseClientProvider } from '@/firebase/client-provider';
 import { Toaster } from '@/components/ui/toaster';
 
 /**
- * Layout para Áreas Privadas (Dashboard).
- * Gerencia Sidebar, Navbar e Hydration Guard.
+ * Layout para Áreas Privadas (Dashboard) (Passo 2, 5 & 6).
+ * Gerencia Sidebar e Navbar. Usa Hydration Guard para estabilidade no Next.js 15.
  */
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
@@ -19,10 +18,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     setMounted(true);
   }, []);
 
+  // Hydration Guard (Passo 6): evita mismatch de HTML entre servidor e cliente
   if (!mounted) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center">
-        <div className="animate-pulse text-primary font-bold">Carregando interface...</div>
+        <div className="animate-pulse text-primary font-bold">Carregando painel...</div>
       </div>
     );
   }

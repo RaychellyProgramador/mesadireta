@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { ReactNode, useState, useEffect } from 'react';
@@ -7,8 +6,8 @@ import { FirebaseProvider } from './provider';
 import { FirebaseErrorListener } from '@/components/FirebaseErrorListener';
 
 /**
- * Client Provider (PASSO 7).
- * Garante que o Firebase e seus listeners só sejam ativados após a hidratação.
+ * Client Provider Seguro.
+ * Garante que o Firebase e seus listeners só sejam ativados após a hidratação completa no cliente.
  */
 export const FirebaseClientProvider = ({ children }: { children: ReactNode }) => {
   const [services, setServices] = useState<{
@@ -18,12 +17,13 @@ export const FirebaseClientProvider = ({ children }: { children: ReactNode }) =>
   } | null>(null);
 
   useEffect(() => {
-    // Inicializa apenas uma vez após a montagem no cliente
+    // Inicializa o Firebase estritamente no lado do cliente
     const initialized = initializeFirebase();
     setServices(initialized);
   }, []);
 
-  // Enquanto não está montado, renderiza apenas os filhos sem o provider (evita mismatch)
+  // Enquanto não está montado no cliente, renderiza apenas os filhos
+  // Isso evita que o Firebase tente rodar durante a renderização no servidor (SSR)
   if (!services) {
     return <>{children}</>;
   }

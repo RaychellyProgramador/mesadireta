@@ -1,4 +1,3 @@
-
 import './globals.css';
 
 export const metadata = {
@@ -7,8 +6,9 @@ export const metadata = {
 };
 
 /**
- * Root Layout (PASSO 3).
- * Minimalista: contém apenas a estrutura base HTML.
+ * Root Layout Minimalista (Passo 3 & 4).
+ * Contém apenas o shell HTML base para evitar conflitos de hidratação e auth global.
+ * A lógica de Sidebar e Providers foi movida para os layouts de grupo.
  */
 export default function RootLayout({
   children,
