@@ -1,7 +1,8 @@
 
 "use client"
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import Navbar from "@/components/layout/Navbar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -12,8 +13,6 @@ import { Input } from "@/components/ui/input";
 import { useCollection, useFirestore, useDoc } from '@/firebase';
 import { collection, doc, updateDoc, query, orderBy, addDoc, setDoc } from 'firebase/firestore';
 import { Company, SystemConfig, PlanPricing } from '@/lib/types';
-import { format } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { cn } from '@/lib/utils';
@@ -37,12 +36,23 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-export default function MasterAdminPage() {
+function MasterAdminContent() {
   const db = useFirestore();
+  const searchParams = useSearchParams();
   const { toast } = useToast();
+  
   const [searchTerm, setSearchTerm] = useState('');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [activeTab, setActiveTab] = useState('companies');
+
+  // Sincroniza a aba ativa com o parâmetro da URL
+  useEffect(() => {
+    const tab = searchParams.get('tab');
+    if (tab === 'plans' || tab === 'companies') {
+      setActiveTab(tab);
+    }
+  }, [searchParams]);
 
   // Configuração do Sistema
   const configRef = db ? doc(db, 'system', 'config') : null;
@@ -79,7 +89,7 @@ export default function MasterAdminPage() {
 
   // Busca as empresas
   const companiesQuery = db ? query(collection(db, 'companies'), orderBy('createdAt', 'desc')) : null;
-  const { data: companies, loading: loadingCompanies, error } = useCollection<Company>(companiesQuery);
+  const { data: companies, loading: loadingCompanies } = useCollection<Company>(companiesQuery);
 
   const handleUpdatePlans = async () => {
     if (!db || !planPrices) return;
@@ -117,7 +127,6 @@ export default function MasterAdminPage() {
 
     setIsSubmitting(true);
     try {
-      // Cria a empresa
       const companyRef = await addDoc(collection(db, 'companies'), {
         name: newCompany.name,
         slug: newCompany.slug.toLowerCase().replace(/\s+/g, '-'),
@@ -128,11 +137,10 @@ export default function MasterAdminPage() {
         ownerId: 'pending_setup',
         settings: {
           currency: 'BRL',
-          maxTables: 100 // Padrão sem limite restritivo
+          maxTables: 100 
         }
       });
 
-      // Cria o usuário admin da empresa
       await addDoc(collection(db, 'users'), {
         name: newCompany.ownerName,
         email: newCompany.ownerEmail,
@@ -238,7 +246,7 @@ export default function MasterAdminPage() {
           </Dialog>
         </header>
 
-        <Tabs defaultValue="companies" className="space-y-6">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
           <TabsList className="bg-card/50 border border-border/50">
             <TabsTrigger value="companies" className="gap-2">
               <Building2 className="h-4 w-4" /> Empresas
@@ -320,13 +328,6 @@ export default function MasterAdminPage() {
                         </TableCell>
                       </TableRow>
                     ))}
-                    {filteredCompanies?.length === 0 && (
-                      <TableRow>
-                        <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
-                          Nenhuma empresa encontrada.
-                        </TableCell>
-                      </TableRow>
-                    )}
                   </TableBody>
                 </Table>
               </CardContent>
@@ -382,5 +383,13 @@ export default function MasterAdminPage() {
         </Tabs>
       </main>
     </div>
+  );
+}
+
+export default function MasterAdminPage() {
+  return (
+    <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><Loader2 className="animate-spin" /></div>}>
+      <MasterAdminContent />
+    </Suspense>
   );
 }

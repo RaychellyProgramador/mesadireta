@@ -23,7 +23,8 @@ import {
   Building2, 
   UserCircle, 
   LogOut,
-  Settings
+  Settings,
+  Wallet2
 } from "lucide-react"
 import { useUser, useDoc, useFirestore, useAuth } from "@/firebase"
 import { signOut } from "firebase/auth"
@@ -54,6 +55,7 @@ export function AppSidebar() {
     if (profile.role === 'master') {
       return [
         { name: 'Empresas', icon: Building2, path: '/admin' },
+        { name: 'Gestão de Planos', icon: Wallet2, path: '/admin?tab=plans' },
         { name: 'Configurações', icon: Settings, path: '/admin/settings' },
       ]
     }
@@ -86,22 +88,25 @@ export function AppSidebar() {
           <SidebarGroupLabel className="group-data-[collapsible=icon]:hidden">Navegação</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {navItems.map((item) => (
-                <SidebarMenuItem key={item.path}>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={pathname === item.path}
-                    tooltip={item.name}
-                    onClick={() => router.push(item.path)}
-                    className="cursor-pointer"
-                  >
-                    <div className="flex items-center gap-3 w-full">
-                      <item.icon className={cn("h-5 w-5", pathname === item.path ? "text-primary" : "text-muted-foreground")} />
-                      <span className="font-medium">{item.name}</span>
-                    </div>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
+              {navItems.map((item) => {
+                const isActive = pathname === item.path || (item.path.includes('?') && pathname + window.location.search === item.path);
+                return (
+                  <SidebarMenuItem key={item.path}>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={isActive}
+                      tooltip={item.name}
+                      onClick={() => router.push(item.path)}
+                      className="cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3 w-full">
+                        <item.icon className={cn("h-5 w-5", isActive ? "text-primary" : "text-muted-foreground")} />
+                        <span className="font-medium">{item.name}</span>
+                      </div>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                );
+              })}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
