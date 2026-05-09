@@ -33,6 +33,8 @@ export interface Company {
     themeColor?: string;
     currency: string;
     maxTables: number;
+    pixKey?: string;
+    pixQrCode?: string;
     paymentMethods?: {
       pix: boolean;
       card: boolean;

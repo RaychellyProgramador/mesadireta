@@ -7,13 +7,15 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
 import { useUser, useDoc, useFirestore } from '@/firebase';
 import { doc, updateDoc } from 'firebase/firestore';
 import { Company, User } from '@/lib/types';
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Save, CreditCard, DollarSign, QrCode } from "lucide-react";
+import { Loader2, Save, CreditCard, DollarSign, QrCode, Key } from "lucide-react";
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { cn } from '@/lib/utils';
 
 export default function CompanySettingsPage() {
   const { user } = useUser();
@@ -35,9 +37,20 @@ export default function CompanySettingsPage() {
     cash: true
   });
 
+  const [pixDetails, setPixDetails] = useState({
+    key: '',
+    qrCode: ''
+  });
+
   useEffect(() => {
     if (company?.settings?.paymentMethods) {
       setMethods(company.settings.paymentMethods);
+    }
+    if (company?.settings) {
+      setPixDetails({
+        key: company.settings.pixKey || '',
+        qrCode: company.settings.pixQrCode || ''
+      });
     }
   }, [company]);
 
@@ -46,19 +59,25 @@ export default function CompanySettingsPage() {
 
     setIsSaving(true);
     updateDoc(companyRef, {
-      'settings.paymentMethods': methods
+      'settings.paymentMethods': methods,
+      'settings.pixKey': pixDetails.key,
+      'settings.pixQrCode': pixDetails.qrCode
     })
     .then(() => {
       toast({
         title: "Configurações Salvas",
-        description: "Seus métodos de pagamento foram atualizados.",
+        description: "Seus métodos de pagamento e dados PIX foram atualizados.",
       });
     })
     .catch((e) => {
       errorEmitter.emit('permission-error', new FirestorePermissionError({
         path: companyRef.path,
         operation: 'update',
-        requestResourceData: { 'settings.paymentMethods': methods }
+        requestResourceData: { 
+          'settings.paymentMethods': methods,
+          'settings.pixKey': pixDetails.key,
+          'settings.pixQrCode': pixDetails.qrCode
+        }
       }));
     })
     .finally(() => setIsSaving(false));
@@ -81,72 +100,107 @@ export default function CompanySettingsPage() {
           <p className="text-muted-foreground">Gerencie como seus clientes podem pagar as comandas.</p>
         </header>
 
-        <Card className="border-border/50 bg-card/30 backdrop-blur-sm">
-          <CardHeader>
-            <CardTitle>Métodos de Pagamento</CardTitle>
-            <CardDescription>Ative ou desative as opções disponíveis no fechamento da conta.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="flex items-center justify-between rounded-lg border p-4">
-              <div className="flex items-center gap-4">
-                <div className="rounded-full bg-primary/10 p-2">
-                  <QrCode className="h-5 w-5 text-primary" />
+        <div className="grid gap-6">
+          <Card className="border-border/50 bg-card/30 backdrop-blur-sm">
+            <CardHeader>
+              <CardTitle>Métodos de Pagamento</CardTitle>
+              <CardDescription>Ative ou desative as opções disponíveis no fechamento da conta.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {/* PIX Section */}
+              <div className="space-y-4">
+                <div className="flex items-center justify-between rounded-lg border p-4">
+                  <div className="flex items-center gap-4">
+                    <div className="rounded-full bg-primary/10 p-2">
+                      <QrCode className="h-5 w-5 text-primary" />
+                    </div>
+                    <div>
+                      <Label className="text-base">PIX</Label>
+                      <p className="text-xs text-muted-foreground">Pagamento instantâneo via QR Code ou chave.</p>
+                    </div>
+                  </div>
+                  <Switch 
+                    checked={methods.pix} 
+                    onCheckedChange={(v) => setMethods(prev => ({ ...prev, pix: v }))}
+                  />
                 </div>
-                <div>
-                  <Label className="text-base">PIX</Label>
-                  <p className="text-xs text-muted-foreground">Pagamento instantâneo via QR Code ou chave.</p>
+
+                <div className={cn(
+                  "grid gap-4 overflow-hidden transition-all duration-300",
+                  methods.pix ? "max-h-[500px] opacity-100" : "max-h-0 opacity-0"
+                )}>
+                  <div className="rounded-lg bg-muted/30 p-4 border space-y-4">
+                    <div className="space-y-2">
+                      <Label className="flex items-center gap-2">
+                        <Key className="h-3.5 w-3.5" /> Chave PIX
+                      </Label>
+                      <Input 
+                        placeholder="CPF, E-mail, Celular ou Chave Aleatória" 
+                        value={pixDetails.key}
+                        onChange={(e) => setPixDetails(prev => ({ ...prev, key: e.target.value }))}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="flex items-center gap-2">
+                        <QrCode className="h-3.5 w-3.5" /> QR Code (Payload ou Link)
+                      </Label>
+                      <Input 
+                        placeholder="Cole o código 'Copia e Cola' ou link do QR Code" 
+                        value={pixDetails.qrCode}
+                        onChange={(e) => setPixDetails(prev => ({ ...prev, qrCode: e.target.value }))}
+                      />
+                      <p className="text-[10px] text-muted-foreground">Este código será usado para gerar o QR Code no fechamento da mesa.</p>
+                    </div>
+                  </div>
                 </div>
               </div>
-              <Switch 
-                checked={methods.pix} 
-                onCheckedChange={(v) => setMethods(prev => ({ ...prev, pix: v }))}
-              />
-            </div>
 
-            <div className="flex items-center justify-between rounded-lg border p-4">
-              <div className="flex items-center gap-4">
-                <div className="rounded-full bg-accent/10 p-2">
-                  <CreditCard className="h-5 w-5 text-accent" />
+              {/* OUTROS MÉTODOS */}
+              <div className="flex items-center justify-between rounded-lg border p-4">
+                <div className="flex items-center gap-4">
+                  <div className="rounded-full bg-accent/10 p-2">
+                    <CreditCard className="h-5 w-5 text-accent" />
+                  </div>
+                  <div>
+                    <Label className="text-base">Cartão de Crédito/Débito</Label>
+                    <p className="text-xs text-muted-foreground">Pagamentos via maquininha ou online.</p>
+                  </div>
                 </div>
-                <div>
-                  <Label className="text-base">Cartão de Crédito/Débito</Label>
-                  <p className="text-xs text-muted-foreground">Pagamentos via maquininha ou online.</p>
-                </div>
+                <Switch 
+                  checked={methods.card} 
+                  onCheckedChange={(v) => setMethods(prev => ({ ...prev, card: v }))}
+                />
               </div>
-              <Switch 
-                checked={methods.card} 
-                onCheckedChange={(v) => setMethods(prev => ({ ...prev, card: v }))}
-              />
-            </div>
 
-            <div className="flex items-center justify-between rounded-lg border p-4">
-              <div className="flex items-center gap-4">
-                <div className="rounded-full bg-emerald-500/10 p-2">
-                  <DollarSign className="h-5 w-5 text-emerald-500" />
+              <div className="flex items-center justify-between rounded-lg border p-4">
+                <div className="flex items-center gap-4">
+                  <div className="rounded-full bg-emerald-500/10 p-2">
+                    <DollarSign className="h-5 w-5 text-emerald-500" />
+                  </div>
+                  <div>
+                    <Label className="text-base">Dinheiro</Label>
+                    <p className="text-xs text-muted-foreground">Pagamento físico em espécie no caixa.</p>
+                  </div>
                 </div>
-                <div>
-                  <Label className="text-base">Dinheiro</Label>
-                  <p className="text-xs text-muted-foreground">Pagamento físico em espécie no caixa.</p>
-                </div>
+                <Switch 
+                  checked={methods.cash} 
+                  onCheckedChange={(v) => setMethods(prev => ({ ...prev, cash: v }))}
+                />
               </div>
-              <Switch 
-                checked={methods.cash} 
-                onCheckedChange={(v) => setMethods(prev => ({ ...prev, cash: v }))}
-              />
-            </div>
 
-            <div className="pt-4">
-              <Button 
-                className="w-full gap-2" 
-                onClick={handleSave} 
-                disabled={isSaving}
-              >
-                {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                Salvar Alterações
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+              <div className="pt-4">
+                <Button 
+                  className="w-full gap-2" 
+                  onClick={handleSave} 
+                  disabled={isSaving}
+                >
+                  {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                  Salvar Alterações
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
       </main>
     </div>
   );

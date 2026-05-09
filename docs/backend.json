@@ -21,6 +21,8 @@
             "themeColor": { "type": "string" },
             "currency": { "type": "string", "default": "BRL" },
             "maxTables": { "type": "number", "default": 100 },
+            "pixKey": { "type": "string", "description": "Chave PIX da empresa" },
+            "pixQrCode": { "type": "string", "description": "Link ou Payload do QR Code PIX" },
             "paymentMethods": {
               "type": "object",
               "properties": {
