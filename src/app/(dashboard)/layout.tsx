@@ -6,8 +6,8 @@ import Navbar from '@/components/layout/Navbar';
 import { useState, useEffect } from 'react';
 
 /**
- * Layout principal para áreas autenticadas (Dashboard).
- * Gerencia Sidebar e Navbar com proteção contra Hydration Mismatch (Passo 2 e 5).
+ * Layout principal para áreas privadas (Dashboard) - PASSO 2 & 6.
+ * Gerencia Sidebar e Navbar com proteção contra Hydration Mismatch.
  */
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);

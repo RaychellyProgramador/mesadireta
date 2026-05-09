@@ -8,9 +8,9 @@ export const metadata = {
 };
 
 /**
- * Layout Raiz (Root). 
+ * Layout Raiz (Root) - PASSO 3.
  * Contém apenas a estrutura HTML base e provedores globais.
- * Sidebar e lógica de dashboard removidos daqui (Passo 3).
+ * Sidebar e Navbar movidos para (dashboard)/layout.tsx.
  */
 export default function RootLayout({
   children,
