@@ -30,6 +30,7 @@ export interface Company {
 }
 
 export interface SystemConfig {
+  id: string;
   maintenanceMode: boolean;
   announcement?: string;
   supportEmail: string;
