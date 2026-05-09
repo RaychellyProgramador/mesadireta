@@ -123,7 +123,7 @@ export default function LoginPage() {
               </div>
             </div>
           </div>
-          <CardTitle className="font-headline text-4xl font-black tracking-tighter bg-gradient-to-b from-white to-white/60 bg-clip-text text-transparent">
+          <CardTitle className="font-headline text-4xl font-black tracking-tighter bg-gradient-to-r from-primary via-white to-accent bg-clip-text text-transparent drop-shadow-[0_0_15px_rgba(167,139,250,0.6)] animate-pulse">
             MesaDireta
           </CardTitle>
           <CardDescription className="text-muted-foreground/80 font-medium">
