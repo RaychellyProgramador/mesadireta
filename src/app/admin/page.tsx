@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Building2, Search, Plus, Power, ShieldAlert, Key, Loader2, Copy, Check, Settings2, Wallet2, Save, RefreshCw } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { useCollection, useFirestore, useDoc } from '@/firebase';
+import { useCollection, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { collection, doc, updateDoc, query, orderBy, addDoc, setDoc } from 'firebase/firestore';
 import { Company, SystemConfig } from '@/lib/types';
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -49,7 +49,6 @@ function MasterAdminContent() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeTab, setActiveTab] = useState('companies');
 
-  // Sincroniza a aba ativa com o parâmetro da URL
   useEffect(() => {
     const tab = searchParams.get('tab');
     if (tab === 'plans' || tab === 'companies') {
@@ -57,11 +56,9 @@ function MasterAdminContent() {
     }
   }, [searchParams]);
 
-  // Configuração do Sistema
   const configRef = db ? doc(db, 'system', 'config') : null;
   const { data: systemConfig, loading: loadingConfig } = useDoc<SystemConfig>(configRef);
 
-  // Form states para Planos
   const [planPrices, setPlanPrices] = useState<SystemConfig['plans'] | null>(null);
 
   useEffect(() => {
@@ -70,7 +67,6 @@ function MasterAdminContent() {
     }
   }, [systemConfig]);
 
-  // Form states para Nova Empresa
   const [newCompany, setNewCompany] = useState({
     name: '',
     slug: '',
@@ -90,8 +86,11 @@ function MasterAdminContent() {
     setNewCompany(prev => ({ ...prev, password }));
   };
 
-  // Busca as empresas
-  const companiesQuery = db ? query(collection(db, 'companies'), orderBy('createdAt', 'desc')) : null;
+  const companiesQuery = useMemoFirebase(() => {
+    if (!db) return null;
+    return query(collection(db, 'companies'), orderBy('createdAt', 'desc'));
+  }, [db]);
+
   const { data: companies, loading: loadingCompanies } = useCollection<Company>(companiesQuery);
 
   const handleUpdatePlans = async () => {
@@ -135,13 +134,11 @@ function MasterAdminContent() {
 
     setIsSubmitting(true);
     
-    // Instância secundária para criar usuário sem deslogar o Master Admin
     const secondaryAppName = `SecondaryApp-${Date.now()}`;
     const secondaryApp = initializeApp(firebaseConfig, secondaryAppName);
     const secondaryAuth = getAuth(secondaryApp);
 
     try {
-      // 1. Criar no Firebase Authentication
       const userCredential = await createUserWithEmailAndPassword(
         secondaryAuth, 
         newCompany.ownerEmail, 
@@ -149,11 +146,9 @@ function MasterAdminContent() {
       );
       const uid = userCredential.user.uid;
 
-      // Limpeza da instância secundária
       await signOut(secondaryAuth);
       await deleteApp(secondaryApp);
 
-      // 2. Criar a Empresa no Firestore
       const companyRef = await addDoc(collection(db, 'companies'), {
         name: newCompany.name,
         slug: newCompany.slug.toLowerCase().replace(/\s+/g, '-'),
@@ -168,7 +163,6 @@ function MasterAdminContent() {
         }
       });
 
-      // 3. Criar Perfil do Usuário no Firestore vinculado ao UID
       await setDoc(doc(db, 'users', uid), {
         name: newCompany.ownerName,
         email: newCompany.ownerEmail,

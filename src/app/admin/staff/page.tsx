@@ -21,7 +21,7 @@ import {
   RefreshCw,
   MoreVertical
 } from "lucide-react";
-import { useUser, useFirestore, useCollection, useDoc } from '@/firebase';
+import { useUser, useFirestore, useCollection, useDoc, useMemoFirebase } from '@/firebase';
 import { collection, doc, updateDoc, query, where, setDoc, addDoc } from 'firebase/firestore';
 import { User } from '@/lib/types';
 import { useToast } from "@/hooks/use-toast";
@@ -55,14 +55,14 @@ export default function StaffManagementPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Perfil do admin atual para saber o companyId
   const adminDocRef = db && currentUser ? doc(db, 'users', currentUser.uid) : null;
   const { data: adminProfile } = useDoc<User>(adminDocRef);
 
-  // Busca colaboradores da mesma empresa
-  const staffQuery = db && adminProfile?.companyId 
-    ? query(collection(db, 'users'), where('companyId', '==', adminProfile.companyId)) 
-    : null;
+  const staffQuery = useMemoFirebase(() => {
+    if (!db || !adminProfile?.companyId) return null;
+    return query(collection(db, 'users'), where('companyId', '==', adminProfile.companyId));
+  }, [db, adminProfile?.companyId]);
+
   const { data: staff, loading } = useCollection<User>(staffQuery);
 
   const [newStaff, setNewStaff] = useState({
@@ -87,14 +87,12 @@ export default function StaffManagementPage() {
 
     setIsSubmitting(true);
     
-    // Gerar um e-mail fake baseado no código e empresa para o Authentication
     const fakeEmail = `staff-${newStaff.accessCode}@${adminProfile.companyId.slice(0, 5)}.mesadireta.com`;
     const secondaryAppName = `StaffApp-${Date.now()}`;
     const secondaryApp = initializeApp(firebaseConfig, secondaryAppName);
     const secondaryAuth = getAuth(secondaryApp);
 
     try {
-      // 1. Criar no Authentication
       const userCredential = await createUserWithEmailAndPassword(
         secondaryAuth, 
         fakeEmail, 
@@ -105,7 +103,6 @@ export default function StaffManagementPage() {
       await signOut(secondaryAuth);
       await deleteApp(secondaryApp);
 
-      // 2. Salvar no Firestore
       await setDoc(doc(db, 'users', uid), {
         name: newStaff.name,
         email: fakeEmail,
