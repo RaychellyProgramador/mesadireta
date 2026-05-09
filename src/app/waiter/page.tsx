@@ -1,17 +1,28 @@
 
 "use client"
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
 import Navbar from "@/components/layout/Navbar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Plus, Users, Clock, ArrowRight, Loader2 } from "lucide-react";
+import { Plus, Users, Clock, ArrowRight, Loader2, Lock, LogIn, LogOut, Utensils } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Table, User } from "@/lib/types";
-import { useRouter } from 'next/navigation';
-import { useUser, useFirestore, useDoc } from '@/firebase';
+import { useUser, useFirestore, useDoc, useAuth } from '@/firebase';
 import { doc } from 'firebase/firestore';
+import { signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { useToast } from '@/hooks/use-toast';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
 
 const MOCK_TABLES: Table[] = Array.from({ length: 12 }, (_, i) => ({
   id: `table-${i + 1}`,
@@ -23,10 +34,18 @@ const MOCK_TABLES: Table[] = Array.from({ length: 12 }, (_, i) => ({
   companyId: 'mock-company',
 }));
 
-export default function WaiterPage() {
+function WaiterContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user, loading: loadingAuth } = useUser();
+  const auth = useAuth();
   const db = useFirestore();
+  const { toast } = useToast();
+
+  const [loginEmail, setLoginEmail] = useState(searchParams.get('email') || '');
+  const [loginName, setLoginName] = useState(searchParams.get('name') || '');
+  const [loginCode, setLoginCode] = useState('');
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [tables] = useState<Table[]>(MOCK_TABLES);
 
   const userDocRef = db && user ? doc(db, 'users', user.uid) : null;
@@ -38,10 +57,83 @@ export default function WaiterPage() {
     }
   }, [profile, loadingProfile, router]);
 
+  const handleWaiterLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!auth) return;
+
+    setIsLoggingIn(true);
+    try {
+      await signInWithEmailAndPassword(auth, loginEmail, loginCode);
+      toast({ title: "Acesso Liberado", description: "Painel de atendimento iniciado com sucesso." });
+      setLoginCode('');
+    } catch (error: any) {
+      toast({ 
+        variant: "destructive", 
+        title: "Código Inválido", 
+        description: "O código de acesso informado está incorreto." 
+      });
+    } finally {
+      setIsLoggingIn(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    if (auth) {
+      await signOut(auth);
+      toast({ title: "Sessão Encerrada", description: "Até logo!" });
+    }
+  };
+
   if (loadingAuth || loadingProfile) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  // Se não estiver logado, exibe a janela de entrada por código
+  if (!user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background p-4">
+        <Dialog open={true}>
+          <DialogContent className="sm:max-w-[400px] border-primary/20 bg-card/95 backdrop-blur-xl" onPointerDownOutside={(e) => e.preventDefault()}>
+            <DialogHeader className="text-center">
+              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary shadow-lg shadow-primary/20">
+                <Utensils className="h-10 w-10 text-primary-foreground" />
+              </div>
+              <DialogTitle className="text-2xl font-black">Área do Garçom</DialogTitle>
+              <DialogDescription>
+                Olá, {loginName || 'Colaborador'}. Digite seu código para iniciar o atendimento.
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleWaiterLogin} className="space-y-6 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="code" className="text-xs uppercase tracking-[0.2em] opacity-70 font-bold text-center block">
+                  Código de Acesso
+                </Label>
+                <div className="relative">
+                  <Lock className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-primary/50" />
+                  <Input 
+                    id="code"
+                    type="password" 
+                    placeholder="••••••"
+                    maxLength={6}
+                    autoFocus
+                    className="pl-12 h-16 text-center font-mono text-3xl tracking-[0.5em] bg-background/50 border-2 border-primary/20 focus:border-primary transition-all"
+                    value={loginCode}
+                    onChange={e => setLoginCode(e.target.value.replace(/\D/g, ''))}
+                    required
+                  />
+                </div>
+              </div>
+              <Button type="submit" className="w-full h-14 text-xl font-black gap-3 shadow-xl shadow-primary/20 active:scale-95 transition-transform" disabled={isLoggingIn}>
+                {isLoggingIn ? <Loader2 className="h-6 w-6 animate-spin" /> : <LogIn className="h-6 w-6" />}
+                ENTRAR NO SALÃO
+              </Button>
+            </form>
+          </DialogContent>
+        </Dialog>
       </div>
     );
   }
@@ -74,6 +166,9 @@ export default function WaiterPage() {
             <p className="text-muted-foreground">Selecione uma mesa para iniciar o atendimento.</p>
           </div>
           <div className="flex gap-2">
+            <Button variant="ghost" className="text-destructive hover:bg-destructive/10" onClick={handleLogout}>
+              <LogOut className="mr-2 h-4 w-4" /> Sair
+            </Button>
             <Button variant="outline" className="border-primary/50 text-primary hover:bg-primary/10">
               <Plus className="mr-2 h-4 w-4" /> Abrir Reserva
             </Button>
@@ -127,5 +222,13 @@ export default function WaiterPage() {
         </div>
       </main>
     </div>
+  );
+}
+
+export default function WaiterPage() {
+  return (
+    <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-background"><Loader2 className="animate-spin text-primary h-12 w-12" /></div>}>
+      <WaiterContent />
+    </Suspense>
   );
 }

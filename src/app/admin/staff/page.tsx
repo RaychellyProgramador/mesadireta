@@ -19,7 +19,8 @@ import {
   Search, 
   RefreshCw,
   ChefHat,
-  ExternalLink,
+  Utensils,
+  Wallet,
   Key
 } from "lucide-react";
 import { useUser, useFirestore, useCollection, useDoc, useMemoFirebase } from '@/firebase';
@@ -89,7 +90,6 @@ export default function StaffManagementPage() {
 
     setIsSubmitting(true);
     
-    // Gera um e-mail técnico único para evitar conflitos de "auth/email-already-in-use"
     const uniqueId = Math.random().toString(36).substring(2, 10);
     const fakeEmail = `staff-${uniqueId}@mesadireta.com`;
     
@@ -130,9 +130,7 @@ export default function StaffManagementPage() {
       toast({ 
         variant: "destructive", 
         title: "Erro ao criar acesso", 
-        description: e.message === "Firebase: Error (auth/email-already-in-use)." 
-          ? "Ocorreu um erro interno de ID. Tente novamente." 
-          : e.message 
+        description: e.message 
       });
     } finally {
       setIsSubmitting(false);
@@ -147,20 +145,25 @@ export default function StaffManagementPage() {
 
   const copyAccessLink = (member: User) => {
     const baseUrl = window.location.origin;
-    const link = `${baseUrl}/kitchen?email=${member.email}&name=${encodeURIComponent(member.name)}`;
+    let path = '/login';
+    if (member.role === 'kitchen') path = '/kitchen';
+    if (member.role === 'waiter') path = '/waiter';
+    if (member.role === 'cashier') path = '/cashier';
+
+    const link = `${baseUrl}${path}?email=${member.email}&name=${encodeURIComponent(member.name)}`;
     
     navigator.clipboard.writeText(link);
     setCopiedId(member.id);
     setTimeout(() => setCopiedId(null), 2000);
     
     toast({ 
-      title: member.role === 'kitchen' ? "Link da Cozinha Copiado" : "Link de Acesso Copiado", 
-      description: "Envie este link para o colaborador. Ele precisará do código de acesso para entrar." 
+      title: "Link de Acesso Copiado", 
+      description: `O link para o painel de ${member.role} foi copiado com sucesso.` 
     });
   };
 
   const filteredStaff = staff?.filter(s => 
-    s.name.toLowerCase().includes(searchTerm.toLowerCase()) && s.role !== 'admin'
+    s.name.toLowerCase().includes(searchTerm.toLowerCase()) && s.role !== 'admin' && s.role !== 'master'
   );
 
   const getRoleBadge = (role: string) => {
@@ -169,6 +172,15 @@ export default function StaffManagementPage() {
       case 'kitchen': return <Badge variant="outline" className="border-primary/50 text-primary">Cozinha</Badge>;
       case 'cashier': return <Badge variant="outline" className="border-emerald-500/50 text-emerald-400">Caixa</Badge>;
       default: return <Badge>{role}</Badge>;
+    }
+  };
+
+  const getRoleIcon = (role: string) => {
+    switch(role) {
+      case 'waiter': return <Utensils className="h-3.5 w-3.5" />;
+      case 'kitchen': return <ChefHat className="h-3.5 w-3.5" />;
+      case 'cashier': return <Wallet className="h-3.5 w-3.5" />;
+      default: return <Copy className="h-3.5 w-3.5" />;
     }
   };
 
@@ -296,18 +308,14 @@ export default function StaffManagementPage() {
                           size="sm" 
                           className={cn(
                             "h-8 px-2 text-xs gap-1.5",
-                            member.role === 'kitchen' ? "border-primary/50 text-primary hover:bg-primary/10" : ""
+                            member.active ? "border-primary/50 text-primary hover:bg-primary/10" : ""
                           )}
                           onClick={() => copyAccessLink(member)}
                         >
                           {copiedId === member.id ? (
                             <Check className="h-3.5 w-3.5" />
-                          ) : member.role === 'kitchen' ? (
-                            <ChefHat className="h-3.5 w-3.5" />
-                          ) : (
-                            <Copy className="h-3.5 w-3.5" />
-                          )}
-                          {member.role === 'kitchen' ? 'Link Cozinha' : 'Copiar Link'}
+                          ) : getRoleIcon(member.role)}
+                          {member.role === 'kitchen' ? 'Link Cozinha' : member.role === 'waiter' ? 'Link Garçom' : 'Link Caixa'}
                         </Button>
                         <Button 
                           variant="ghost" 
