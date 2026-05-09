@@ -6,11 +6,30 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Users, UserPlus, Loader2, Search, Link as LinkIcon, Copy, Check } from "lucide-react";
+import { Label } from "@/components/ui/label";
+import { Users, UserPlus, Loader2, Search, Link as LinkIcon, Copy, Check, Save } from "lucide-react";
 import { useUser, useFirestore, useCollection, useDoc, useMemoFirebase } from '@/firebase';
-import { collection, doc, query, where } from 'firebase/firestore';
-import { User } from '@/lib/types';
+import { collection, doc, query, where, addDoc } from 'firebase/firestore';
+import { User, Role } from '@/lib/types';
 import { useToast } from "@/hooks/use-toast";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 export default function StaffManagementPage() {
   const { user: currentUser } = useUser();
@@ -18,6 +37,14 @@ export default function StaffManagementPage() {
   const { toast } = useToast();
   const [searchTerm, setSearchTerm] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Form states
+  const [newName, setNewName] = useState('');
+  const [newEmail, setNewEmail] = useState('');
+  const [newRole, setNewRole] = useState<Role>('waiter');
+  const [newCode, setNewCode] = useState('');
 
   const adminDocRef = useMemo(() => {
     if (!db || !currentUser) return null;
@@ -37,6 +64,48 @@ export default function StaffManagementPage() {
     s.name.toLowerCase().includes(searchTerm.toLowerCase()) && s.role !== 'master'
   );
 
+  const handleAddMember = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!db || !adminProfile?.companyId) return;
+
+    setIsSubmitting(true);
+    
+    const newUser: Omit<User, 'id'> = {
+      name: newName,
+      email: newEmail,
+      role: newRole,
+      companyId: adminProfile.companyId,
+      accessCode: newCode,
+      active: true,
+      createdAt: Date.now(),
+    };
+
+    addDoc(collection(db, 'users'), newUser)
+      .then(() => {
+        toast({
+          title: "Integrante Adicionado",
+          description: `${newName} agora faz parte da equipe.`,
+        });
+        setIsDialogOpen(false);
+        resetForm();
+      })
+      .catch((error) => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: 'users',
+          operation: 'create',
+          requestResourceData: newUser
+        }));
+      })
+      .finally(() => setIsSubmitting(false));
+  };
+
+  const resetForm = () => {
+    setNewName('');
+    setNewEmail('');
+    setNewRole('waiter');
+    setNewCode('');
+  };
+
   const getAccessLink = (role: string) => {
     const baseUrl = typeof window !== 'undefined' ? window.location.origin : '';
     switch (role) {
@@ -49,6 +118,7 @@ export default function StaffManagementPage() {
   };
 
   const copyToClipboard = (text: string, id: string) => {
+    if (typeof navigator === 'undefined') return;
     navigator.clipboard.writeText(text);
     setCopiedId(id);
     toast({
@@ -65,9 +135,85 @@ export default function StaffManagementPage() {
           <h1 className="text-3xl font-black text-primary tracking-tighter">Gestão de Equipe</h1>
           <p className="text-muted-foreground">Gerencie acessos e links dos colaboradores.</p>
         </div>
-        <Button className="gap-2 font-bold uppercase tracking-widest text-xs h-11 px-6 shadow-lg shadow-primary/20">
-          <UserPlus className="h-4 w-4" /> Novo Integrante
-        </Button>
+        
+        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+          <DialogTrigger asChild>
+            <Button className="gap-2 font-bold uppercase tracking-widest text-xs h-11 px-6 shadow-lg shadow-primary/20">
+              <UserPlus className="h-4 w-4" /> Novo Integrante
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="sm:max-w-[425px]">
+            <DialogHeader>
+              <DialogTitle className="text-2xl font-black tracking-tight">Adicionar Integrante</DialogTitle>
+              <DialogDescription>
+                Cadastre um novo colaborador para sua empresa. Eles usarão o código para login rápido.
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleAddMember} className="space-y-4 py-4">
+              <div className="grid gap-2">
+                <Label htmlFor="name" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Nome Completo</Label>
+                <Input 
+                  id="name" 
+                  value={newName} 
+                  onChange={(e) => setNewName(e.target.value)} 
+                  placeholder="Ex: João Silva" 
+                  required 
+                  className="h-11"
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="email" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">E-mail</Label>
+                <Input 
+                  id="email" 
+                  type="email" 
+                  value={newEmail} 
+                  onChange={(e) => setNewEmail(e.target.value)} 
+                  placeholder="joao@empresa.com" 
+                  required 
+                  className="h-11"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="grid gap-2">
+                  <Label htmlFor="role" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Cargo</Label>
+                  <Select value={newRole} onValueChange={(v: Role) => setNewRole(v)}>
+                    <SelectTrigger className="h-11">
+                      <SelectValue placeholder="Selecione" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="waiter">Garçom</SelectItem>
+                      <SelectItem value="kitchen">Cozinha</SelectItem>
+                      <SelectItem value="cashier">Caixa</SelectItem>
+                      <SelectItem value="admin">Administrador</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="code" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Código de Acesso</Label>
+                  <Input 
+                    id="code" 
+                    value={newCode} 
+                    onChange={(e) => setNewCode(e.target.value.replace(/\D/g, '').slice(0, 6))} 
+                    placeholder="123456" 
+                    maxLength={6}
+                    required 
+                    className="h-11 font-mono tracking-widest text-center"
+                  />
+                </div>
+              </div>
+              <DialogFooter className="pt-4">
+                <Button type="submit" className="w-full h-12 font-bold uppercase tracking-widest" disabled={isSubmitting}>
+                  {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : (
+                    <>
+                      <Save className="mr-2 h-4 w-4" />
+                      Salvar Integrante
+                    </>
+                  )}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
       </header>
 
       <Card className="glass border-white/5">
@@ -145,6 +291,13 @@ export default function StaffManagementPage() {
                     </TableRow>
                   );
                 })}
+                {filteredStaff?.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={5} className="text-center py-10 text-muted-foreground font-medium">
+                      Nenhum integrante encontrado.
+                    </TableCell>
+                  </TableRow>
+                )}
               </TableBody>
             </Table>
           )}
