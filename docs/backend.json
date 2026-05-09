@@ -58,12 +58,26 @@
           "format": "email",
           "description": "E-mail oficial para contato de suporte técnico." 
         },
+        "paymentSettings": {
+          "type": "object",
+          "properties": {
+            "stripePublicKey": { "type": "string" },
+            "stripeSecretKey": { "type": "string" },
+            "webhookSecret": { "type": "string" }
+          }
+        },
+        "backupSettings": {
+          "type": "object",
+          "properties": {
+            "autoBackup": { "type": "boolean" },
+            "backupFrequency": { "type": "string", "enum": ["daily", "weekly", "monthly"] },
+            "lastBackupAt": { "type": "number" }
+          }
+        },
         "plans": {
           "type": "object",
           "properties": {
-            "basic": { "type": "object", "properties": { "monthly": { "type": "number" }, "daily": { "type": "number" } } },
-            "premium": { "type": "object", "properties": { "monthly": { "type": "number" }, "daily": { "type": "number" } } },
-            "enterprise": { "type": "object", "properties": { "monthly": { "type": "number" }, "daily": { "type": "number" } } }
+            "basic": { "type": "object", "properties": { "monthly": { "type": "number" }, "daily": { "type": "number" } } }
           }
         }
       },

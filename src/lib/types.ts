@@ -45,6 +45,16 @@ export interface SystemConfig {
     premium: PlanPricing;
     enterprise: PlanPricing;
   };
+  paymentSettings?: {
+    stripePublicKey: string;
+    stripeSecretKey: string;
+    webhookSecret: string;
+  };
+  backupSettings?: {
+    autoBackup: boolean;
+    backupFrequency: 'daily' | 'weekly' | 'monthly';
+    lastBackupAt?: number;
+  };
 }
 
 export interface Category {
