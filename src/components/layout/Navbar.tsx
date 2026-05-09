@@ -1,15 +1,13 @@
 "use client"
 
-import { usePathname } from 'next/navigation';
-import { Utensils } from "lucide-react";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { useUser, useDoc, useFirestore } from "@/firebase";
 import { doc } from 'firebase/firestore';
 import { User } from '@/lib/types';
-import { cn } from '@/lib/utils';
+import { Utensils, Bell } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 export default function Navbar() {
-  const pathname = usePathname();
   const { user } = useUser();
   const db = useFirestore();
 
@@ -17,10 +15,11 @@ export default function Navbar() {
   const { data: profile } = useDoc<User>(userDocRef);
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b bg-background/80 backdrop-blur-lg md:px-6">
-      <div className="flex h-16 items-center justify-between px-4 md:px-0">
+    <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+      <div className="flex h-16 items-center justify-between px-4 md:px-6">
         <div className="flex items-center gap-4">
-          <SidebarTrigger className="md:flex" />
+          <SidebarTrigger />
+          <div className="h-6 w-px bg-border hidden md:block" />
           <div className="flex items-center gap-2 md:hidden">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
               <Utensils className="h-5 w-5 text-primary-foreground" />
@@ -34,11 +33,17 @@ export default function Navbar() {
           </nav>
         </div>
 
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 md:gap-4">
+          <Button variant="ghost" size="icon" className="text-muted-foreground">
+            <Bell className="h-5 w-5" />
+          </Button>
+          <div className="flex items-center gap-3 pl-2 border-l border-border">
             <div className="hidden flex-col items-end text-right md:flex">
               <span className="text-xs font-semibold leading-none">{profile?.name || 'Usuário'}</span>
               <span className="text-[10px] text-muted-foreground uppercase tracking-wider mt-1">{profile?.role}</span>
+            </div>
+            <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xs">
+              {profile?.name?.charAt(0).toUpperCase() || 'U'}
             </div>
           </div>
         </div>

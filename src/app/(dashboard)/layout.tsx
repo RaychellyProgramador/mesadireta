@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { SidebarProvider } from '@/components/ui/sidebar';
+import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
 import { AppSidebar } from '@/components/layout/AppSidebar';
 import Navbar from '@/components/layout/Navbar';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
@@ -27,15 +27,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   return (
     <FirebaseClientProvider>
       <SidebarProvider>
-        <div className="relative flex min-h-screen flex-1 flex-col overflow-hidden">
-          <AppSidebar />
-          <div className="flex-1 flex flex-col overflow-hidden">
-            <Navbar />
-            <main className="flex-1 overflow-y-auto">
-              {children}
-            </main>
-          </div>
-        </div>
+        <AppSidebar />
+        <SidebarInset className="flex flex-col min-h-screen">
+          <Navbar />
+          <main className="flex-1 overflow-y-auto w-full">
+            {children}
+          </main>
+        </SidebarInset>
       </SidebarProvider>
       <Toaster />
     </FirebaseClientProvider>
