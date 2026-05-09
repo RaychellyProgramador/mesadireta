@@ -89,7 +89,10 @@ export default function StaffManagementPage() {
 
     setIsSubmitting(true);
     
-    const fakeEmail = `staff-${newStaff.accessCode}@${adminProfile.companyId.slice(0, 5)}.mesadireta.com`;
+    // Gera um e-mail técnico único para evitar conflitos de "auth/email-already-in-use"
+    const uniqueId = Math.random().toString(36).substring(2, 10);
+    const fakeEmail = `staff-${uniqueId}@mesadireta.com`;
+    
     const secondaryAppName = `StaffApp-${Date.now()}`;
     const secondaryApp = initializeApp(firebaseConfig, secondaryAppName);
     const secondaryAuth = getAuth(secondaryApp);
@@ -124,7 +127,13 @@ export default function StaffManagementPage() {
       setNewStaff({ name: '', role: 'waiter', accessCode: '' });
     } catch (e: any) {
       console.error(e);
-      toast({ variant: "destructive", title: "Erro", description: e.message });
+      toast({ 
+        variant: "destructive", 
+        title: "Erro ao criar acesso", 
+        description: e.message === "Firebase: Error (auth/email-already-in-use)." 
+          ? "Ocorreu um erro interno de ID. Tente novamente." 
+          : e.message 
+      });
     } finally {
       setIsSubmitting(false);
     }
