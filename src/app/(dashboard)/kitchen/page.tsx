@@ -7,24 +7,16 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { 
-  CheckCircle2, 
-  Clock, 
-  Timer, 
-  AlertCircle, 
-  Loader2, 
-  UtensilsCrossed, 
   ChefHat, 
   Volume2, 
   VolumeX,
-  LogIn,
-  LogOut,
-  Lock,
-  X
+  X,
+  UtensilsCrossed,
+  Loader2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Order, OrderStatus, User } from "@/lib/types";
+import { Order, User } from "@/lib/types";
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { doc, updateDoc, query, collection, where, orderBy } from 'firebase/firestore';
 import { signInWithEmailAndPassword, signOut } from 'firebase/auth';
@@ -81,20 +73,23 @@ function KitchenContent() {
 
   const { data: orders, loading: loadingOrders } = useCollection<Order>(kitchenOrdersQuery);
 
-  // Filtrar ordens para mostrar apenas aquelas que têm itens prontos para produção (já aprovados pelo caixa)
+  // A cozinha só vê itens que já foram aprovados pelo caixa (status 'pending' ou 'preparing')
   const productionOrders = useMemo(() => {
     return orders?.filter(order => 
       order.items.some(item => item.status === 'pending' || item.status === 'preparing')
-    );
+    ).map(order => ({
+      ...order,
+      items: order.items.filter(item => item.status === 'pending' || item.status === 'preparing')
+    })) || [];
   }, [orders]);
 
   useEffect(() => {
-    if (productionOrders && productionOrders.length > lastOrderCount.current) {
+    if (productionOrders.length > lastOrderCount.current) {
       if (soundEnabled && lastOrderCount.current !== 0) {
         playNotificationSound();
       }
       lastOrderCount.current = productionOrders.length;
-    } else if (productionOrders) {
+    } else {
       lastOrderCount.current = productionOrders.length;
     }
   }, [productionOrders, soundEnabled]);
@@ -108,27 +103,19 @@ function KitchenContent() {
       oscillator.frequency.setValueAtTime(880, audioCtx.currentTime); 
       oscillator.connect(gainNode);
       gainNode.connect(audioCtx.destination);
-      gainNode.gain.setValueAtTime(0, audioCtx.currentTime);
-      gainNode.gain.linearRampToValueAtTime(0.1, audioCtx.currentTime + 0.01);
-      gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+      gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
       oscillator.start();
-      oscillator.stop(audioCtx.currentTime + 0.5);
-    } catch (e) {
-      console.error("Som desativado ou erro:", e);
-    }
+      oscillator.stop(audioCtx.currentTime + 0.3);
+    } catch (e) {}
   };
 
   const handleKitchenLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!auth || !loginEmail) {
-      toast({ variant: "destructive", title: "E-mail de identificação ausente" });
-      return;
-    }
+    if (!auth || !loginEmail) return;
     setIsLoggingIn(true);
     try {
       await signInWithEmailAndPassword(auth, loginEmail, loginCode);
       toast({ title: "Acesso Liberado" });
-      setLoginCode('');
     } catch (error: any) {
       toast({ variant: "destructive", title: "Código Inválido" });
     } finally {
@@ -175,23 +162,20 @@ function KitchenContent() {
               <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary">
                 <ChefHat className="h-10 w-10 text-primary-foreground" />
               </div>
-              <DialogTitle className="text-2xl font-black">Acesso Cozinha</DialogTitle>
-              <DialogDescription>
-                Olá {loginName || 'integrante'}, digite seu código para entrar.
-              </DialogDescription>
+              <DialogTitle className="text-2xl font-black">Cozinha</DialogTitle>
+              <DialogDescription>Digite seu código para visualizar os pedidos.</DialogDescription>
             </DialogHeader>
             <form onSubmit={handleKitchenLogin} className="space-y-6 py-4">
               <Input 
                 type="password" 
-                placeholder="Código de 6 dígitos"
-                maxLength={6}
+                placeholder="Código de acesso"
                 className="text-center font-mono text-2xl h-16"
                 value={loginCode}
                 onChange={e => setLoginCode(e.target.value.replace(/\D/g, ''))}
                 required
               />
               <Button type="submit" className="w-full h-14" disabled={isLoggingIn}>
-                {isLoggingIn ? <Loader2 className="animate-spin" /> : "ENTRAR NO MONITOR"}
+                {isLoggingIn ? <Loader2 className="animate-spin" /> : "ACESSAR MONITOR"}
               </Button>
             </form>
           </DialogContent>
@@ -204,58 +188,53 @@ function KitchenContent() {
     <div className="min-h-screen bg-background p-4 md:p-8">
       <header className="mb-8 flex justify-between items-center">
         <div className="flex items-center gap-4">
-          <h1 className="text-3xl font-black text-primary tracking-tighter uppercase">Monitor Cozinha</h1>
-          <Button variant="outline" size="icon" onClick={() => setSoundEnabled(!soundEnabled)} className="h-10 w-10">
+          <h1 className="text-3xl font-black text-primary tracking-tighter uppercase">Monitor de Produção</h1>
+          <Button variant="outline" size="icon" onClick={() => setSoundEnabled(!soundEnabled)}>
             {soundEnabled ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5 text-destructive" />}
           </Button>
         </div>
-        <Button variant="ghost" onClick={handleLogout} className="text-destructive font-black tracking-widest text-xs">SAIR</Button>
+        <Button variant="ghost" onClick={handleLogout} className="text-destructive font-black text-xs">SAIR</Button>
       </header>
 
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {productionOrders?.map(order => (
-          <Card key={order.id} className="border-2 shadow-lg overflow-hidden flex flex-col">
+        {productionOrders.map(order => (
+          <Card key={order.id} className="border-2 shadow-lg flex flex-col">
             <CardHeader className="flex flex-row justify-between items-center border-b bg-muted/30 p-4">
-              <CardTitle className="text-2xl font-black tracking-tighter">Mesa #{order.tableNumber}</CardTitle>
-              <Badge variant="secondary" className="font-bold text-[10px] uppercase">
+              <CardTitle className="text-2xl font-black">Mesa #{order.tableNumber}</CardTitle>
+              <Badge variant="secondary" className="font-bold">
                 {Math.floor((currentTime! - order.createdAt) / 60000)}m
               </Badge>
             </CardHeader>
             <CardContent className="p-0 flex-1">
-              <ul className="divide-y border-b">
-                {order.items.filter(item => item.status === 'pending' || item.status === 'preparing').map(item => (
+              <ul className="divide-y">
+                {order.items.map(item => (
                   <li key={item.id} className={cn(
-                    "p-4 space-y-3 transition-colors",
+                    "p-4 space-y-3",
                     item.status === 'preparing' ? "bg-primary/5" : "bg-transparent"
                   )}>
-                    <div className="flex justify-between items-start gap-2">
-                      <div className="font-black text-lg leading-tight flex items-center gap-2">
-                        <span className="bg-primary/20 px-1.5 py-0.5 rounded text-primary text-sm">{item.quantity}x</span>
+                    <div className="flex justify-between items-start">
+                      <div className="font-black text-lg">
+                        <span className="text-primary mr-2">{item.quantity}x</span>
                         {item.productName}
                       </div>
                       <Badge variant="outline" className={cn(
-                        "text-[9px] uppercase font-black tracking-widest",
+                        "text-[9px] uppercase font-black",
                         item.status === 'preparing' && "border-primary text-primary"
                       )}>
                         {item.status === 'pending' ? 'Fila' : 'Fogo'}
                       </Badge>
                     </div>
-                    {item.observation && (
-                      <div className="text-[10px] text-destructive font-bold uppercase p-2 bg-destructive/5 rounded border border-destructive/10">
-                        OBS: {item.observation}
-                      </div>
-                    )}
-                    <div className="flex gap-2 pt-1">
+                    <div className="flex gap-2">
                       {item.status === 'pending' ? (
                         <Button 
-                          className="w-full h-10 font-black uppercase text-xs tracking-widest" 
+                          className="w-full h-10 font-black uppercase text-xs" 
                           onClick={() => handleStatusChange(order.id, item.id, 'preparing')}
                         >
                           Preparar
                         </Button>
                       ) : (
                         <Button 
-                          className="w-full h-10 bg-emerald-600 hover:bg-emerald-700 font-black uppercase text-xs tracking-widest" 
+                          className="w-full h-10 bg-emerald-600 hover:bg-emerald-700 font-black uppercase text-xs" 
                           onClick={() => handleStatusChange(order.id, item.id, 'ready')}
                         >
                           Finalizar
@@ -266,17 +245,15 @@ function KitchenContent() {
                 ))}
               </ul>
             </CardContent>
-            <div className="p-3 bg-muted/20 text-center">
-              <span className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">
-                Garçom: {order.waiterName}
-              </span>
+            <div className="p-3 bg-muted/20 text-center text-[10px] font-bold text-muted-foreground">
+              GARÇOM: {order.waiterName}
             </div>
           </Card>
         ))}
-        {(!productionOrders || productionOrders.length === 0) && (
-          <div className="col-span-full h-80 flex flex-col items-center justify-center gap-4 opacity-20 grayscale">
+        {productionOrders.length === 0 && (
+          <div className="col-span-full h-80 flex flex-col items-center justify-center gap-4 opacity-20">
             <UtensilsCrossed className="h-20 w-20" />
-            <p className="text-xl font-black uppercase tracking-[0.3em]">Cozinha Vazia</p>
+            <p className="text-xl font-black uppercase tracking-widest">Aguardando novos pedidos...</p>
           </div>
         )}
       </div>

@@ -77,7 +77,7 @@ export default function TableDetailPage() {
       productName,
       quantity: 1,
       price,
-      status: 'awaiting_approval', // Inicia aguardando aprovação do caixa
+      status: 'awaiting_approval', // Envia para o caixa primeiro
       createdAt: now
     };
 
@@ -120,7 +120,10 @@ export default function TableDetailPage() {
       });
     }
     
-    toast({ title: "Pedido Enviado ao Caixa", description: `${productName} aguardando aprovação.` });
+    toast({ 
+      title: "Pedido Enviado", 
+      description: `${productName} aguardando validação do caixa.` 
+    });
   };
 
   const handleCloseBill = () => {
@@ -187,7 +190,9 @@ export default function TableDetailPage() {
                         item.status === 'awaiting_approval' && "border-amber-500 text-amber-500"
                       )}
                     >
-                      {item.status === 'awaiting_approval' ? 'No Caixa' : item.status}
+                      {item.status === 'awaiting_approval' ? 'No Caixa' : 
+                       item.status === 'pending' ? 'Cozinha' : 
+                       item.status === 'preparing' ? 'Preparando' : 'Pronto'}
                     </Badge>
                   </li>
                 ))}
@@ -211,7 +216,7 @@ export default function TableDetailPage() {
 
         <Card className="flex flex-col border-2">
           <CardHeader className="bg-muted/30 border-b">
-            <CardTitle>Lançamento Rápido</CardTitle>
+            <CardTitle>Cardápio</CardTitle>
           </CardHeader>
           <CardContent className="p-4 grid grid-cols-1 gap-3">
             {[
