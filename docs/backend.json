@@ -10,6 +10,7 @@
         "slug": { "type": "string", "description": "Identificador único para URL/acesso" },
         "ownerId": { "type": "string", "description": "ID do usuário que criou a empresa" },
         "plan": { "type": "string", "enum": ["basic", "premium", "master"] },
+        "billingCycle": { "type": "string", "enum": ["daily", "monthly"], "default": "monthly" },
         "active": { "type": "boolean", "description": "Se a empresa pode acessar o sistema" },
         "createdAt": { "type": "number" },
         "expiresAt": { "type": "number", "description": "Data de expiração do plano" },
@@ -57,9 +58,13 @@
           "format": "email",
           "description": "E-mail oficial para contato de suporte técnico." 
         },
-        "platformFee": { 
-          "type": "number", 
-          "description": "Taxa base cobrada pela plataforma (uso futuro)." 
+        "plans": {
+          "type": "object",
+          "properties": {
+            "basic": { "type": "object", "properties": { "monthly": { "type": "number" }, "daily": { "type": "number" }, "maxTables": { "type": "number" } } },
+            "premium": { "type": "object", "properties": { "monthly": { "type": "number" }, "daily": { "type": "number" }, "maxTables": { "type": "number" } } },
+            "enterprise": { "type": "object", "properties": { "monthly": { "type": "number" }, "daily": { "type": "number" }, "maxTables": { "type": "number" } } }
+          }
         }
       },
       "required": ["maintenanceMode", "supportEmail"]

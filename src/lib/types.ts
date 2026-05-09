@@ -6,10 +6,16 @@ export interface User {
   name: string;
   email: string;
   role: Role;
-  companyId: string | null; // Nulo apenas para Master Admin
+  companyId: string | null;
   avatar?: string;
   active: boolean;
   createdAt: number;
+}
+
+export interface PlanPricing {
+  monthly: number;
+  daily: number;
+  maxTables: number;
 }
 
 export interface Company {
@@ -18,6 +24,7 @@ export interface Company {
   slug: string;
   ownerId: string;
   plan: 'basic' | 'premium' | 'master';
+  billingCycle: 'daily' | 'monthly';
   active: boolean;
   createdAt: number;
   expiresAt?: number;
@@ -34,7 +41,11 @@ export interface SystemConfig {
   maintenanceMode: boolean;
   announcement?: string;
   supportEmail: string;
-  platformFee: number;
+  plans: {
+    basic: PlanPricing;
+    premium: PlanPricing;
+    enterprise: PlanPricing;
+  };
 }
 
 export interface Category {
