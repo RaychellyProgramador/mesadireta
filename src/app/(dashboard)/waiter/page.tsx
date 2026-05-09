@@ -5,8 +5,8 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Loader2, Utensils, X } from "lucide-react";
-import { Table, User } from "@/lib/types";
+import { Loader2, Utensils, X, Users } from "lucide-react";
+import { Table, User as AppUser } from "@/lib/types";
 import { useUser, useFirestore, useDoc, useAuth } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import { signInWithEmailAndPassword } from 'firebase/auth';
@@ -33,7 +33,6 @@ function WaiterContent() {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [tables, setTables] = useState<Table[]>([]);
 
-  // PASSO 6: Evitar Date.now() no render inicial
   useEffect(() => {
     const now = Date.now();
     const mockData: Table[] = Array.from({ length: 12 }, (_, i) => ({
@@ -53,7 +52,7 @@ function WaiterContent() {
     return doc(db, 'users', user.uid);
   }, [db, user?.uid]);
   
-  const { data: profile, loading: loadingProfile } = useDoc<User>(userDocRef);
+  const { data: profile, loading: loadingProfile } = useDoc<AppUser>(userDocRef);
 
   const handleWaiterLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -70,7 +69,7 @@ function WaiterContent() {
   };
 
   if (loadingAuth || loadingProfile) {
-    return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin" /></div>;
+    return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin text-primary" /></div>;
   }
 
   if (!user) {
@@ -82,7 +81,7 @@ function WaiterContent() {
               <Button variant="ghost" size="icon" className="absolute right-0 top-0" onClick={() => router.push('/login')}>
                 <X className="h-4 w-4" />
               </Button>
-              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary">
+              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary shadow-lg shadow-primary/20">
                 <Utensils className="h-10 w-10 text-primary-foreground" />
               </div>
               <DialogTitle className="text-2xl font-black">Área do Garçom</DialogTitle>
@@ -93,12 +92,12 @@ function WaiterContent() {
                 type="password" 
                 placeholder="Código de acesso"
                 maxLength={6}
-                className="text-center text-2xl h-16"
+                className="text-center text-2xl h-16 font-mono tracking-widest"
                 value={loginCode}
                 onChange={e => setLoginCode(e.target.value.replace(/\D/g, ''))}
                 required
               />
-              <Button type="submit" className="w-full h-14" disabled={isLoggingIn}>
+              <Button type="submit" className="w-full h-14 font-bold text-lg" disabled={isLoggingIn}>
                 {isLoggingIn ? <Loader2 className="animate-spin" /> : "ACESSAR SALÃO"}
               </Button>
             </form>
@@ -109,30 +108,45 @@ function WaiterContent() {
   }
 
   return (
-    <div className="p-4 md:p-8">
+    <div className="p-4 md:p-8 container mx-auto">
       <header className="mb-8">
-        <h1 className="text-3xl font-bold">Salão Principal</h1>
-        <p className="text-muted-foreground">Selecione uma mesa.</p>
+        <h1 className="text-3xl font-black text-primary">Salão Principal</h1>
+        <p className="text-muted-foreground">Toque em uma mesa para abrir o atendimento.</p>
       </header>
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-6">
         {tables.map(table => (
-          <Card key={table.id} className="cursor-pointer hover:border-primary transition-colors" onClick={() => router.push(`/waiter/table/${table.number}`)}>
-            <CardHeader className="p-4">
-              <div className="flex justify-between items-center">
-                <span className="text-xl font-bold">#{table.number}</span>
-                <Badge variant={table.status === 'available' ? 'outline' : 'default'}>{table.status}</Badge>
-              </div>
+          <Card 
+            key={table.id} 
+            className={cn(
+              "cursor-pointer hover:border-primary transition-all active:scale-95 border-2",
+              table.status === 'occupied' && "border-primary/50 bg-primary/5",
+              table.status === 'billing' && "border-accent/50 bg-accent/5"
+            )} 
+            onClick={() => router.push(`/waiter/table/${table.number}`)}
+          >
+            <CardHeader className="p-4 pb-2 flex flex-row justify-between items-start">
+              <span className="text-2xl font-black tracking-tighter">#{table.number}</span>
+              <Badge 
+                variant={table.status === 'available' ? 'outline' : 'default'}
+                className={cn(
+                  table.status === 'billing' && "bg-accent text-accent-foreground"
+                )}
+              >
+                {table.status === 'available' ? 'Livre' : table.status === 'occupied' ? 'Ocupada' : 'Conta'}
+              </Badge>
             </CardHeader>
-            <CardContent className="p-4 pt-0">
-              <span className="text-xs text-muted-foreground">{table.guestsCount} pessoas</span>
+            <CardContent className="p-4 pt-0 flex items-center gap-1.5 text-muted-foreground">
+              <Users className="h-3 w-3" />
+              <span className="text-xs font-bold">{table.guestsCount || 0} pessoas</span>
             </CardContent>
           </Card>
         ))}
-        {tables.length === 0 && <div className="col-span-full text-center py-10 text-muted-foreground">Carregando mesas...</div>}
       </div>
     </div>
   );
 }
+
+const cn = (...classes: any[]) => classes.filter(Boolean).join(' ');
 
 export default function WaiterPage() {
   return (

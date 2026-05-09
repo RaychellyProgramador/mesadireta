@@ -6,6 +6,7 @@ import { AppSidebar } from '@/components/layout/AppSidebar';
 import Navbar from '@/components/layout/Navbar';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
 import { Toaster } from '@/components/ui/toaster';
+import { Loader2 } from 'lucide-react';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
@@ -17,7 +18,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   if (!mounted) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center">
-        <div className="animate-pulse text-primary font-bold text-xl">MesaDireta</div>
+        <Loader2 className="h-10 w-10 animate-spin text-primary mb-4" />
+        <div className="text-primary font-bold text-xl tracking-tight">MesaDireta</div>
       </div>
     );
   }
