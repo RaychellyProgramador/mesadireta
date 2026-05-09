@@ -1,0 +1,34 @@
+{
+  "placeholderImages": [
+    {
+      "id": "burger",
+      "description": "Delicious Burger",
+      "imageUrl": "https://picsum.photos/seed/burger/400/300",
+      "imageHint": "burger"
+    },
+    {
+      "id": "pizza",
+      "description": "Italian Pizza",
+      "imageUrl": "https://picsum.photos/seed/pizza/400/300",
+      "imageHint": "pizza"
+    },
+    {
+      "id": "coke",
+      "description": "Cold Soda",
+      "imageUrl": "https://picsum.photos/seed/soda/400/300",
+      "imageHint": "soda drink"
+    },
+    {
+      "id": "fries",
+      "description": "Crispy Fries",
+      "imageUrl": "https://picsum.photos/seed/fries/400/300",
+      "imageHint": "french fries"
+    },
+    {
+      "id": "salad",
+      "description": "Fresh Salad",
+      "imageUrl": "https://picsum.photos/seed/salad/400/300",
+      "imageHint": "healthy salad"
+    }
+  ]
+}
