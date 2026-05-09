@@ -15,7 +15,6 @@ export interface User {
 export interface PlanPricing {
   monthly: number;
   daily: number;
-  maxTables: number;
 }
 
 export interface Company {

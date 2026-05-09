@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Building2, Search, Plus, Power, ShieldAlert, Key, Loader2, Copy, Check, Settings2, Wallet2, Save } from "lucide-react";
+import { Building2, Search, Plus, Power, ShieldAlert, Key, Loader2, Copy, Check, Settings2, Wallet2, Save, RefreshCw } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useCollection, useFirestore, useDoc } from '@/firebase';
 import { collection, doc, updateDoc, query, orderBy, addDoc, setDoc } from 'firebase/firestore';
@@ -35,7 +35,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/tabs";
 
 export default function MasterAdminPage() {
   const db = useFirestore();
@@ -43,7 +43,6 @@ export default function MasterAdminPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [copied, setCopied] = useState(false);
 
   // Configuração do Sistema
   const configRef = db ? doc(db, 'system', 'config') : null;
@@ -68,6 +67,15 @@ export default function MasterAdminPage() {
     ownerName: '',
     password: ''
   });
+
+  const generateRandomPassword = () => {
+    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*";
+    let password = "";
+    for (let i = 0; i < 12; i++) {
+      password += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    setNewCompany(prev => ({ ...prev, password }));
+  };
 
   // Busca as empresas
   const companiesQuery = db ? query(collection(db, 'companies'), orderBy('createdAt', 'desc')) : null;
@@ -109,9 +117,7 @@ export default function MasterAdminPage() {
 
     setIsSubmitting(true);
     try {
-      // Pega o limite de mesas baseado no plano escolhido e na config global
-      const maxTables = systemConfig?.plans?.[newCompany.plan as keyof SystemConfig['plans']]?.maxTables || 10;
-
+      // Cria a empresa
       const companyRef = await addDoc(collection(db, 'companies'), {
         name: newCompany.name,
         slug: newCompany.slug.toLowerCase().replace(/\s+/g, '-'),
@@ -122,10 +128,11 @@ export default function MasterAdminPage() {
         ownerId: 'pending_setup',
         settings: {
           currency: 'BRL',
-          maxTables
+          maxTables: 100 // Padrão sem limite restritivo
         }
       });
 
+      // Cria o usuário admin da empresa
       await addDoc(collection(db, 'users'), {
         name: newCompany.ownerName,
         email: newCompany.ownerEmail,
@@ -135,7 +142,7 @@ export default function MasterAdminPage() {
         createdAt: Date.now()
       });
 
-      toast({ title: "Empresa Cadastrada!", description: `A empresa ${newCompany.name} foi registrada.` });
+      toast({ title: "Empresa Cadastrada!", description: `A empresa ${newCompany.name} foi registrada. Senha enviada.` });
       setIsDialogOpen(false);
       setNewCompany({ name: '', slug: '', plan: 'basic', billingCycle: 'monthly', ownerEmail: '', ownerName: '', password: '' });
     } catch (e: any) {
@@ -156,31 +163,31 @@ export default function MasterAdminPage() {
       <main className="container mx-auto p-4">
         <header className="mb-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
-            <h1 className="font-headline text-3xl font-bold">Painel Master</h1>
+            <h1 className="font-headline text-3xl font-bold text-primary">Painel Master</h1>
             <p className="text-muted-foreground">Gestão global de empresas e precificação.</p>
           </div>
 
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
-              <Button className="gap-2">
+              <Button className="gap-2 shadow-lg shadow-primary/20">
                 <Plus className="h-4 w-4" /> Nova Empresa
               </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[500px]">
+            <DialogContent className="sm:max-w-[550px] border-primary/20">
               <form onSubmit={handleCreateCompany}>
                 <DialogHeader>
                   <DialogTitle>Cadastrar Nova Empresa</DialogTitle>
                   <DialogDescription>Configure o acesso inicial e o plano do cliente.</DialogDescription>
                 </DialogHeader>
-                <div className="grid gap-4 py-4">
+                <div className="grid gap-6 py-4">
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label>Nome da Empresa</Label>
-                      <Input value={newCompany.name} onChange={e => setNewCompany({...newCompany, name: e.target.value})} required />
+                      <Input placeholder="Restaurante Exemplo" value={newCompany.name} onChange={e => setNewCompany({...newCompany, name: e.target.value})} required />
                     </div>
                     <div className="space-y-2">
                       <Label>Slug / URL</Label>
-                      <Input value={newCompany.slug} onChange={e => setNewCompany({...newCompany, slug: e.target.value})} required />
+                      <Input placeholder="exemplo-rest" value={newCompany.slug} onChange={e => setNewCompany({...newCompany, slug: e.target.value})} required />
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-4">
@@ -206,16 +213,27 @@ export default function MasterAdminPage() {
                       </Select>
                     </div>
                   </div>
-                  <div className="border-t pt-4">
-                    <Label className="text-primary font-bold">Administrador</Label>
+                  <div className="space-y-4 rounded-lg bg-muted/30 p-4 border border-border/50">
+                    <Label className="text-primary font-bold">Dados do Administrador</Label>
                     <div className="grid grid-cols-2 gap-4 mt-2">
-                      <Input placeholder="Nome" value={newCompany.ownerName} onChange={e => setNewCompany({...newCompany, ownerName: e.target.value})} required />
-                      <Input placeholder="E-mail" type="email" value={newCompany.ownerEmail} onChange={e => setNewCompany({...newCompany, ownerEmail: e.target.value})} required />
+                      <Input placeholder="Nome Completo" value={newCompany.ownerName} onChange={e => setNewCompany({...newCompany, ownerName: e.target.value})} required />
+                      <Input placeholder="E-mail de Acesso" type="email" value={newCompany.ownerEmail} onChange={e => setNewCompany({...newCompany, ownerEmail: e.target.value})} required />
+                    </div>
+                    <div className="flex gap-2">
+                      <Input 
+                        placeholder="Senha de Acesso" 
+                        value={newCompany.password} 
+                        onChange={e => setNewCompany({...newCompany, password: e.target.value})} 
+                        required 
+                      />
+                      <Button type="button" variant="outline" size="icon" onClick={generateRandomPassword}>
+                        <RefreshCw className="h-4 w-4" />
+                      </Button>
                     </div>
                   </div>
                 </div>
                 <DialogFooter>
-                  <Button type="submit" disabled={isSubmitting}>Finalizar Cadastro</Button>
+                  <Button type="submit" disabled={isSubmitting} className="w-full">Finalizar Cadastro e Ativar</Button>
                 </DialogFooter>
               </form>
             </DialogContent>
@@ -223,7 +241,7 @@ export default function MasterAdminPage() {
         </header>
 
         <Tabs defaultValue="companies" className="space-y-6">
-          <TabsList className="bg-card/50 border">
+          <TabsList className="bg-card/50 border border-border/50">
             <TabsTrigger value="companies" className="gap-2">
               <Building2 className="h-4 w-4" /> Empresas
             </TabsTrigger>
@@ -254,14 +272,14 @@ export default function MasterAdminPage() {
               </Card>
             </div>
 
-            <Card className="bg-card/30 backdrop-blur-md">
-              <CardHeader className="flex flex-row items-center justify-between">
+            <Card className="bg-card/30 backdrop-blur-md border-border/50">
+              <CardHeader className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
                 <CardTitle>Lista de Clientes</CardTitle>
-                <div className="relative w-64">
+                <div className="relative w-full md:w-64">
                   <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input 
                     className="pl-9 h-9" 
-                    placeholder="Buscar..." 
+                    placeholder="Buscar empresa ou slug..." 
                     value={searchTerm}
                     onChange={e => setSearchTerm(e.target.value)}
                   />
@@ -279,7 +297,7 @@ export default function MasterAdminPage() {
                   </TableHeader>
                   <TableBody>
                     {filteredCompanies?.map((company) => (
-                      <TableRow key={company.id}>
+                      <TableRow key={company.id} className="hover:bg-muted/30">
                         <TableCell>
                           <div className="flex flex-col">
                             <span className="font-bold">{company.name}</span>
@@ -288,41 +306,49 @@ export default function MasterAdminPage() {
                         </TableCell>
                         <TableCell>
                           <div className="flex gap-2">
-                            <Badge variant="outline" className="capitalize">{company.plan}</Badge>
+                            <Badge variant="outline" className="capitalize border-primary/30">{company.plan}</Badge>
                             <Badge variant="secondary" className="capitalize">{company.billingCycle === 'monthly' ? 'Mensal' : 'Diário'}</Badge>
                           </div>
                         </TableCell>
                         <TableCell>
-                          <Badge className={company.active ? "bg-emerald-500/20 text-emerald-400" : "bg-destructive/20 text-destructive"}>
+                          <Badge className={company.active ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/40" : "bg-destructive/20 text-destructive border-destructive/40"}>
                             {company.active ? 'Ativa' : 'Bloqueada'}
                           </Badge>
                         </TableCell>
                         <TableCell className="text-right">
-                          <Button variant="ghost" size="sm" onClick={() => handleToggleCompanyStatus(company)}>
+                          <Button variant="ghost" size="sm" onClick={() => handleToggleCompanyStatus(company)} className={company.active ? "text-destructive" : "text-emerald-400"}>
                             <Power className="h-4 w-4 mr-2" /> {company.active ? 'Bloquear' : 'Ativar'}
                           </Button>
                         </TableCell>
                       </TableRow>
                     ))}
+                    {filteredCompanies?.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
+                          Nenhuma empresa encontrada.
+                        </TableCell>
+                      </TableRow>
+                    )}
                   </TableBody>
                 </Table>
               </CardContent>
             </Card>
           </TabsContent>
 
-          <TabsContent value="plans">
+          <TabsContent value="plans" className="space-y-6">
             <div className="grid gap-6 md:grid-cols-3">
               {(['basic', 'premium', 'enterprise'] as const).map((planKey) => (
-                <Card key={planKey} className="border-border/40">
+                <Card key={planKey} className="border-border/40 bg-card/40">
                   <CardHeader>
-                    <CardTitle className="capitalize">{planKey}</CardTitle>
-                    <CardDescription>Configure valores e limites para este plano.</CardDescription>
+                    <CardTitle className="capitalize text-primary">{planKey}</CardTitle>
+                    <CardDescription>Configure valores para este nível de serviço.</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
                     <div className="space-y-2">
                       <Label>Preço Mensal (R$)</Label>
                       <Input 
                         type="number" 
+                        placeholder="0.00"
                         value={planPrices?.[planKey]?.monthly || 0}
                         onChange={e => setPlanPrices(prev => prev ? ({
                           ...prev,
@@ -334,6 +360,7 @@ export default function MasterAdminPage() {
                       <Label>Preço Diário (R$)</Label>
                       <Input 
                         type="number" 
+                        placeholder="0.00"
                         value={planPrices?.[planKey]?.daily || 0}
                         onChange={e => setPlanPrices(prev => prev ? ({
                           ...prev,
@@ -341,23 +368,15 @@ export default function MasterAdminPage() {
                         }) : null)}
                       />
                     </div>
-                    <div className="space-y-2">
-                      <Label>Limite de Mesas</Label>
-                      <Input 
-                        type="number" 
-                        value={planPrices?.[planKey]?.maxTables || 0}
-                        onChange={e => setPlanPrices(prev => prev ? ({
-                          ...prev,
-                          [planKey]: { ...prev[planKey], maxTables: Number(e.target.value) }
-                        }) : null)}
-                      />
+                    <div className="pt-4 border-t border-border/50">
+                      <p className="text-xs text-muted-foreground italic">Nota: Este plano agora possui mesas ilimitadas.</p>
                     </div>
                   </CardContent>
                 </Card>
               ))}
             </div>
             <div className="mt-8 flex justify-end">
-              <Button onClick={handleUpdatePlans} disabled={isSubmitting} className="gap-2">
+              <Button onClick={handleUpdatePlans} disabled={isSubmitting} className="gap-2 px-8">
                 <Save className="h-4 w-4" /> Salvar Configurações de Planos
               </Button>
             </div>
