@@ -12,7 +12,7 @@ import { Building2, Search, Plus, Power, ShieldAlert, Key, Loader2, Copy, Check,
 import { Input } from "@/components/ui/input";
 import { useCollection, useFirestore, useDoc } from '@/firebase';
 import { collection, doc, updateDoc, query, orderBy, addDoc, setDoc } from 'firebase/firestore';
-import { Company, SystemConfig, PlanPricing } from '@/lib/types';
+import { Company, SystemConfig } from '@/lib/types';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { cn } from '@/lib/utils';
@@ -74,8 +74,8 @@ function MasterAdminContent() {
   const [newCompany, setNewCompany] = useState({
     name: '',
     slug: '',
-    plan: 'basic',
-    billingCycle: 'monthly',
+    plan: 'basic' as const,
+    billingCycle: 'monthly' as const,
     ownerEmail: '',
     ownerName: '',
     password: ''
@@ -135,8 +135,7 @@ function MasterAdminContent() {
 
     setIsSubmitting(true);
     
-    // Criamos uma instância secundária do Firebase para registrar o usuário no Auth
-    // sem deslogar o Master Admin atual.
+    // Instância secundária para criar usuário sem deslogar o Master Admin
     const secondaryAppName = `SecondaryApp-${Date.now()}`;
     const secondaryApp = initializeApp(firebaseConfig, secondaryAppName);
     const secondaryAuth = getAuth(secondaryApp);
@@ -150,7 +149,7 @@ function MasterAdminContent() {
       );
       const uid = userCredential.user.uid;
 
-      // Deslogamos da instância secundária e deletamos o app temporário
+      // Limpeza da instância secundária
       await signOut(secondaryAuth);
       await deleteApp(secondaryApp);
 
@@ -169,7 +168,7 @@ function MasterAdminContent() {
         }
       });
 
-      // 3. Criar Perfil do Usuário no Firestore vinculado ao UID do Auth
+      // 3. Criar Perfil do Usuário no Firestore vinculado ao UID
       await setDoc(doc(db, 'users', uid), {
         name: newCompany.ownerName,
         email: newCompany.ownerEmail,
@@ -181,7 +180,7 @@ function MasterAdminContent() {
 
       toast({ 
         title: "Empresa Cadastrada!", 
-        description: `A empresa ${newCompany.name} foi registrada no Authentication e Firestore com sucesso.` 
+        description: `O acesso para ${newCompany.ownerEmail} foi criado com sucesso.` 
       });
       
       setIsDialogOpen(false);
@@ -193,8 +192,6 @@ function MasterAdminContent() {
         title: "Erro ao cadastrar", 
         description: e.message || "Ocorreu um erro ao criar a conta no Authentication." 
       });
-      // Limpeza em caso de erro se o app secundário ainda existir
-      try { await deleteApp(secondaryApp); } catch (err) {}
     } finally {
       setIsSubmitting(false);
     }
@@ -225,7 +222,7 @@ function MasterAdminContent() {
               <form onSubmit={handleCreateCompany}>
                 <DialogHeader>
                   <DialogTitle>Cadastrar Nova Empresa</DialogTitle>
-                  <DialogDescription>Configure o acesso inicial e o plano do cliente. O usuário será criado no sistema de Autenticação.</DialogDescription>
+                  <DialogDescription>O e-mail e senha abaixo serão usados para acessar o painel administrador da empresa.</DialogDescription>
                 </DialogHeader>
                 <div className="grid gap-6 py-4">
                   <div className="grid grid-cols-2 gap-4">
@@ -260,14 +257,14 @@ function MasterAdminContent() {
                     </div>
                   </div>
                   <div className="space-y-4 rounded-lg bg-muted/30 p-4 border border-border/50">
-                    <Label className="text-primary font-bold">Dados do Administrador (Acesso ao Painel)</Label>
+                    <Label className="text-primary font-bold">Credenciais de Acesso (Salvo no Authentication)</Label>
                     <div className="grid grid-cols-2 gap-4 mt-2">
-                      <Input placeholder="Nome Completo" value={newCompany.ownerName} onChange={e => setNewCompany({...newCompany, ownerName: e.target.value})} required />
-                      <Input placeholder="E-mail de Acesso" type="email" value={newCompany.ownerEmail} onChange={e => setNewCompany({...newCompany, ownerEmail: e.target.value})} required />
+                      <Input placeholder="Nome do Admin" value={newCompany.ownerName} onChange={e => setNewCompany({...newCompany, ownerName: e.target.value})} required />
+                      <Input placeholder="E-mail de Login" type="email" value={newCompany.ownerEmail} onChange={e => setNewCompany({...newCompany, ownerEmail: e.target.value})} required />
                     </div>
                     <div className="flex gap-2">
                       <Input 
-                        placeholder="Senha de Acesso (min. 6 chars)" 
+                        placeholder="Senha (mín. 6 chars)" 
                         type="text"
                         value={newCompany.password} 
                         onChange={e => setNewCompany({...newCompany, password: e.target.value})} 
@@ -277,12 +274,11 @@ function MasterAdminContent() {
                         <RefreshCw className="h-4 w-4" />
                       </Button>
                     </div>
-                    <p className="text-[10px] text-muted-foreground">A senha será salva no banco de Autenticação do Firebase para permitir o login direto.</p>
                   </div>
                 </div>
                 <DialogFooter>
                   <Button type="submit" disabled={isSubmitting} className="w-full">
-                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Finalizar Cadastro e Criar Acesso"}
+                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Criar Empresa e Acesso"}
                   </Button>
                 </DialogFooter>
               </form>
@@ -301,27 +297,6 @@ function MasterAdminContent() {
           </TabsList>
 
           <TabsContent value="companies" className="space-y-6">
-            <div className="grid gap-6 md:grid-cols-3">
-              <Card className="bg-primary/5 border-primary/20">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm font-medium">Empresas Totais</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">{companies?.length || 0}</div>
-                </CardContent>
-              </Card>
-              <Card className="bg-emerald-500/5 border-emerald-500/20">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm font-medium">Empresas Ativas</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold text-emerald-400">
-                    {companies?.filter(c => c.active).length || 0}
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
             <Card className="bg-card/30 backdrop-blur-md border-border/50">
               <CardHeader className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
                 <CardTitle>Lista de Clientes</CardTitle>
@@ -329,7 +304,7 @@ function MasterAdminContent() {
                   <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input 
                     className="pl-9 h-9" 
-                    placeholder="Buscar empresa ou slug..." 
+                    placeholder="Buscar empresa..." 
                     value={searchTerm}
                     onChange={e => setSearchTerm(e.target.value)}
                   />
@@ -379,48 +354,41 @@ function MasterAdminContent() {
           </TabsContent>
 
           <TabsContent value="plans" className="space-y-6">
-            <div className="grid gap-6 md:grid-cols-2">
-              {(['basic'] as const).map((planKey) => (
-                <Card key={planKey} className="border-border/40 bg-card/40">
-                  <CardHeader>
-                    <CardTitle className="capitalize text-primary">Planos</CardTitle>
-                    <CardDescription>Configure valores para este nível de serviço.</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="space-y-2">
-                      <Label>Preço Mensal (R$)</Label>
-                      <Input 
-                        type="number" 
-                        placeholder="0.00"
-                        value={planPrices?.[planKey]?.monthly || 0}
-                        onChange={e => setPlanPrices(prev => prev ? ({
-                          ...prev,
-                          [planKey]: { ...prev[planKey], monthly: Number(e.target.value) }
-                        }) : null)}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Preço Diário (R$)</Label>
-                      <Input 
-                        type="number" 
-                        placeholder="0.00"
-                        value={planPrices?.[planKey]?.daily || 0}
-                        onChange={e => setPlanPrices(prev => prev ? ({
-                          ...prev,
-                          [planKey]: { ...prev[planKey], daily: Number(e.target.value) }
-                        }) : null)}
-                      />
-                    </div>
-                    <div className="pt-4 border-t border-border/50">
-                      <p className="text-xs text-muted-foreground italic">Nota: Este plano possui mesas ilimitadas.</p>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-            <div className="mt-8 flex justify-end">
-              <Button onClick={handleUpdatePlans} disabled={isSubmitting} className="gap-2 px-8">
-                <Save className="h-4 w-4" /> Salvar Configurações de Planos
+            <Card className="border-border/40 bg-card/40">
+              <CardHeader>
+                <CardTitle className="text-primary">Planos</CardTitle>
+                <CardDescription>Configure os valores padrão para o sistema.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label>Preço Mensal (R$)</Label>
+                    <Input 
+                      type="number" 
+                      value={planPrices?.basic?.monthly || 0}
+                      onChange={e => setPlanPrices(prev => prev ? ({
+                        ...prev,
+                        basic: { ...prev.basic, monthly: Number(e.target.value) }
+                      }) : null)}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Preço Diário (R$)</Label>
+                    <Input 
+                      type="number" 
+                      value={planPrices?.basic?.daily || 0}
+                      onChange={e => setPlanPrices(prev => prev ? ({
+                        ...prev,
+                        basic: { ...prev.basic, daily: Number(e.target.value) }
+                      }) : null)}
+                    />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+            <div className="flex justify-end">
+              <Button onClick={handleUpdatePlans} disabled={isSubmitting} className="gap-2">
+                <Save className="h-4 w-4" /> Salvar Planos
               </Button>
             </div>
           </TabsContent>
