@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { 
   DocumentReference, 
   onSnapshot, 
@@ -15,13 +15,21 @@ export function useDoc<T = DocumentData>(ref: DocumentReference<T> | null) {
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
+  const lastPath = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!ref) {
-      setLoading(false);
+    const currentPath = ref?.path || null;
+    
+    if (!ref || !currentPath) {
       setData(null);
+      setLoading(false);
+      lastPath.current = null;
       return;
     }
+
+    // Evita resubscrição se o path for o mesmo (estabilização extra)
+    if (lastPath.current === currentPath) return;
+    lastPath.current = currentPath;
 
     setLoading(true);
 
@@ -33,8 +41,6 @@ export function useDoc<T = DocumentData>(ref: DocumentReference<T> | null) {
         setError(null);
       },
       (err) => {
-        // Erros de permissão são comuns durante o bootstrap do usuário ou regras de segurança restritivas.
-        // Emitimos para o listener global para depuração em desenvolvimento.
         if (err.code === 'permission-denied') {
           const permissionError = new FirestorePermissionError({
             path: ref.path,
@@ -48,8 +54,11 @@ export function useDoc<T = DocumentData>(ref: DocumentReference<T> | null) {
       }
     );
 
-    return () => unsubscribe();
-  }, [ref?.path]); // Estabiliza a escuta pelo caminho do documento
+    return () => {
+      unsubscribe();
+      lastPath.current = null;
+    };
+  }, [ref?.path]); 
 
   return { data, loading, error };
 }

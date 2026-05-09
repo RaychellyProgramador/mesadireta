@@ -1,7 +1,7 @@
 
 "use client"
 
-import { useState, useEffect, useRef, Suspense } from 'react';
+import { useState, useEffect, useRef, Suspense, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Navbar from "@/components/layout/Navbar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -56,11 +56,13 @@ function KitchenContent() {
   
   const lastOrderCount = useRef(0);
 
-  // Perfil do usuário atual
-  const userDocRef = db && user ? doc(db, 'users', user.uid) : null;
+  const userDocRef = useMemo(() => {
+    if (!db || !user) return null;
+    return doc(db, 'users', user.uid);
+  }, [db, user?.uid]);
+  
   const { data: profile, loading: loadingProfile } = useDoc<User>(userDocRef);
 
-  // Consulta pedidos abertos da empresa
   const kitchenOrdersQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
     return query(
@@ -73,7 +75,6 @@ function KitchenContent() {
 
   const { data: orders, loading: loadingOrders } = useCollection<Order>(kitchenOrdersQuery);
 
-  // Efeito para alerta sonoro
   useEffect(() => {
     if (orders && orders.length > lastOrderCount.current) {
       if (soundEnabled && lastOrderCount.current !== 0) {
@@ -113,7 +114,6 @@ function KitchenContent() {
 
     setIsLoggingIn(true);
     try {
-      // O código de acesso é usado como senha do Firebase Auth
       await signInWithEmailAndPassword(auth, loginEmail, loginCode);
       toast({ title: "Acesso Liberado", description: "Monitor da cozinha iniciado com sucesso." });
       setLoginCode('');
@@ -168,7 +168,6 @@ function KitchenContent() {
     );
   }
 
-  // Se não estiver logado, exibe a janela Pop-up para entrar com o código
   if (!user) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background p-4">
@@ -214,7 +213,6 @@ function KitchenContent() {
     );
   }
 
-  // Se logado mas não for cozinha ou admin
   if (profile && !['kitchen', 'admin', 'master'].includes(profile.role)) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4 text-center">

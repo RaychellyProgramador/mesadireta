@@ -1,7 +1,7 @@
 
 "use client"
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, Suspense, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Navbar from "@/components/layout/Navbar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -141,7 +141,11 @@ function MasterAdminContent() {
   const router = useRouter();
   const { toast } = useToast();
   
-  const userDocRef = db && user ? doc(db, 'users', user.uid) : null;
+  const userDocRef = useMemo(() => {
+    if (!db || !user) return null;
+    return doc(db, 'users', user.uid);
+  }, [db, user?.uid]);
+  
   const { data: profile, loading: loadingProfile } = useDoc<User>(userDocRef);
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -156,7 +160,11 @@ function MasterAdminContent() {
     }
   }, [searchParams]);
 
-  const configRef = db ? doc(db, 'system', 'config') : null;
+  const configRef = useMemo(() => {
+    if (!db) return null;
+    return doc(db, 'system', 'config');
+  }, [db]);
+  
   const { data: systemConfig, loading: loadingConfig } = useDoc<SystemConfig>(configRef);
 
   const [planPrices, setPlanPrices] = useState<SystemConfig['plans'] | null>(null);
@@ -186,7 +194,6 @@ function MasterAdminContent() {
     setNewCompany(prev => ({ ...prev, password }));
   };
 
-  // Importante: Só listamos empresas se o usuário for master
   const companiesQuery = useMemoFirebase(() => {
     if (!db || profile?.role !== 'master') return null;
     return query(collection(db, 'companies'), orderBy('createdAt', 'desc'));
@@ -195,16 +202,15 @@ function MasterAdminContent() {
   const { data: companies, loading: loadingCompanies } = useCollection<Company>(companiesQuery);
 
   const handleUpdatePlans = async () => {
-    if (!db || !planPrices) return;
+    if (!db || !planPrices || !configRef) return;
     setIsSubmitting(true);
-    const ref = doc(db, 'system', 'config');
     
-    setDoc(ref, { plans: planPrices }, { merge: true })
+    setDoc(configRef, { plans: planPrices }, { merge: true })
       .then(() => {
         toast({ title: "Planos Atualizados", description: "Os valores foram salvos com sucesso." });
       })
       .catch((e) => {
-        errorEmitter.emit('permission-error', new FirestorePermissionError({ path: ref.path, operation: 'update' }));
+        errorEmitter.emit('permission-error', new FirestorePermissionError({ path: configRef.path, operation: 'update' }));
       })
       .finally(() => setIsSubmitting(false));
   };
@@ -301,7 +307,6 @@ function MasterAdminContent() {
     return <div className="flex min-h-screen items-center justify-center"><Loader2 className="animate-spin text-primary" /></div>;
   }
 
-  // Dashboard do Administrador de Empresa
   if (profile?.role === 'admin') {
     return (
       <div className="min-h-screen bg-background pb-24 md:pt-20">
@@ -313,7 +318,6 @@ function MasterAdminContent() {
     );
   }
 
-  // Dashboard do Master Admin
   if (profile?.role === 'master') {
     return (
       <div className="min-h-screen bg-background pb-24 md:pt-20">
@@ -537,7 +541,6 @@ function MasterAdminContent() {
     );
   }
 
-  // Fallback para outros cargos ou acesso não autorizado
   return (
     <div className="min-h-screen bg-background pb-24 md:pt-20">
       <Navbar />
