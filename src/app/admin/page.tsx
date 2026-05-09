@@ -1,4 +1,3 @@
-
 "use client"
 
 import { useState, useEffect } from 'react';
@@ -197,7 +196,6 @@ export default function MasterAdminPage() {
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="basic">Básico</SelectItem>
-                          <SelectItem value="enterprise">Enterprise</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -336,7 +334,7 @@ export default function MasterAdminPage() {
 
           <TabsContent value="plans" className="space-y-6">
             <div className="grid gap-6 md:grid-cols-2">
-              {(['basic', 'enterprise'] as const).map((planKey) => (
+              {(['basic'] as const).map((planKey) => (
                 <Card key={planKey} className="border-border/40 bg-card/40">
                   <CardHeader>
                     <CardTitle className="capitalize text-primary">{planKey}</CardTitle>
@@ -368,7 +366,7 @@ export default function MasterAdminPage() {
                       />
                     </div>
                     <div className="pt-4 border-t border-border/50">
-                      <p className="text-xs text-muted-foreground italic">Nota: Este plano agora possui mesas ilimitadas.</p>
+                      <p className="text-xs text-muted-foreground italic">Nota: Este plano possui mesas ilimitadas.</p>
                     </div>
                   </CardContent>
                 </Card>
