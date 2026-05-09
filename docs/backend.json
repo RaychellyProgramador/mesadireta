@@ -30,6 +30,14 @@
                 "card": { "type": "boolean", "default": true },
                 "cash": { "type": "boolean", "default": true }
               }
+            },
+            "cardMachine": {
+              "type": "object",
+              "properties": {
+                "provider": { "type": "string" },
+                "terminalId": { "type": "string" },
+                "apiKey": { "type": "string" }
+              }
             }
           }
         }

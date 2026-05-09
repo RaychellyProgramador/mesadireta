@@ -12,10 +12,17 @@ import { useUser, useDoc, useFirestore } from '@/firebase';
 import { doc, updateDoc } from 'firebase/firestore';
 import { Company, User } from '@/lib/types';
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Save, CreditCard, DollarSign, QrCode, Key } from "lucide-react";
+import { Loader2, Save, CreditCard, DollarSign, QrCode, Key, Cpu } from "lucide-react";
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { cn } from '@/lib/utils';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export default function CompanySettingsPage() {
   const { user } = useUser();
@@ -42,6 +49,12 @@ export default function CompanySettingsPage() {
     qrCode: ''
   });
 
+  const [cardDetails, setCardDetails] = useState({
+    provider: 'stone',
+    terminalId: '',
+    apiKey: ''
+  });
+
   useEffect(() => {
     if (company?.settings?.paymentMethods) {
       setMethods(company.settings.paymentMethods);
@@ -51,6 +64,13 @@ export default function CompanySettingsPage() {
         key: company.settings.pixKey || '',
         qrCode: company.settings.pixQrCode || ''
       });
+      if (company.settings.cardMachine) {
+        setCardDetails({
+          provider: company.settings.cardMachine.provider || 'stone',
+          terminalId: company.settings.cardMachine.terminalId || '',
+          apiKey: company.settings.cardMachine.apiKey || ''
+        });
+      }
     }
   }, [company]);
 
@@ -61,12 +81,13 @@ export default function CompanySettingsPage() {
     updateDoc(companyRef, {
       'settings.paymentMethods': methods,
       'settings.pixKey': pixDetails.key,
-      'settings.pixQrCode': pixDetails.qrCode
+      'settings.pixQrCode': pixDetails.qrCode,
+      'settings.cardMachine': cardDetails
     })
     .then(() => {
       toast({
         title: "Configurações Salvas",
-        description: "Seus métodos de pagamento e dados PIX foram atualizados.",
+        description: "Seus métodos de pagamento e integrações foram atualizados.",
       });
     })
     .catch((e) => {
@@ -76,7 +97,8 @@ export default function CompanySettingsPage() {
         requestResourceData: { 
           'settings.paymentMethods': methods,
           'settings.pixKey': pixDetails.key,
-          'settings.pixQrCode': pixDetails.qrCode
+          'settings.pixQrCode': pixDetails.qrCode,
+          'settings.cardMachine': cardDetails
         }
       }));
     })
@@ -97,14 +119,14 @@ export default function CompanySettingsPage() {
       <main className="container mx-auto max-w-2xl p-4">
         <header className="mb-8">
           <h1 className="font-headline text-3xl font-bold text-primary">Configurações do Estabelecimento</h1>
-          <p className="text-muted-foreground">Gerencie como seus clientes podem pagar as comandas.</p>
+          <p className="text-muted-foreground">Gerencie como seus clientes podem pagar e integre sua maquininha.</p>
         </header>
 
         <div className="grid gap-6">
           <Card className="border-border/50 bg-card/30 backdrop-blur-sm">
             <CardHeader>
               <CardTitle>Métodos de Pagamento</CardTitle>
-              <CardDescription>Ative ou desative as opções disponíveis no fechamento da conta.</CardDescription>
+              <CardDescription>Ative ou desative as opções disponíveis e configure as integrações.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
               {/* PIX Section */}
@@ -149,29 +171,80 @@ export default function CompanySettingsPage() {
                         value={pixDetails.qrCode}
                         onChange={(e) => setPixDetails(prev => ({ ...prev, qrCode: e.target.value }))}
                       />
-                      <p className="text-[10px] text-muted-foreground">Este código será usado para gerar o QR Code no fechamento da mesa.</p>
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* OUTROS MÉTODOS */}
-              <div className="flex items-center justify-between rounded-lg border p-4">
-                <div className="flex items-center gap-4">
-                  <div className="rounded-full bg-accent/10 p-2">
-                    <CreditCard className="h-5 w-5 text-accent" />
+              {/* CARD Section */}
+              <div className="space-y-4">
+                <div className="flex items-center justify-between rounded-lg border p-4">
+                  <div className="flex items-center gap-4">
+                    <div className="rounded-full bg-accent/10 p-2">
+                      <CreditCard className="h-5 w-5 text-accent" />
+                    </div>
+                    <div>
+                      <Label className="text-base">Cartão de Crédito/Débito</Label>
+                      <p className="text-xs text-muted-foreground">Integre sua maquininha para fechamento automático.</p>
+                    </div>
                   </div>
-                  <div>
-                    <Label className="text-base">Cartão de Crédito/Débito</Label>
-                    <p className="text-xs text-muted-foreground">Pagamentos via maquininha ou online.</p>
+                  <Switch 
+                    checked={methods.card} 
+                    onCheckedChange={(v) => setMethods(prev => ({ ...prev, card: v }))}
+                  />
+                </div>
+
+                <div className={cn(
+                  "grid gap-4 overflow-hidden transition-all duration-300",
+                  methods.card ? "max-h-[600px] opacity-100" : "max-h-0 opacity-0"
+                )}>
+                  <div className="rounded-lg bg-muted/30 p-4 border space-y-4">
+                    <div className="space-y-2">
+                      <Label className="flex items-center gap-2">Provedor da Maquininha</Label>
+                      <Select 
+                        value={cardDetails.provider} 
+                        onValueChange={(v) => setCardDetails(prev => ({ ...prev, provider: v }))}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Selecione o provedor" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="stone">Stone / Ton</SelectItem>
+                          <SelectItem value="pagseguro">PagSeguro (Moderninha)</SelectItem>
+                          <SelectItem value="mercadopago">Mercado Pago (Point)</SelectItem>
+                          <SelectItem value="getnet">Getnet</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label className="flex items-center gap-2">
+                          <Cpu className="h-3.5 w-3.5" /> ID do Terminal
+                        </Label>
+                        <Input 
+                          placeholder="Ex: 12345678" 
+                          value={cardDetails.terminalId}
+                          onChange={(e) => setCardDetails(prev => ({ ...prev, terminalId: e.target.value }))}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="flex items-center gap-2">
+                          <Key className="h-3.5 w-3.5" /> Chave de API
+                        </Label>
+                        <Input 
+                          type="password"
+                          placeholder="Secret Key" 
+                          value={cardDetails.apiKey}
+                          onChange={(e) => setCardDetails(prev => ({ ...prev, apiKey: e.target.value }))}
+                        />
+                      </div>
+                    </div>
+                    <p className="text-[10px] text-muted-foreground">Estes dados são necessários para que o sistema MesaDireta envie o valor da comanda diretamente para o visor da sua maquininha.</p>
                   </div>
                 </div>
-                <Switch 
-                  checked={methods.card} 
-                  onCheckedChange={(v) => setMethods(prev => ({ ...prev, card: v }))}
-                />
               </div>
 
+              {/* CASH Section */}
               <div className="flex items-center justify-between rounded-lg border p-4">
                 <div className="flex items-center gap-4">
                   <div className="rounded-full bg-emerald-500/10 p-2">

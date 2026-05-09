@@ -40,6 +40,11 @@ export interface Company {
       card: boolean;
       cash: boolean;
     };
+    cardMachine?: {
+      provider: string;
+      terminalId: string;
+      apiKey: string;
+    };
   };
 }
 
