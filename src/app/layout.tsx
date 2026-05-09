@@ -4,6 +4,10 @@ import './globals.css';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
 import { Toaster } from '@/components/ui/toaster';
 
+/**
+ * Root Layout simplificado para evitar conflitos de hidratação.
+ * Providers globais que não dependem de rotas específicas ficam aqui.
+ */
 export default function RootLayout({
   children,
 }: Readonly<{
