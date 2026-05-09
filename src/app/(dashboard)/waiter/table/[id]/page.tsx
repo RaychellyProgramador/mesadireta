@@ -39,10 +39,10 @@ export default function TableDetailPage() {
   const db = useFirestore();
   const { toast } = useToast();
   const tableId = params.id as string;
-  const [now, setNow] = useState<number | null>(null);
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setNow(Date.now());
+    setMounted(true);
   }, []);
 
   const userDocRef = useMemoFirebase(() => {
@@ -65,8 +65,9 @@ export default function TableDetailPage() {
   const currentOrder = orders && orders.length > 0 ? orders[0] : null;
 
   const handleAddItem = (productName: string, price: number) => {
-    if (!db || !profile?.companyId || !user || !now) return;
+    if (!db || !profile?.companyId || !user) return;
 
+    const now = Date.now();
     const newItem: OrderItem = {
       id: Math.random().toString(36).substring(7),
       productId: 'manual',
@@ -120,9 +121,9 @@ export default function TableDetailPage() {
   };
 
   const handleCloseBill = () => {
-    if (!db || !currentOrder || !now) return;
+    if (!db || !currentOrder) return;
     const orderRef = doc(db, 'orders', currentOrder.id);
-    updateDoc(orderRef, { status: 'billing', updatedAt: now })
+    updateDoc(orderRef, { status: 'billing', updatedAt: Date.now() })
       .then(() => {
         toast({ title: "Conta Solicitada", description: "O caixa foi notificado." });
         router.push('/waiter');
@@ -135,6 +136,8 @@ export default function TableDetailPage() {
         }));
       });
   };
+
+  if (!mounted) return null;
 
   return (
     <div className="container mx-auto p-4 max-w-4xl">
