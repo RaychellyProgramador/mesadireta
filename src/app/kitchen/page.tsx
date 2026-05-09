@@ -20,6 +20,7 @@ import {
   Volume2, 
   VolumeX,
   LogIn,
+  LogOut,
   LayoutGrid,
   Lock
 } from "lucide-react";
@@ -27,7 +28,7 @@ import { cn } from "@/lib/utils";
 import { Order, OrderStatus, User } from "@/lib/types";
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { doc, updateDoc, query, collection, where, orderBy } from 'firebase/firestore';
-import { signInWithEmailAndPassword } from 'firebase/auth';
+import { signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { useToast } from '@/hooks/use-toast';
@@ -113,6 +114,7 @@ function KitchenContent() {
     try {
       await signInWithEmailAndPassword(auth, loginEmail, loginCode);
       toast({ title: "Bem-vindo!", description: "Painel da cozinha autenticado." });
+      setLoginCode('');
     } catch (error: any) {
       toast({ 
         variant: "destructive", 
@@ -121,6 +123,17 @@ function KitchenContent() {
       });
     } finally {
       setIsLoggingIn(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    if (auth) {
+      try {
+        await signOut(auth);
+        toast({ title: "Painel Fechado", description: "Sessão da cozinha encerrada." });
+      } catch (error) {
+        console.error("Erro ao sair:", error);
+      }
     }
   };
 
@@ -158,7 +171,7 @@ function KitchenContent() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background p-4">
         <Dialog open={true}>
-          <DialogContent className="sm:max-w-[400px] border-primary/20 bg-card/95 backdrop-blur-xl">
+          <DialogContent className="sm:max-w-[400px] border-primary/20 bg-card/95 backdrop-blur-xl" onPointerDownOutside={(e) => e.preventDefault()}>
             <DialogHeader className="text-center">
               <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary shadow-lg shadow-primary/20">
                 <ChefHat className="h-10 w-10 text-primary-foreground" />
@@ -214,7 +227,10 @@ function KitchenContent() {
         <AlertCircle className="mb-4 h-16 w-16 text-destructive" />
         <h1 className="text-2xl font-bold">Acesso Restrito</h1>
         <p className="mt-2 text-muted-foreground">Este painel é exclusivo para o setor de cozinha e administradores.</p>
-        <Button className="mt-6" onClick={() => router.push('/login')}>Voltar ao Início</Button>
+        <div className="mt-6 flex gap-4">
+          <Button variant="outline" onClick={handleLogout}>Sair e Trocar Conta</Button>
+          <Button onClick={() => router.push('/login')}>Voltar ao Início</Button>
+        </div>
       </div>
     );
   }
@@ -267,6 +283,15 @@ function KitchenContent() {
               <Timer className="h-5 w-5 text-primary" />
               <span className="text-xl font-black">{orders?.length || 0}</span>
             </div>
+            <Button 
+              variant="ghost" 
+              size="lg" 
+              className="gap-2 text-destructive hover:bg-destructive/10 h-12 font-bold"
+              onClick={handleLogout}
+            >
+              <LogOut className="h-5 w-5" />
+              SAIR
+            </Button>
           </div>
         </header>
 
