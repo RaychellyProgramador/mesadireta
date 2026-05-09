@@ -19,18 +19,22 @@ export function useDoc<T = DocumentData>(ref: DocumentReference<T> | null) {
   useEffect(() => {
     if (!ref) {
       setLoading(false);
+      setData(null);
       return;
     }
+
+    setLoading(true);
 
     const unsubscribe = onSnapshot(
       ref,
       (snapshot: DocumentSnapshot<T>) => {
         setData(snapshot.exists() ? { ...snapshot.data(), id: snapshot.id } as T : null);
         setLoading(false);
+        setError(null);
       },
       (err) => {
-        // Apenas emite erro de permissão se não for um erro comum de "documento não encontrado"
-        // que às vezes o Firebase mascara como permissão em regras restritas.
+        // Erros de permissão são comuns durante o bootstrap do usuário ou regras de segurança restritivas.
+        // Emitimos para o listener global para depuração em desenvolvimento.
         if (err.code === 'permission-denied') {
           const permissionError = new FirestorePermissionError({
             path: ref.path,
@@ -38,13 +42,14 @@ export function useDoc<T = DocumentData>(ref: DocumentReference<T> | null) {
           });
           errorEmitter.emit('permission-error', permissionError);
         }
+        
         setError(err);
         setLoading(false);
       }
     );
 
     return () => unsubscribe();
-  }, [ref]);
+  }, [ref?.path]); // Estabiliza a escuta pelo caminho do documento
 
   return { data, loading, error };
 }

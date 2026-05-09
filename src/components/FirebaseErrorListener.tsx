@@ -11,12 +11,21 @@ export function FirebaseErrorListener() {
 
   useEffect(() => {
     const handleError = (error: FirestorePermissionError) => {
-      console.error('Firebase Permission Error:', error.context);
-      toast({
-        variant: 'destructive',
-        title: 'Erro de Permissão',
-        description: `Você não tem permissão para ${error.context.operation} em ${error.context.path}.`,
+      // Log detalhado para auxiliar o desenvolvedor (ou agente IA) a identificar a regra falha
+      console.warn('Firestore Permission Context:', {
+        operation: error.context.operation,
+        path: error.context.path,
+        data: error.context.requestResourceData
       });
+
+      // Apenas exibe toast se não for uma leitura de perfil de usuário (que pode ser transiente)
+      if (!error.context.path.startsWith('/users/')) {
+        toast({
+          variant: 'destructive',
+          title: 'Acesso Negado',
+          description: `Sem permissão para ${error.context.operation} em ${error.context.path.split('/').pop()}.`,
+        });
+      }
     };
 
     errorEmitter.on('permission-error', handleError);
