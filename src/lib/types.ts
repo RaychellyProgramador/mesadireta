@@ -1,15 +1,29 @@
-export type Role = 'admin' | 'waiter' | 'kitchen' | 'cashier';
+
+export type Role = 'admin' | 'waiter' | 'kitchen' | 'cashier' | 'master';
 
 export interface User {
   id: string;
   name: string;
+  email: string;
   role: Role;
+  companyId?: string; // Nulo apenas para o Master Admin Global
   avatar?: string;
+}
+
+export interface Company {
+  id: string;
+  name: string;
+  slug: string;
+  ownerId: string;
+  plan: 'basic' | 'premium' | 'master';
+  active: boolean;
+  createdAt: number;
 }
 
 export interface Category {
   id: string;
   name: string;
+  companyId: string;
   icon?: string;
 }
 
@@ -19,6 +33,7 @@ export interface Product {
   description: string;
   price: number;
   categoryId: string;
+  companyId: string;
   imageUrl?: string;
   available: boolean;
 }
@@ -44,6 +59,7 @@ export interface Table {
   status: 'available' | 'occupied' | 'billing' | 'cleaning';
   currentOrderId?: string;
   waiterId?: string;
+  companyId: string;
   lastUpdated: number;
 }
 
@@ -53,6 +69,7 @@ export interface Order {
   tableNumber: number;
   waiterId: string;
   waiterName: string;
+  companyId: string;
   items: OrderItem[];
   status: 'open' | 'billing' | 'closed';
   total: number;

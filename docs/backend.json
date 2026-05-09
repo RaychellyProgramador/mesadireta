@@ -1,0 +1,77 @@
+
+{
+  "entities": {
+    "Company": {
+      "title": "Empresa",
+      "description": "Dados da empresa/restaurante cadastrado no sistema.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "slug": { "type": "string", "description": "Identificador único para URL/acesso" },
+        "ownerId": { "type": "string" },
+        "plan": { "type": "string", "enum": ["basic", "premium", "master"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["name", "slug", "ownerId"]
+    },
+    "User": {
+      "title": "Usuário",
+      "description": "Perfil de usuário vinculado a uma empresa.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "role": { "type": "string", "enum": ["admin", "waiter", "kitchen", "cashier", "master"] },
+        "companyId": { "type": "string", "description": "ID da empresa à qual este usuário pertence" },
+        "avatar": { "type": "string" }
+      },
+      "required": ["name", "email", "role"]
+    },
+    "Product": {
+      "title": "Produto",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "price": { "type": "number" },
+        "categoryId": { "type": "string" },
+        "companyId": { "type": "string" },
+        "available": { "type": "boolean" }
+      }
+    },
+    "Table": {
+      "title": "Mesa",
+      "type": "object",
+      "properties": {
+        "number": { "type": "number" },
+        "status": { "type": "string", "enum": ["available", "occupied", "billing", "cleaning"] },
+        "companyId": { "type": "string" }
+      }
+    }
+  },
+  "auth": {
+    "providers": ["password", "google"]
+  },
+  "firestore": {
+    "/companies/{companyId}": {
+      "schema": "Company",
+      "description": "Documento principal da empresa"
+    },
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Perfis de usuários globais vinculados a empresas"
+    },
+    "/companies/{companyId}/products/{productId}": {
+      "schema": "Product",
+      "description": "Produtos específicos de uma empresa"
+    },
+    "/companies/{companyId}/tables/{tableId}": {
+      "schema": "Table",
+      "description": "Mesas de uma empresa"
+    },
+    "/companies/{companyId}/orders/{orderId}": {
+      "schema": "#/backend/entities/Order",
+      "description": "Pedidos realizados em uma empresa"
+    }
+  }
+}
