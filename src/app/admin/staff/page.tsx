@@ -16,13 +16,13 @@ import {
   Copy, 
   Check, 
   Loader2, 
-  ShieldCheck, 
   Search, 
   RefreshCw,
-  MoreVertical
+  ChefHat,
+  ExternalLink
 } from "lucide-react";
 import { useUser, useFirestore, useCollection, useDoc, useMemoFirebase } from '@/firebase';
-import { collection, doc, updateDoc, query, where, setDoc, addDoc } from 'firebase/firestore';
+import { collection, doc, updateDoc, query, where, setDoc } from 'firebase/firestore';
 import { User } from '@/lib/types';
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -135,11 +135,19 @@ export default function StaffManagementPage() {
   };
 
   const copyAccessLink = (member: User) => {
-    const link = `${window.location.origin}/login?email=${member.email}&code=${member.accessCode}`;
+    const baseUrl = window.location.origin;
+    // Se for cozinha, manda direto para a rota de cozinha, senão para o login padrão
+    const path = member.role === 'kitchen' ? '/kitchen' : '/login';
+    const link = `${baseUrl}${path}?email=${member.email}&code=${member.accessCode}`;
+    
     navigator.clipboard.writeText(link);
     setCopiedId(member.id);
     setTimeout(() => setCopiedId(null), 2000);
-    toast({ title: "Link Copiado", description: "Envie este link para o colaborador." });
+    
+    toast({ 
+      title: member.role === 'kitchen' ? "Link da Cozinha Copiado" : "Link de Acesso Copiado", 
+      description: "Envie este link para o colaborador acessar o painel." 
+    });
   };
 
   const filteredStaff = staff?.filter(s => 
@@ -149,7 +157,7 @@ export default function StaffManagementPage() {
   const getRoleBadge = (role: string) => {
     switch(role) {
       case 'waiter': return <Badge variant="secondary">Garçom</Badge>;
-      case 'kitchen': return <Badge variant="outline" className="border-amber-500/50 text-amber-400">Cozinha</Badge>;
+      case 'kitchen': return <Badge variant="outline" className="border-primary/50 text-primary">Cozinha</Badge>;
       case 'cashier': return <Badge variant="outline" className="border-emerald-500/50 text-emerald-400">Caixa</Badge>;
       default: return <Badge>{role}</Badge>;
     }
@@ -270,13 +278,22 @@ export default function StaffManagementPage() {
                       </TableCell>
                       <TableCell className="text-right space-x-2">
                         <Button 
-                          variant="ghost" 
+                          variant="outline" 
                           size="sm" 
-                          className="h-8 px-2 text-xs gap-1.5"
+                          className={cn(
+                            "h-8 px-2 text-xs gap-1.5",
+                            member.role === 'kitchen' ? "border-primary/50 text-primary hover:bg-primary/10" : ""
+                          )}
                           onClick={() => copyAccessLink(member)}
                         >
-                          {copiedId === member.id ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                          Link
+                          {copiedId === member.id ? (
+                            <Check className="h-3.5 w-3.5" />
+                          ) : member.role === 'kitchen' ? (
+                            <ChefHat className="h-3.5 w-3.5" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                          {member.role === 'kitchen' ? 'Link Cozinha' : 'Copiar Link'}
                         </Button>
                         <Button 
                           variant="ghost" 
