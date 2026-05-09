@@ -25,6 +25,7 @@ import { useUser, useFirestore, useCollection, useDoc, useMemoFirebase } from '@
 import { collection, doc, updateDoc, query, where, setDoc } from 'firebase/firestore';
 import { User } from '@/lib/types';
 import { useToast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
 import {
   Dialog,
   DialogContent,
