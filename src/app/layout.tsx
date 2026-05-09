@@ -2,11 +2,11 @@ import './globals.css';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
 import { Toaster } from '@/components/ui/toaster';
 
-/**
- * Root Layout principal.
- * Contém apenas os provedores globais e a estrutura base do HTML.
- * O gerenciamento de Sidebar/Navbar agora é feito nos layouts de grupo ((dashboard)).
- */
+export const metadata = {
+  title: 'MesaDireta - Gestão de Restaurantes',
+  description: 'Sistema inteligente para mesas e comandas',
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{

@@ -1,6 +1,5 @@
 /**
- * ARQUIVO REDUNDANTE.
- * A página oficial reside em /src/app/(dashboard)/kitchen/page.tsx.
+ * ARQUIVO REDUNDANTE. DELETE ESTA PASTA MANUALMENTE.
  */
 export default function RedundantKitchenPage() {
   return null;

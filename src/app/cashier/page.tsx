@@ -1,6 +1,5 @@
 /**
- * ARQUIVO REDUNDANTE.
- * A página oficial reside em /src/app/(dashboard)/cashier/page.tsx.
+ * ARQUIVO REDUNDANTE. DELETE ESTA PASTA MANUALMENTE.
  */
 export default function RedundantCashierPage() {
   return null;
