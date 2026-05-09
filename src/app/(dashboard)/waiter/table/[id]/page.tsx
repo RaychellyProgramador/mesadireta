@@ -18,7 +18,10 @@ import {
   Loader2,
   Receipt,
   Plus,
-  Clock
+  Clock,
+  SendHorizontal,
+  Trash2,
+  CheckCircle2
 } from "lucide-react";
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
 import { 
@@ -27,13 +30,22 @@ import {
   query, 
   where, 
   addDoc, 
-  updateDoc 
+  updateDoc,
+  serverTimestamp
 } from 'firebase/firestore';
 import { Order, OrderItem, User as AppUser } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { cn } from '@/lib/utils';
+import { ScrollArea } from '@/components/ui/scroll-area';
+
+interface LocalItem {
+  id: string;
+  name: string;
+  price: number;
+  quantity: number;
+}
 
 export default function TableDetailPage() {
   const params = useParams();
@@ -43,6 +55,10 @@ export default function TableDetailPage() {
   const { toast } = useToast();
   const tableId = params.id as string;
   const [mounted, setMounted] = useState(false);
+  
+  // Carrinho local antes de salvar para o caixa
+  const [cart, setCart] = useState<LocalItem[]>([]);
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     setMounted(true);
@@ -67,36 +83,60 @@ export default function TableDetailPage() {
   const { data: orders, loading: loadingOrders } = useCollection<Order>(tableQuery);
   const currentOrder = orders && orders.length > 0 ? orders[0] : null;
 
-  const handleAddItem = (productName: string, price: number) => {
-    if (!db || !profile?.companyId || !user) return;
+  const addToCart = (productName: string, price: number) => {
+    setCart(prev => {
+      const existing = prev.find(i => i.name === productName);
+      if (existing) {
+        return prev.map(i => i.name === productName ? { ...i, quantity: i.quantity + 1 } : i);
+      }
+      return [...prev, { id: Math.random().toString(36).substring(7), name: productName, price, quantity: 1 }];
+    });
+  };
 
+  const removeFromCart = (id: string) => {
+    setCart(prev => prev.filter(i => i.id !== id));
+  };
+
+  const handleSaveOrder = async () => {
+    if (!db || !profile?.companyId || !user || cart.length === 0) return;
+
+    setIsSaving(true);
     const now = Date.now();
-    const newItem: OrderItem = {
-      id: Math.random().toString(36).substring(7),
+    
+    const newItems: OrderItem[] = cart.map(item => ({
+      id: item.id,
       productId: 'manual',
-      productName,
-      quantity: 1,
-      price,
-      status: 'awaiting_approval', // Envia para o caixa primeiro
+      productName: item.name,
+      quantity: item.quantity,
+      price: item.price,
+      status: 'awaiting_approval',
       createdAt: now
-    };
+    }));
+
+    const cartTotal = cart.reduce((acc, item) => acc + (item.price * item.quantity), 0);
 
     if (currentOrder) {
       const orderRef = doc(db, 'orders', currentOrder.id);
-      const updatedItems = [...currentOrder.items, newItem];
-      const newTotal = currentOrder.total + price;
+      const updatedItems = [...currentOrder.items, ...newItems];
+      const newTotal = currentOrder.total + cartTotal;
 
       updateDoc(orderRef, { 
         items: updatedItems, 
         total: newTotal,
         updatedAt: now 
-      }).catch(e => {
+      })
+      .then(() => {
+        setCart([]);
+        toast({ title: "Pedido Enviado", description: "O caixa foi notificado para validação." });
+      })
+      .catch(e => {
         errorEmitter.emit('permission-error', new FirestorePermissionError({
           path: orderRef.path,
           operation: 'update',
           requestResourceData: { items: updatedItems }
         }));
-      });
+      })
+      .finally(() => setIsSaving(false));
     } else {
       const newOrder: Omit<Order, 'id'> = {
         tableId: `table-${tableId}`,
@@ -104,26 +144,27 @@ export default function TableDetailPage() {
         waiterId: user.uid,
         waiterName: profile.name || 'Garçom',
         companyId: profile.companyId,
-        items: [newItem],
+        items: newItems,
         status: 'open',
-        total: price,
+        total: cartTotal,
         createdAt: now,
         updatedAt: now
       };
 
-      addDoc(collection(db, 'orders'), newOrder).catch(e => {
+      addDoc(collection(db, 'orders'), newOrder)
+      .then(() => {
+        setCart([]);
+        toast({ title: "Pedido Enviado", description: "O caixa foi notificado para validação." });
+      })
+      .catch(e => {
         errorEmitter.emit('permission-error', new FirestorePermissionError({
           path: 'orders',
           operation: 'create',
           requestResourceData: newOrder
         }));
-      });
+      })
+      .finally(() => setIsSaving(false));
     }
-    
-    toast({ 
-      title: "Pedido Enviado", 
-      description: `${productName} aguardando validação do caixa.` 
-    });
   };
 
   const handleCloseBill = () => {
@@ -131,7 +172,7 @@ export default function TableDetailPage() {
     const orderRef = doc(db, 'orders', currentOrder.id);
     updateDoc(orderRef, { status: 'billing', updatedAt: Date.now() })
       .then(() => {
-        toast({ title: "Conta Solicitada", description: "O caixa foi notificado." });
+        toast({ title: "Conta Solicitada", description: "Aguardando fechamento no caixa." });
         router.push('/waiter');
       })
       .catch(e => {
@@ -146,102 +187,169 @@ export default function TableDetailPage() {
   if (!mounted) return null;
 
   return (
-    <div className="container mx-auto p-4 max-w-4xl">
+    <div className="container mx-auto p-4 max-w-6xl">
       <header className="flex items-center gap-4 mb-6">
-        <Button variant="ghost" size="icon" onClick={() => router.push('/waiter')}>
+        <Button variant="ghost" size="icon" onClick={() => router.push('/waiter')} className="rounded-full">
           <ChevronLeft className="h-6 w-6" />
         </Button>
-        <h1 className="text-2xl font-black">Mesa #{tableId}</h1>
-        {currentOrder && <Badge className="ml-auto bg-emerald-500">Mesa Ativa</Badge>}
+        <div>
+          <h1 className="text-3xl font-black tracking-tighter uppercase">Mesa <span className="text-primary">#{tableId}</span></h1>
+          <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Atendimento em curso</p>
+        </div>
+        {currentOrder && <Badge className="ml-auto bg-emerald-500 font-black animate-pulse">ATIVA</Badge>}
       </header>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card className="flex flex-col h-[600px] border-2">
-          <CardHeader className="bg-muted/30 border-b">
-            <CardTitle className="flex items-center gap-2">
-              <Utensils className="h-5 w-5" /> Consumo Atual
+      <div className="grid gap-6 lg:grid-cols-3">
+        {/* Lançamento (Carrinho Local) */}
+        <Card className="border-2 border-primary/20 shadow-xl overflow-hidden flex flex-col h-[650px]">
+          <CardHeader className="bg-primary/5 border-b py-4">
+            <CardTitle className="text-lg font-black uppercase flex items-center gap-2">
+              <Plus className="h-5 w-5 text-primary" /> Novo Lançamento
             </CardTitle>
           </CardHeader>
-          <CardContent className="flex-1 overflow-y-auto p-4">
-            {loadingOrders ? (
-              <div className="flex justify-center py-10"><Loader2 className="animate-spin text-primary" /></div>
-            ) : !currentOrder || currentOrder.items.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-full text-muted-foreground opacity-50 text-center">
-                <Utensils className="h-12 w-12 mb-2" />
-                <p>Nenhum item lançado ainda.</p>
-              </div>
-            ) : (
-              <ul className="space-y-3">
-                {currentOrder.items.map((item, idx) => (
-                  <li key={idx} className="flex justify-between items-center p-3 bg-card border rounded-lg shadow-sm">
-                    <div className="flex-1">
-                      <div className="font-bold flex items-center gap-2">
-                        {item.productName}
-                        {item.status === 'awaiting_approval' && (
-                          <Clock className="h-3 w-3 text-amber-500 animate-pulse" />
-                        )}
+          <CardContent className="flex-1 p-0 overflow-hidden">
+            <ScrollArea className="h-full p-4">
+              {cart.length === 0 ? (
+                <div className="h-80 flex flex-col items-center justify-center text-center opacity-30 gap-4">
+                  <Utensils className="h-16 w-16" />
+                  <p className="text-xs font-black uppercase tracking-widest leading-relaxed">Selecione itens do cardápio<br/>para começar</p>
+                </div>
+              ) : (
+                <ul className="space-y-3">
+                  {cart.map(item => (
+                    <li key={item.id} className="flex justify-between items-center p-3 bg-white/5 border rounded-xl animate-in slide-in-from-right-4">
+                      <div>
+                        <div className="font-black text-sm">{item.quantity}x {item.name}</div>
+                        <div className="text-xs font-bold text-primary">R$ {(item.price * item.quantity).toFixed(2)}</div>
                       </div>
-                      <div className="text-xs text-muted-foreground">R$ {item.price.toFixed(2)}</div>
-                    </div>
-                    <Badge 
-                      variant={item.status === 'ready' ? 'default' : item.status === 'awaiting_approval' ? 'outline' : 'secondary'} 
-                      className={cn(
-                        "capitalize text-[10px] font-black tracking-widest",
-                        item.status === 'awaiting_approval' && "border-amber-500 text-amber-500"
-                      )}
-                    >
-                      {item.status === 'awaiting_approval' ? 'No Caixa' : 
-                       item.status === 'pending' ? 'Cozinha' : 
-                       item.status === 'preparing' ? 'Preparando' : 'Pronto'}
-                    </Badge>
-                  </li>
-                ))}
-              </ul>
-            )}
+                      <Button variant="ghost" size="icon" onClick={() => removeFromCart(item.id)} className="text-destructive hover:bg-destructive/10">
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </ScrollArea>
           </CardContent>
-          <CardFooter className="border-t p-6 flex-col gap-4 bg-muted/10">
-            <div className="flex justify-between w-full text-2xl font-black">
-              <span>Total</span>
-              <span className="text-primary">R$ {currentOrder?.total.toFixed(2) || '0,00'}</span>
+          <CardFooter className="border-t bg-primary/5 p-4 flex-col gap-3">
+            <div className="flex justify-between w-full font-black text-xl px-2">
+              <span className="text-xs uppercase tracking-widest text-muted-foreground mt-2">Total Lançamento</span>
+              <span className="text-primary">R$ {cart.reduce((acc, i) => acc + (i.price * i.quantity), 0).toFixed(2)}</span>
             </div>
             <Button 
-              className="w-full h-14 text-lg font-bold shadow-lg shadow-primary/20" 
-              disabled={!currentOrder || currentOrder.status !== 'open'}
-              onClick={handleCloseBill}
+              className="w-full h-14 font-black uppercase tracking-widest text-xs gap-3 shadow-xl shadow-primary/20"
+              disabled={cart.length === 0 || isSaving}
+              onClick={handleSaveOrder}
             >
-              <Receipt className="mr-2 h-5 w-5" /> FECHAR CONTA
+              {isSaving ? <Loader2 className="animate-spin" /> : (
+                <>
+                  <SendHorizontal className="h-5 w-5" />
+                  Salvar Pedido
+                </>
+              )}
             </Button>
           </CardFooter>
         </Card>
 
-        <Card className="flex flex-col border-2">
-          <CardHeader className="bg-muted/30 border-b">
-            <CardTitle>Cardápio</CardTitle>
+        {/* Consumo Confirmado */}
+        <Card className="lg:col-span-1 border-2 border-white/5 shadow-xl flex flex-col h-[650px]">
+          <CardHeader className="bg-muted/30 border-b py-4">
+            <CardTitle className="text-lg font-black uppercase flex items-center gap-2">
+              <CheckCircle2 className="h-5 w-5 text-emerald-500" /> Consumo Registrado
+            </CardTitle>
           </CardHeader>
-          <CardContent className="p-4 grid grid-cols-1 gap-3">
-            {[
-              { name: "Hambúrguer Clássico", price: 28.90 },
-              { name: "Batata Frita G", price: 18.00 },
-              { name: "Cerveja Heineken", price: 12.00 },
-              { name: "Suco de Laranja", price: 9.00 },
-              { name: "Refrigerante Lata", price: 6.50 },
-              { name: "Água Mineral", price: 4.50 }
-            ].map((prod, idx) => (
-              <Button 
-                key={idx} 
-                variant="outline" 
-                className="justify-between h-14 hover:border-primary hover:bg-primary/5 transition-all group"
-                onClick={() => handleAddItem(prod.name, prod.price)}
-              >
-                <div className="flex items-center gap-3">
-                  <div className="p-1 rounded bg-muted group-hover:bg-primary/20">
-                    <Plus className="h-4 w-4" />
-                  </div>
-                  <span className="font-medium">{prod.name}</span>
+          <CardContent className="flex-1 p-0 overflow-hidden">
+            <ScrollArea className="h-full p-4">
+              {loadingOrders ? (
+                <div className="flex justify-center py-10"><Loader2 className="animate-spin text-primary" /></div>
+              ) : !currentOrder || currentOrder.items.length === 0 ? (
+                <div className="h-80 flex flex-col items-center justify-center text-center opacity-20">
+                  <Receipt className="h-12 w-12 mb-2" />
+                  <p className="text-xs font-bold uppercase tracking-widest">Nenhum item confirmado</p>
                 </div>
-                <span className="font-black text-primary">R$ {prod.price.toFixed(2)}</span>
-              </Button>
-            ))}
+              ) : (
+                <ul className="space-y-2">
+                  {currentOrder.items.map((item, idx) => (
+                    <li key={idx} className="flex justify-between items-center p-3 bg-card border rounded-lg">
+                      <div className="flex-1">
+                        <div className="font-bold text-sm flex items-center gap-2">
+                          {item.quantity}x {item.productName}
+                          {item.status === 'awaiting_approval' && (
+                            <Clock className="h-3 w-3 text-amber-500 animate-pulse" />
+                          )}
+                        </div>
+                        <div className="text-[10px] font-bold text-muted-foreground">R$ {item.price.toFixed(2)} unid.</div>
+                      </div>
+                      <Badge 
+                        variant={item.status === 'ready' ? 'default' : item.status === 'awaiting_approval' ? 'outline' : 'secondary'} 
+                        className={cn(
+                          "capitalize text-[9px] font-black tracking-tighter px-2 h-5",
+                          item.status === 'awaiting_approval' && "border-amber-500 text-amber-500 bg-amber-500/5",
+                          item.status === 'ready' && "bg-emerald-600",
+                          item.status === 'pending' && "bg-primary/20 text-primary border-primary/20"
+                        )}
+                      >
+                        {item.status === 'awaiting_approval' ? 'No Caixa' : 
+                         item.status === 'pending' ? 'Cozinha' : 
+                         item.status === 'preparing' ? 'No Fogo' : 'Pronto'}
+                      </Badge>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </ScrollArea>
+          </CardContent>
+          <CardFooter className="border-t p-4 flex-col gap-3 bg-muted/10">
+            <div className="flex justify-between w-full font-black text-2xl px-2">
+              <span className="text-xs uppercase tracking-widest text-muted-foreground mt-3">Total Mesa</span>
+              <span className="text-emerald-500">R$ {currentOrder?.total.toFixed(2) || '0,00'}</span>
+            </div>
+            <Button 
+              variant="outline"
+              className="w-full h-12 font-black uppercase tracking-widest text-xs border-primary/50 text-primary hover:bg-primary/5" 
+              disabled={!currentOrder || currentOrder.status !== 'open'}
+              onClick={handleCloseBill}
+            >
+              <Receipt className="mr-2 h-4 w-4" /> Finalizar Atendimento
+            </Button>
+          </CardFooter>
+        </Card>
+
+        {/* Cardápio Rápido */}
+        <Card className="border-2 border-white/5 shadow-xl h-[650px] flex flex-col">
+          <CardHeader className="bg-muted/30 border-b py-4">
+            <CardTitle className="text-lg font-black uppercase">Cardápio</CardTitle>
+          </CardHeader>
+          <CardContent className="flex-1 p-4">
+            <ScrollArea className="h-full pr-2">
+              <div className="grid grid-cols-1 gap-2">
+                {[
+                  { name: "Hambúrguer Clássico", price: 28.90 },
+                  { name: "Batata Frita G", price: 18.00 },
+                  { name: "Cerveja Heineken", price: 12.00 },
+                  { name: "Suco de Laranja", price: 9.00 },
+                  { name: "Refrigerante Lata", price: 6.50 },
+                  { name: "Água Mineral", price: 4.50 },
+                  { name: "Sobremesa do Dia", price: 15.00 },
+                  { name: "Combo Família", price: 120.00 }
+                ].map((prod, idx) => (
+                  <Button 
+                    key={idx} 
+                    variant="ghost" 
+                    className="justify-between h-14 bg-white/5 hover:bg-primary/10 hover:border-primary/50 border border-transparent transition-all group px-4 rounded-xl"
+                    onClick={() => addToCart(prod.name, prod.price)}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="p-1 rounded-lg bg-muted group-hover:bg-primary/20 transition-colors">
+                        <Plus className="h-4 w-4" />
+                      </div>
+                      <span className="font-bold text-sm">{prod.name}</span>
+                    </div>
+                    <span className="font-black text-primary text-xs">R$ {prod.price.toFixed(2)}</span>
+                  </Button>
+                ))}
+              </div>
+            </ScrollArea>
           </CardContent>
         </Card>
       </div>
