@@ -1,3 +1,4 @@
+
 "use client"
 
 import { useState, useMemo } from 'react';
@@ -107,7 +108,8 @@ export default function StaffManagementPage() {
   };
 
   const getAccessLink = (member: User) => {
-    const baseUrl = typeof window !== 'undefined' ? window.location.origin : '';
+    if (typeof window === 'undefined') return '';
+    const baseUrl = window.location.origin;
     const queryParams = `?email=${encodeURIComponent(member.email)}&name=${encodeURIComponent(member.name)}`;
     
     switch (member.role) {

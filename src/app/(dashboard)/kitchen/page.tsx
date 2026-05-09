@@ -1,3 +1,4 @@
+
 "use client"
 
 import { useState, useEffect, useRef, Suspense, useMemo } from 'react';
@@ -112,7 +113,10 @@ function KitchenContent() {
 
   const handleKitchenLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!auth) return;
+    if (!auth || !loginEmail) {
+      toast({ variant: "destructive", title: "E-mail de identificação ausente" });
+      return;
+    }
     setIsLoggingIn(true);
     try {
       await signInWithEmailAndPassword(auth, loginEmail, loginCode);
