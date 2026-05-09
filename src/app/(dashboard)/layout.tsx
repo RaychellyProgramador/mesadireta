@@ -6,8 +6,8 @@ import Navbar from '@/components/layout/Navbar';
 import { useState, useEffect } from 'react';
 
 /**
- * Layout para áreas logadas (Dashboard).
- * Garante que Sidebar e Navbar sejam renderizados apenas no cliente para evitar erros de hidratação.
+ * Layout principal para áreas autenticadas (Dashboard).
+ * Gerencia Sidebar e Navbar com proteção contra Hydration Mismatch.
  */
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
@@ -16,8 +16,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     setMounted(true);
   }, []);
 
+  // HTML inicial do servidor idêntico ao do cliente antes da hidratação
   if (!mounted) {
-    return <div className="min-h-screen bg-background">{children}</div>;
+    return (
+      <div className="min-h-screen bg-background flex flex-col">
+        <div className="flex-1">
+          {children}
+        </div>
+      </div>
+    );
   }
 
   return (

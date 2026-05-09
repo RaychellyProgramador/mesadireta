@@ -1,4 +1,3 @@
-
 "use client"
 
 import { usePathname } from 'next/navigation';
@@ -16,9 +15,6 @@ export default function Navbar() {
 
   const userDocRef = db && user ? doc(db, 'users', user.uid) : null;
   const { data: profile } = useDoc<User>(userDocRef);
-
-  // Não exibe header na tela de login ou monitor de cozinha para foco total
-  if (pathname === '/login' || pathname === '/kitchen') return null;
 
   return (
     <header className="sticky top-0 z-40 w-full border-b bg-background/80 backdrop-blur-lg md:px-6">

@@ -1,4 +1,3 @@
-
 "use client"
 
 import * as React from "react"
@@ -47,9 +46,6 @@ export function AppSidebar() {
   }, [db, user?.uid]);
   
   const { data: profile } = useDoc<User>(userDocRef)
-
-  // Oculta sidebar no monitor de cozinha (mesmo estando no dashboard layout)
-  if (pathname === '/kitchen') return null;
 
   const handleLogout = async () => {
     if (auth) {

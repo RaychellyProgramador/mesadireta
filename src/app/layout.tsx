@@ -7,6 +7,10 @@ export const metadata = {
   description: 'Sistema inteligente para mesas e comandas',
 };
 
+/**
+ * Layout Raiz (Root). 
+ * Contém apenas os provedores globais para garantir consistência.
+ */
 export default function RootLayout({
   children,
 }: Readonly<{
