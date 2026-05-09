@@ -1,7 +1,6 @@
 /**
- * ARQUIVO REDUNDANTE.
- * DELETE ESTA PASTA MANUALMENTE para resolver o erro de "Parallel Pages".
- * A rota oficial agora reside em src/app/(dashboard)/kitchen/page.tsx.
+ * ARQUIVO REDUNDANTE - POR FAVOR, DELETE ESTA PASTA MANUALMENTE.
+ * Conflita com src/app/(dashboard)/kitchen/page.tsx.
  */
 export default function RedundantKitchenPage() {
   return null;

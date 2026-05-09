@@ -9,7 +9,8 @@ export const metadata = {
 
 /**
  * Layout Raiz (Root). 
- * Contém apenas os provedores globais para garantir consistência.
+ * Contém apenas a estrutura HTML base e provedores globais.
+ * UI específica (Sidebar/Navbar) foi movida para (dashboard)/layout.tsx.
  */
 export default function RootLayout({
   children,
