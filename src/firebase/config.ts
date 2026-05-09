@@ -5,5 +5,5 @@ export const firebaseConfig = {
   projectId: "syscomanda-67b5a",
   storageBucket: "syscomanda-67b5a.firebasestorage.app",
   messagingSenderId: "880135527558",
-  appId: "1:880135527558:web:6fb60af8153bc6669e8507"
+  appId: "1:880135527558:web:3a0e40f22296f5ee9e8507"
 };

@@ -1,0 +1,39 @@
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Função auxiliar para verificar se o usuário é Master Admin
+    function isMaster() {
+      return request.auth != null && 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'master';
+    }
+
+    // Regras para Usuários
+    match /users/{userId} {
+      // Qualquer usuário autenticado pode ler seu próprio perfil ou o Master pode ler todos
+      allow read: if request.auth != null && (request.auth.uid == userId || isMaster());
+      // Apenas o Master Admin pode criar ou editar usuários (controle de acesso master)
+      allow write: if isMaster();
+    }
+
+    // Regras para Empresas
+    match /companies/{companyId} {
+      // Usuário pode ler os dados da sua empresa ou o Master lê todos
+      allow read: if request.auth != null && (
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId == companyId || 
+        isMaster()
+      );
+      // Apenas o Master Admin gerencia empresas
+      allow write: if isMaster();
+    }
+
+    // Regras para Configuração do Sistema
+    match /system/config {
+      // Todos os usuários autenticados podem ver comunicados e suporte
+      allow read: if request.auth != null;
+      // Apenas o Master Admin altera configurações globais
+      allow write: if isMaster();
+    }
+  }
+}
