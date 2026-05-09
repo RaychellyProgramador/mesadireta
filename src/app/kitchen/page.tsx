@@ -1,8 +1,6 @@
 /**
- * ARQUIVO DESATIVADO PARA RESOLVER CONFLITO DE ROTAS.
- * A lógica reside agora em /src/app/(dashboard)/kitchen/page.tsx.
- * 
- * POR FAVOR, DELETE ESTA PASTA (src/app/kitchen) MANUALMENTE.
+ * ARQUIVO REDUNDANTE.
+ * A página oficial reside em /src/app/(dashboard)/kitchen/page.tsx.
  */
 export default function RedundantKitchenPage() {
   return null;

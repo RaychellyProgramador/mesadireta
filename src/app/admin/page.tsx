@@ -1,8 +1,8 @@
 /**
- * ARQUIVO DESATIVADO PARA RESOLVER CONFLITO DE ROTAS.
- * A lógica reside agora em /src/app/(dashboard)/admin/page.tsx.
+ * ARQUIVO REDUNDANTE.
+ * A página oficial reside em /src/app/(dashboard)/admin/page.tsx (ou similar).
  * 
- * POR FAVOR, DELETE ESTA PASTA (src/app/admin) MANUALMENTE.
+ * POR FAVOR, DELETE ESTA PASTA MANUALMENTE.
  */
 export default function RedundantAdminPage() {
   return null;

@@ -1,12 +1,11 @@
-'use client';
-
 import './globals.css';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
 import { Toaster } from '@/components/ui/toaster';
 
 /**
- * Root Layout simplificado para evitar conflitos de hidratação.
- * Providers globais que não dependem de rotas específicas ficam aqui.
+ * Root Layout principal.
+ * Contém apenas os provedores globais e a estrutura base do HTML.
+ * O gerenciamento de Sidebar/Navbar agora é feito nos layouts de grupo ((dashboard)).
  */
 export default function RootLayout({
   children,
