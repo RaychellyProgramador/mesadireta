@@ -24,7 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { format } from 'date-fns';
-import { ptBR } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
 
 export default function GlobalSettingsPage() {
   const db = useFirestore();
@@ -179,7 +179,7 @@ export default function GlobalSettingsPage() {
                   value={formData.paymentSettings?.webhookSecret}
                   onChange={(e) => setFormData(prev => ({ 
                     ...prev, 
-                    paymentSettings: { ...prev.paymentSettings!, webhookSecret: e.target.value } 
+                    paymentSettings: { ...prev.webhookSecret!, webhookSecret: e.target.value } 
                   }))}
                 />
               </div>

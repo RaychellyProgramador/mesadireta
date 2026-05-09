@@ -1,3 +1,4 @@
+
 "use client"
 
 import { useState, useEffect } from 'react';
@@ -12,7 +13,7 @@ import { useCollection, useFirestore, useDoc } from '@/firebase';
 import { collection, doc, updateDoc, query, orderBy, addDoc, setDoc } from 'firebase/firestore';
 import { Company, SystemConfig, PlanPricing } from '@/lib/types';
 import { format } from 'date-fns';
-import { ptBR } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { cn } from '@/lib/utils';
