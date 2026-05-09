@@ -13,7 +13,7 @@ import { useCollection, useFirestore, useDoc } from '@/firebase';
 import { collection, doc, updateDoc, query, orderBy, addDoc, setDoc } from 'firebase/firestore';
 import { Company, SystemConfig, PlanPricing } from '@/lib/types';
 import { format } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
+import { ptBR } from 'date-fns';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { cn } from '@/lib/utils';
@@ -197,7 +197,6 @@ export default function MasterAdminPage() {
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="basic">Básico</SelectItem>
-                          <SelectItem value="premium">Premium</SelectItem>
                           <SelectItem value="enterprise">Enterprise</SelectItem>
                         </SelectContent>
                       </Select>
@@ -336,8 +335,8 @@ export default function MasterAdminPage() {
           </TabsContent>
 
           <TabsContent value="plans" className="space-y-6">
-            <div className="grid gap-6 md:grid-cols-3">
-              {(['basic', 'premium', 'enterprise'] as const).map((planKey) => (
+            <div className="grid gap-6 md:grid-cols-2">
+              {(['basic', 'enterprise'] as const).map((planKey) => (
                 <Card key={planKey} className="border-border/40 bg-card/40">
                   <CardHeader>
                     <CardTitle className="capitalize text-primary">{planKey}</CardTitle>
