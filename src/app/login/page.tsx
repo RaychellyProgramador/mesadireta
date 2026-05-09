@@ -3,31 +3,65 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
-import { useAuth } from '@/firebase';
+import { signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, User as FirebaseUser } from 'firebase/auth';
+import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { useAuth, useFirestore } from '@/firebase';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Utensils, Github, Mail, Lock, Loader2 } from "lucide-react";
+import { Utensils, Mail, Lock, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { User } from '@/lib/types';
 
 export default function LoginPage() {
   const router = useRouter();
   const auth = useAuth();
+  const db = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
+  const ensureUserProfile = async (firebaseUser: FirebaseUser) => {
+    if (!db) return;
+
+    const userRef = doc(db, 'users', firebaseUser.uid);
+    const userSnap = await getDoc(userRef);
+
+    if (!userSnap.exists()) {
+      // Se for o primeiro usuário do sistema, podemos torná-lo Master (opcional)
+      // Ou apenas criar um perfil padrão de admin/waiter
+      const newUser: Partial<User> = {
+        name: firebaseUser.displayName || 'Novo Usuário',
+        email: firebaseUser.email || '',
+        role: 'waiter', // Padrão inicial
+        companyId: null,
+        active: true,
+        createdAt: Date.now(),
+      };
+      
+      await setDoc(userRef, newUser);
+      return newUser;
+    }
+    
+    return userSnap.data() as User;
+  };
+
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!auth) return;
+    if (!auth || !db) return;
 
     setLoading(true);
     try {
-      await signInWithEmailAndPassword(auth, email, password);
-      router.push('/waiter');
+      const result = await signInWithEmailAndPassword(auth, email, password);
+      const profile = await ensureUserProfile(result.user);
+      
+      if (profile?.role === 'master') {
+        router.push('/admin');
+      } else {
+        router.push('/waiter');
+      }
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -40,11 +74,17 @@ export default function LoginPage() {
   };
 
   const handleGoogleLogin = async () => {
-    if (!auth) return;
+    if (!auth || !db) return;
     const provider = new GoogleAuthProvider();
     try {
-      await signInWithPopup(auth, provider);
-      router.push('/waiter');
+      const result = await signInWithPopup(auth, provider);
+      const profile = await ensureUserProfile(result.user);
+      
+      if (profile?.role === 'master') {
+        router.push('/admin');
+      } else {
+        router.push('/waiter');
+      }
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -56,7 +96,6 @@ export default function LoginPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-4 relative overflow-hidden">
-      {/* Background decoration */}
       <div className="absolute -left-20 -top-20 h-64 w-64 rounded-full bg-primary/10 blur-3xl" />
       <div className="absolute -right-20 -bottom-20 h-64 w-64 rounded-full bg-accent/10 blur-3xl" />
       
