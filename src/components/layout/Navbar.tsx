@@ -7,6 +7,7 @@ import { doc } from 'firebase/firestore';
 import { User } from '@/lib/types';
 import { Utensils } from "lucide-react";
 import { NotificationBell } from '@/components/NotificationBell';
+import { ModeToggle } from '@/components/ModeToggle';
 
 const roleLabels: Record<string, string> = {
   admin: 'Administrador',
@@ -40,6 +41,7 @@ export default function Navbar() {
           </nav>
         </div>
         <div className="flex items-center gap-3">
+          <ModeToggle />
           <NotificationBell />
           <div className="hidden flex-col items-end text-right md:flex">
             <span className="text-xs font-semibold leading-none">{profile?.name || 'Usuário'}</span>
