@@ -1,45 +1,24 @@
 'use client';
 
-import { useState, useEffect, use, useMemo } from 'react';
+import { useMemo } from 'react';
 import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
 import { AppSidebar } from '@/components/layout/AppSidebar';
 import Navbar from '@/components/layout/Navbar';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
 import { Toaster } from '@/components/ui/toaster';
-import { Loader2 } from 'lucide-react';
 import { useUser, useDoc, useFirestore } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import { User } from '@/lib/types';
 
 function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
-  const { user, loading: loadingAuth } = useUser();
+  const { user } = useUser();
   const db = useFirestore();
   
   const userDocRef = useMemo(() => 
     db && user ? doc(db, 'users', user.uid) : null
   , [db, user?.uid]);
   
-  const { data: profile, loading: loadingProfile } = useDoc<User>(userDocRef);
-
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  // Estado de carregamento unificado. 
-  // Enquanto não estiver montado (no servidor) ou estiver carregando dados essenciais, 
-  // exibimos a tela de splash oficial.
-  if (!mounted || loadingAuth || (user && loadingProfile)) {
-    return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center">
-        <div className="flex flex-col items-center gap-4 animate-in fade-in duration-500">
-          <Loader2 className="h-10 w-10 animate-spin text-primary" />
-          <div className="text-primary font-black text-xl tracking-tighter uppercase font-headline">MesaDireta</div>
-        </div>
-      </div>
-    );
-  }
+  const { data: profile } = useDoc<User>(userDocRef);
 
   // Lógica de visualização para Staff (Garçom/Cozinha) sem barra lateral
   const isStaffOnly = profile && (profile.role === 'kitchen' || profile.role === 'waiter') && profile.role !== 'admin' && profile.role !== 'master';
@@ -70,14 +49,9 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
 export default function DashboardLayout({ 
   children,
-  params
 }: { 
   children: React.ReactNode;
-  params: Promise<any>;
 }) {
-  // Desempacota params para conformidade com o Next.js 15
-  use(params);
-  
   return (
     <FirebaseClientProvider>
       <DashboardLayoutContent>{children}</DashboardLayoutContent>
