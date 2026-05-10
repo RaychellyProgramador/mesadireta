@@ -15,9 +15,10 @@ import {
   Bell,
   Wallet,
   X,
-  Printer
+  Plus,
+  ShoppingCart
 } from "lucide-react";
-import { User, Order } from '@/lib/types';
+import { User, Order, OrderItem } from '@/lib/types';
 import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { doc, updateDoc, collection, query, where } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
@@ -34,14 +35,23 @@ import {
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 
+const QUICK_MENU = [
+  { name: "Café Expresso", price: 6.00 },
+  { name: "Água Mineral", price: 4.50 },
+  { name: "Pudim de Leite", price: 12.00 },
+  { name: "Cerveja Heineken", price: 12.00 },
+  { name: "Suco de Laranja", price: 9.00 },
+];
+
 export default function CashierPage() {
   const { user, loading: loadingAuth } = useUser();
   const db = useFirestore();
   const { toast } = useToast();
   const notifiedBills = useRef<Set<string>>(new Set());
   
-  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [isClosing, setIsClosing] = useState(false);
+  const [isAddingItem, setIsAddingItem] = useState(false);
 
   const userDocRef = useMemo(() => {
     if (!db || !user) return null;
@@ -60,6 +70,11 @@ export default function CashierPage() {
   }, [db, profile?.companyId]);
 
   const { data: orders, loading: loadingOrders } = useCollection<Order>(activeOrdersQuery);
+
+  const currentOrder = useMemo(() => {
+    if (!selectedOrderId || !orders) return null;
+    return orders.find(o => o.id === selectedOrderId) || null;
+  }, [selectedOrderId, orders]);
 
   const ordersAwaitingApproval = useMemo(() => {
     if (!orders) return [];
@@ -133,15 +148,51 @@ export default function CashierPage() {
     });
   };
 
+  const handleAddItemToOrder = async (itemName: string, itemPrice: number) => {
+    if (!db || !currentOrder) return;
+    setIsAddingItem(true);
+    
+    const newItem: OrderItem = {
+      id: Math.random().toString(36).substring(7),
+      productId: 'cashier-add',
+      productName: itemName,
+      quantity: 1,
+      price: itemPrice,
+      status: 'delivered', // Itens adicionados no caixa são considerados já entregues
+      createdAt: Date.now()
+    };
+
+    const updatedItems = [...currentOrder.items, newItem];
+    const newTotal = currentOrder.total + itemPrice;
+    
+    const orderRef = doc(db, 'orders', currentOrder.id);
+    updateDoc(orderRef, { 
+      items: updatedItems, 
+      total: newTotal,
+      updatedAt: Date.now() 
+    })
+    .then(() => {
+      toast({ title: "Item Adicionado", description: `${itemName} somado à conta.` });
+    })
+    .catch(e => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: orderRef.path,
+        operation: 'update',
+        requestResourceData: { items: updatedItems, total: newTotal }
+      }));
+    })
+    .finally(() => setIsAddingItem(false));
+  };
+
   const handleCloseOrder = () => {
-    if (!db || !selectedOrder) return;
+    if (!db || !currentOrder) return;
     setIsClosing(true);
     
-    const orderRef = doc(db, 'orders', selectedOrder.id);
+    const orderRef = doc(db, 'orders', currentOrder.id);
     updateDoc(orderRef, { status: 'closed', updatedAt: Date.now() })
       .then(() => {
-        toast({ title: "Conta Encerrada", description: `Mesa #${selectedOrder.tableNumber} liberada com sucesso.` });
-        setSelectedOrder(null);
+        toast({ title: "Conta Encerrada", description: `Mesa #${currentOrder.tableNumber} liberada com sucesso.` });
+        setSelectedOrderId(null);
       })
       .catch(e => {
         errorEmitter.emit('permission-error', new FirestorePermissionError({
@@ -259,7 +310,7 @@ export default function CashierPage() {
                 <div 
                   key={order.id} 
                   className="p-5 rounded-2xl border-2 border-accent/20 flex flex-col gap-4 bg-accent/5 cursor-pointer hover:bg-accent/10 transition-all active:scale-[0.98] animate-in zoom-in-95"
-                  onClick={() => setSelectedOrder(order)}
+                  onClick={() => setSelectedOrderId(order.id)}
                 >
                   <div className="flex justify-between items-start">
                     <div>
@@ -303,51 +354,79 @@ export default function CashierPage() {
         </div>
       </div>
 
-      {/* Modal de Detalhamento de Pagamento */}
-      <Dialog open={!!selectedOrder} onOpenChange={(open) => !open && setSelectedOrder(null)}>
-        <DialogContent className="sm:max-w-[500px] border-accent/20">
-          <DialogHeader className="text-center space-y-2">
-            <div className="mx-auto bg-accent/10 w-12 h-12 rounded-full flex items-center justify-center">
-              <Receipt className="h-6 w-6 text-accent" />
+      {/* Modal de Detalhamento de Pagamento e Lançamento Extra */}
+      <Dialog open={!!currentOrder} onOpenChange={(open) => !open && setSelectedOrderId(null)}>
+        <DialogContent className="sm:max-w-[550px] border-accent/20 flex flex-col max-h-[90vh]">
+          <DialogHeader className="text-center space-y-1 pb-4">
+            <div className="mx-auto bg-accent/10 w-10 h-10 rounded-full flex items-center justify-center mb-2">
+              <Receipt className="h-5 w-5 text-accent" />
             </div>
             <DialogTitle className="text-2xl font-black uppercase tracking-tight">
-              Mesa #{selectedOrder?.tableNumber}
+              Mesa #{currentOrder?.tableNumber}
             </DialogTitle>
             <DialogDescription className="font-bold text-accent/60 uppercase text-[10px]">
-              Resumo Geral de Consumo
+              Extrato e Lançamentos Finais
             </DialogDescription>
           </DialogHeader>
 
           <Separator className="bg-accent/10" />
 
-          <ScrollArea className="h-[300px] pr-4 my-4">
-            <div className="space-y-4">
-              {selectedOrder?.items.map((item, idx) => (
-                <div key={idx} className="flex justify-between items-center text-sm">
-                  <div className="flex flex-col">
-                    <span className="font-black">{item.quantity}x {item.productName}</span>
-                    <span className="text-[10px] text-muted-foreground uppercase font-bold">R$ {item.price.toFixed(2)} /unid.</span>
-                  </div>
-                  <span className="font-black">R$ {(item.quantity * item.price).toFixed(2)}</span>
+          <div className="flex-1 overflow-hidden flex flex-col gap-4 py-4">
+            <div className="flex-1 min-h-0 flex flex-col">
+              <h3 className="text-[10px] font-black uppercase text-muted-foreground mb-2 flex items-center gap-2">
+                <ShoppingCart className="h-3 w-3" /> Consumo Atual
+              </h3>
+              <ScrollArea className="flex-1 pr-4 border rounded-xl bg-muted/20">
+                <div className="p-4 space-y-4">
+                  {currentOrder?.items.map((item, idx) => (
+                    <div key={idx} className="flex justify-between items-center text-sm animate-in fade-in">
+                      <div className="flex flex-col">
+                        <span className="font-black">{item.quantity}x {item.productName}</span>
+                        <span className="text-[10px] text-muted-foreground uppercase font-bold">R$ {item.price.toFixed(2)} /unid.</span>
+                      </div>
+                      <span className="font-black">R$ {(item.quantity * item.price).toFixed(2)}</span>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              </ScrollArea>
             </div>
-          </ScrollArea>
 
-          <Separator className="bg-accent/10" />
-
-          <div className="space-y-4 py-4">
-            <div className="flex justify-between items-end">
-              <span className="text-xs uppercase font-black text-muted-foreground">Subtotal</span>
-              <span className="font-bold text-lg">R$ {selectedOrder?.total.toFixed(2)}</span>
-            </div>
-            <div className="flex justify-between items-end bg-accent/5 p-4 rounded-xl border border-accent/20">
-              <span className="text-sm uppercase font-black text-accent">Total a Receber</span>
-              <span className="font-black text-3xl text-accent">R$ {selectedOrder?.total.toFixed(2)}</span>
+            <div className="space-y-2">
+              <h3 className="text-[10px] font-black uppercase text-primary mb-2 flex items-center gap-2">
+                <Plus className="h-3 w-3" /> Lançamento Extra (Rápido)
+              </h3>
+              <div className="flex flex-wrap gap-2">
+                {QUICK_MENU.map((item, idx) => (
+                  <Button 
+                    key={idx} 
+                    variant="outline" 
+                    size="sm" 
+                    className="h-9 text-[10px] font-bold uppercase tracking-widest border-primary/20 hover:bg-primary/10 hover:border-primary"
+                    disabled={isAddingItem}
+                    onClick={() => handleAddItemToOrder(item.name, item.price)}
+                  >
+                    {isAddingItem ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3 mr-1" />}
+                    {item.name} (R${item.price.toFixed(0)})
+                  </Button>
+                ))}
+              </div>
             </div>
           </div>
 
-          <DialogFooter className="flex-col sm:flex-col gap-3">
+          <Separator className="bg-accent/10" />
+
+          <div className="space-y-4 py-4 bg-accent/5 -mx-6 px-6">
+            <div className="flex justify-between items-end">
+              <span className="text-xs uppercase font-black text-muted-foreground">Subtotal</span>
+              <span className="font-bold text-lg">R$ {currentOrder?.total.toFixed(2)}</span>
+            </div>
+            <div className="flex justify-between items-end">
+              <span className="text-sm uppercase font-black text-accent">Total a Receber</span>
+              <span className="font-black text-3xl text-accent">R$ {currentOrder?.total.toFixed(2)}</span>
+            </div>
+          </div>
+
+          <DialogFooter className="flex-col sm:flex-col gap-3 pt-4">
             <Button 
               className="w-full h-14 bg-accent hover:bg-accent/90 text-accent-foreground font-black uppercase tracking-widest text-xs shadow-lg shadow-accent/20"
               onClick={handleCloseOrder}
@@ -362,10 +441,10 @@ export default function CashierPage() {
             <Button 
               variant="outline" 
               className="w-full border-accent/20 hover:bg-accent/5 text-accent font-black uppercase text-[10px] h-10"
-              onClick={() => setSelectedOrder(null)}
+              onClick={() => setSelectedOrderId(null)}
               disabled={isClosing}
             >
-              <X className="mr-2 h-3 w-3" /> Cancelar
+              <X className="mr-2 h-3 w-3" /> Fechar sem encerrar
             </Button>
           </DialogFooter>
         </DialogContent>
