@@ -14,7 +14,7 @@ import {
   RefreshCw,
   User as UserIcon
 } from "lucide-react";
-import { Table, User as AppUser, Notification } from "@/lib/types";
+import { Table, User as AppUser, Notification, Company } from "@/lib/types";
 import { useUser, useDoc, useFirestore, useAuth, useCollection, useMemoFirebase } from '@/firebase';
 import { doc, collection, query, where } from 'firebase/firestore';
 import { signInWithEmailAndPassword } from 'firebase/auth';
@@ -49,6 +49,10 @@ function WaiterContent() {
   
   const { data: profile, loading: loadingProfile } = useDoc<AppUser>(userDocRef);
 
+  // Busca dados da empresa para saber a quantidade máxima de mesas permitida
+  const companyRef = useMemo(() => db && profile?.companyId ? doc(db, 'companies', profile.companyId) : null, [db, profile?.companyId]);
+  const { data: company, loading: loadingCompany } = useDoc<Company>(companyRef);
+
   const tablesQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
     return query(
@@ -59,10 +63,14 @@ function WaiterContent() {
 
   const { data: allTables, loading: loadingTables } = useCollection<Table>(tablesQuery);
 
+  // Filtra as mesas para exibir apenas a quantidade configurada no admin
   const tables = useMemo(() => {
     if (!allTables) return [];
-    return [...allTables].sort((a, b) => a.number - b.number);
-  }, [allTables]);
+    const maxTables = company?.settings?.maxTables || 999;
+    return [...allTables]
+      .filter(t => t.number <= maxTables)
+      .sort((a, b) => a.number - b.number);
+  }, [allTables, company?.settings?.maxTables]);
 
   const waiterNotifsQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
@@ -94,7 +102,7 @@ function WaiterContent() {
     toast({ title: "Atualizando dados...", duration: 1000 });
   };
 
-  if (loadingAuth || loadingProfile || (user && loadingTables)) {
+  if (loadingAuth || loadingProfile || (user && (loadingTables || loadingCompany))) {
     return (
       <div className="flex h-[70vh] flex-col items-center justify-center gap-4">
         <Loader2 className="animate-spin text-primary h-10 w-10" />
@@ -142,7 +150,7 @@ function WaiterContent() {
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" className="h-10 px-4 font-bold bg-muted/20" onClick={handleRefresh}>
-            <RefreshCw className="h-4 w-4 mr-2" /> {tables?.length || 0} Mesas
+            <RefreshCw className="h-4 w-4 mr-2" /> {tables?.length || 0} Mesas Ativas
           </Button>
         </div>
       </header>
