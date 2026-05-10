@@ -9,10 +9,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import {
   Plus, Minus, ShoppingCart, Send, Loader2, ArrowLeft,
-  Users, Utensils, CheckCircle2, UserCircle, BookOpen, Search
+  Users, Utensils, CheckCircle2, UserCircle, BookOpen, Search,
+  Receipt, AlertCircle
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Order, OrderItem, Product, Category, User, Table, Notification } from '@/lib/types';
@@ -72,6 +73,7 @@ export default function TablePage() {
   const [clientName, setClientName] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showCart, setShowCart] = useState(false);
+  const [showBillingConfirm, setShowBillingConfirm] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
 
   // Sincronizar dados da mesa se já estiver ocupada
@@ -91,6 +93,10 @@ export default function TablePage() {
   const cartCount = cart.reduce((acc, item) => acc + item.quantity, 0);
 
   const addToCart = (product: Product) => {
+    if (table?.status === 'billing') {
+      toast({ variant: "destructive", title: "Mesa em fechamento", description: "Não é possível adicionar itens enquanto a conta é processada." });
+      return;
+    }
     setCart(prev => {
       const existing = prev.find(i => i.product.id === product.id);
       if (existing) return prev.map(i => i.product.id === product.id ? { ...i, quantity: i.quantity + 1 } : i);
@@ -185,7 +191,43 @@ export default function TablePage() {
     }
   };
 
+  const handleRequestBilling = async () => {
+    if (!db || !table || !currentOrder || !profile) return;
+    setIsSubmitting(true);
+    try {
+      const now = Date.now();
+      await updateDoc(doc(db, 'orders', currentOrder.id), {
+        status: 'billing',
+        updatedAt: now
+      });
+      await updateDoc(doc(db, 'tables', table.id), {
+        status: 'billing',
+        lastUpdated: now
+      });
+      await addDoc(collection(db, 'notifications'), {
+        companyId: profile.companyId,
+        type: 'payment_requested',
+        targetRole: 'cashier',
+        tableNumber: table.number,
+        tableId: table.id,
+        orderId: currentOrder.id,
+        message: `Mesa ${table.number} solicitou a conta.`,
+        read: false,
+        createdAt: now,
+      });
+      toast({ title: 'Pedido de conta enviado!', description: 'O caixa foi notificado.' });
+      router.push('/waiter');
+    } catch (e) {
+      toast({ variant: 'destructive', title: 'Erro ao solicitar conta' });
+    } finally {
+      setIsSubmitting(false);
+      setShowBillingConfirm(false);
+    }
+  };
+
   if (!table) return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin text-primary" /></div>;
+
+  const isBilling = table.status === 'billing';
 
   return (
     <div className="flex flex-col h-[calc(100vh-4rem)] overflow-hidden bg-background">
@@ -202,30 +244,52 @@ export default function TablePage() {
               className={cn(
                 "text-[9px] h-4 font-bold uppercase mt-1",
                 table.status === 'available' ? "border-emerald-500/30 text-emerald-500" : 
-                table.status === 'billing' ? "bg-amber-500" : "bg-primary"
+                table.status === 'billing' ? "bg-amber-500 text-white" : "bg-primary text-white"
               )}
             >
               {table.status === 'available' ? 'Livre' : table.status === 'billing' ? 'Conta' : 'Ocupada'}
             </Badge>
           </div>
         </div>
-        <Button 
-          className="relative h-11 rounded-2xl gap-2 font-bold shadow-lg shadow-primary/20 transition-all hover:scale-105 active:scale-95 px-5" 
-          onClick={() => setShowCart(true)} 
-          disabled={cart.length === 0}
-        >
-          <ShoppingCart className="h-4 w-4" />
-          <span className="hidden sm:inline text-xs uppercase">Ver Pedido</span>
-          {cartCount > 0 && (
-            <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-[10px] font-black text-white shadow-lg animate-in zoom-in">
-              {cartCount}
-            </span>
+        <div className="flex items-center gap-2">
+          {table.status === 'occupied' && currentOrder && (
+            <Button 
+              variant="outline"
+              className="h-11 rounded-2xl gap-2 font-bold border-amber-500/50 text-amber-500 hover:bg-amber-500 hover:text-white transition-all px-4"
+              onClick={() => setShowBillingConfirm(true)}
+            >
+              <Receipt className="h-4 w-4" />
+              <span className="hidden sm:inline text-xs uppercase">Pedir Conta</span>
+            </Button>
           )}
-        </Button>
+          <Button 
+            className="relative h-11 rounded-2xl gap-2 font-bold shadow-lg shadow-primary/20 transition-all hover:scale-105 active:scale-95 px-5" 
+            onClick={() => setShowCart(true)} 
+            disabled={cart.length === 0 || isBilling}
+          >
+            <ShoppingCart className="h-4 w-4" />
+            <span className="hidden sm:inline text-xs uppercase">Ver Pedido</span>
+            {cartCount > 0 && (
+              <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-[10px] font-black text-white shadow-lg animate-in zoom-in">
+                {cartCount}
+              </span>
+            )}
+          </Button>
+        </div>
       </div>
 
       <div className="flex-1 overflow-y-auto scrollbar-none pb-20">
-        {/* Identificação da Mesa - Colapsável ou Compacto */}
+        {/* Banner de Fechamento */}
+        {isBilling && (
+          <div className="bg-amber-500/10 border-b border-amber-500/20 px-4 py-3 flex items-center gap-3 animate-in fade-in slide-in-from-top-2">
+            <AlertCircle className="h-5 w-5 text-amber-500 shrink-0" />
+            <p className="text-[10px] font-bold uppercase text-amber-600 leading-tight">
+              Esta mesa solicitou o fechamento. Novos itens estão bloqueados até que o caixa confirme o pagamento.
+            </p>
+          </div>
+        )}
+
+        {/* Identificação da Mesa */}
         <div className="p-4 bg-muted/10 border-b grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-1.5">
             <Label className="text-[9px] font-black uppercase text-muted-foreground flex items-center gap-1 ml-1">
@@ -286,7 +350,7 @@ export default function TablePage() {
           )}
         </div>
 
-        {/* Categorias - Navegação Visual Rápida */}
+        {/* Categorias */}
         <div className="sticky top-0 bg-background/95 backdrop-blur-md z-20 px-4 py-3 space-y-3 border-b shadow-sm">
           <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
             <button
@@ -309,7 +373,7 @@ export default function TablePage() {
           </div>
         </div>
 
-        {/* Grid de produtos - Focado em Toque */}
+        {/* Grid de produtos */}
         <div className="px-4 py-4">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
             {filteredProducts.map(product => {
@@ -319,7 +383,8 @@ export default function TablePage() {
                   key={product.id} 
                   className={cn(
                     "rounded-2xl cursor-pointer transition-all duration-300 active:scale-95 group relative overflow-hidden border-none shadow-sm",
-                    qty > 0 ? 'bg-primary/10 ring-2 ring-primary' : 'bg-card/60 hover:bg-card'
+                    qty > 0 ? 'bg-primary/10 ring-2 ring-primary' : 'bg-card/60 hover:bg-card',
+                    isBilling && "opacity-50 grayscale pointer-events-none"
                   )} 
                   onClick={() => addToCart(product)}
                 >
@@ -328,53 +393,40 @@ export default function TablePage() {
                       <p className="text-xs font-black uppercase leading-tight line-clamp-2 mb-1">{product.name}</p>
                       <p className="text-sm font-black text-primary">{fmt(product.price)}</p>
                     </div>
-                    <div className="flex items-center justify-center">
-                      {qty > 0 ? (
-                        <div className="flex items-center justify-between w-full bg-background/50 rounded-xl p-0.5 shadow-inner">
-                          <button 
-                            className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted/50 text-muted-foreground hover:bg-destructive hover:text-white" 
-                            onClick={e => { e.stopPropagation(); removeFromCart(product.id); }}
-                          >
-                            <Minus className="h-3 w-3" />
-                          </button>
-                          <span className="text-sm font-black text-primary">{qty}</span>
-                          <button 
-                            className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground" 
-                            onClick={e => { e.stopPropagation(); addToCart(product); }}
-                          >
-                            <Plus className="h-3 w-3" />
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="h-8 w-8 flex items-center justify-center rounded-full bg-primary/10 text-primary opacity-40 group-hover:opacity-100 transition-opacity">
-                          <Plus className="h-4 w-4" />
-                        </div>
-                      )}
-                    </div>
+                    {!isBilling && (
+                      <div className="flex items-center justify-center">
+                        {qty > 0 ? (
+                          <div className="flex items-center justify-between w-full bg-background/50 rounded-xl p-0.5 shadow-inner">
+                            <button 
+                              className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted/50 text-muted-foreground hover:bg-destructive hover:text-white" 
+                              onClick={e => { e.stopPropagation(); removeFromCart(product.id); }}
+                            >
+                              <Minus className="h-3 w-3" />
+                            </button>
+                            <span className="text-sm font-black text-primary">{qty}</span>
+                            <button 
+                              className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground" 
+                              onClick={e => { e.stopPropagation(); addToCart(product); }}
+                            >
+                              <Plus className="h-3 w-3" />
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="h-8 w-8 flex items-center justify-center rounded-full bg-primary/10 text-primary opacity-40 group-hover:opacity-100 transition-opacity">
+                            <Plus className="h-4 w-4" />
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </CardContent>
                 </Card>
               );
             })}
-            
-            {filteredProducts.length === 0 && !productsLoading && (
-              <div className="col-span-full flex flex-col items-center justify-center py-16 text-center opacity-40">
-                <Utensils className="h-12 w-12 mb-3" />
-                <p className="text-xs font-black uppercase tracking-widest">Nenhum produto encontrado</p>
-                <p className="text-[10px] mt-1">Verifique o cardápio no painel administrativo.</p>
-              </div>
-            )}
-
-            {productsLoading && (
-              <div className="col-span-full py-20 flex flex-col items-center gap-2">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                <p className="text-[9px] font-black uppercase text-muted-foreground tracking-widest">Sincronizando Cardápio...</p>
-              </div>
-            )}
           </div>
         </div>
       </div>
 
-      {/* Modal carrinho - Focado em Finalização */}
+      {/* Modal Carrinho */}
       <Dialog open={showCart} onOpenChange={setShowCart}>
         <DialogContent className="sm:max-w-md rounded-[2rem] p-0 overflow-hidden border-none shadow-2xl bg-background">
           <DialogHeader className="p-6 pb-4 bg-muted/20">
@@ -401,7 +453,7 @@ export default function TablePage() {
                     </div>
                   </div>
                   <Textarea
-                    placeholder="Alguma observação? (ex: Sem gelo, bem passado...)"
+                    placeholder="Observações..."
                     className="h-14 resize-none rounded-xl text-[10px] py-2 px-3 bg-background/50 border-none shadow-inner"
                     value={item.observation}
                     onChange={e => setCart(prev => prev.map(i => i.product.id === item.product.id ? { ...i, observation: e.target.value } : i))}
@@ -409,12 +461,10 @@ export default function TablePage() {
                 </div>
               ))}
             </div>
-
             <div className="flex items-center justify-between border-t border-dashed pt-4 mt-2">
               <span className="text-[9px] font-black uppercase text-muted-foreground">Valor do Pedido</span>
               <span className="text-2xl font-black text-primary tracking-tighter">{fmt(cartTotal)}</span>
             </div>
-
             <Button 
               className="w-full h-14 rounded-2xl font-black text-xs uppercase tracking-widest gap-2 shadow-xl shadow-primary/20 mt-2" 
               onClick={handleSubmitOrder} 
@@ -423,6 +473,30 @@ export default function TablePage() {
               {isSubmitting ? <Loader2 className="animate-spin h-5 w-5" /> : <><Send className="h-4 w-4" />{currentOrder ? 'Adicionar ao Consumo' : 'Abrir Mesa e Enviar'}</>}
             </Button>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Confirmação de Fechamento */}
+      <Dialog open={showBillingConfirm} onOpenChange={setShowBillingConfirm}>
+        <DialogContent className="sm:max-w-[400px] rounded-3xl p-6 overflow-hidden border-none shadow-2xl bg-background">
+          <div className="flex flex-col items-center text-center gap-4 py-4">
+            <div className="h-16 w-16 rounded-2xl bg-amber-500/10 flex items-center justify-center text-amber-500">
+              <Receipt className="h-8 w-8" />
+            </div>
+            <div>
+              <DialogTitle className="text-xl font-black uppercase tracking-tight">Solicitar Conta?</DialogTitle>
+              <DialogDescription className="text-xs mt-2 px-4">
+                Ao solicitar a conta, novos pedidos serão bloqueados para esta mesa até a finalização no caixa.
+              </DialogDescription>
+            </div>
+          </div>
+          <DialogFooter className="flex flex-col sm:flex-row gap-2">
+            <Button variant="ghost" className="flex-1 rounded-xl uppercase font-bold text-[10px]" onClick={() => setShowBillingConfirm(false)} disabled={isSubmitting}>Cancelar</Button>
+            <Button className="flex-1 rounded-xl bg-amber-500 hover:bg-amber-600 uppercase font-bold text-[10px] gap-2" onClick={handleRequestBilling} disabled={isSubmitting}>
+              {isSubmitting ? <Loader2 className="animate-spin h-3 w-3" /> : <CheckCircle2 className="h-3 w-3" />}
+              Confirmar Fechamento
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
