@@ -33,6 +33,7 @@ export interface Company {
     themeColor?: string;
     currency: string;
     maxTables: number;
+    serviceCharge: number;
     pixKey?: string;
     pixQrCode?: string;
     paymentMethods?: {
@@ -117,6 +118,8 @@ export interface Order {
   paymentStatus?: 'pending' | 'paid';
   cashReceived?: number;
   cashChange?: number;
+  serviceChargePaid?: number;
+  totalItems?: number;
   total: number;
   createdAt: number;
   updatedAt: number;

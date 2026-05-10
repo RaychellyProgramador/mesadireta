@@ -12,7 +12,7 @@ import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase } from '@
 import { doc, updateDoc, collection, query, where, getDocs, writeBatch, deleteDoc, orderBy } from 'firebase/firestore';
 import { Company, User, Table } from '@/lib/types';
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Save, LayoutGrid, Trash2, CheckCircle2, AlertCircle } from "lucide-react";
+import { Loader2, Save, LayoutGrid, Trash2, CheckCircle2, AlertCircle, Percent } from "lucide-react";
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { cn } from "@/lib/utils";
@@ -40,6 +40,7 @@ export default function CompanySettingsPage() {
   const [methods, setMethods] = useState({ pix: true, card: true, cash: true });
   const [pixDetails, setPixDetails] = useState({ key: '', qrCode: '' });
   const [tableCount, setTableCount] = useState(10);
+  const [serviceCharge, setServiceCharge] = useState(10);
 
   useEffect(() => {
     if (company?.settings?.paymentMethods) setMethods(company.settings.paymentMethods);
@@ -49,6 +50,7 @@ export default function CompanySettingsPage() {
         qrCode: company.settings.pixQrCode || ''
       });
       setTableCount(company.settings.maxTables || 10);
+      setServiceCharge(company.settings.serviceCharge ?? 10);
     }
   }, [company]);
 
@@ -59,7 +61,8 @@ export default function CompanySettingsPage() {
       'settings.paymentMethods': methods,
       'settings.pixKey': pixDetails.key,
       'settings.pixQrCode': pixDetails.qrCode,
-      'settings.maxTables': tableCount
+      'settings.maxTables': tableCount,
+      'settings.serviceCharge': serviceCharge
     };
     updateDoc(companyRef, updateData)
       .then(() => toast({ title: "Configurações Salvas" }))
@@ -176,6 +179,22 @@ export default function CompanySettingsPage() {
                 <div className="flex items-center justify-between p-4 border rounded-xl bg-muted/20">
                   <Label>Cartão (Terminal)</Label>
                   <Switch checked={methods.card} onCheckedChange={v => setMethods({...methods, card: v})} />
+                </div>
+
+                <div className="p-4 border rounded-xl bg-muted/20 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <Label className="flex items-center gap-2">
+                      <Percent className="h-4 w-4 text-primary" /> Taxa de Serviço
+                    </Label>
+                    <Badge variant="outline" className="font-bold">{serviceCharge}%</Badge>
+                  </div>
+                  <Input 
+                    type="number" 
+                    value={serviceCharge} 
+                    onChange={e => setServiceCharge(Number(e.target.value))} 
+                    className="h-10 text-center font-bold"
+                  />
+                  <p className="text-[9px] text-muted-foreground text-center uppercase">Percentual de gorjeta apresentado no fechamento.</p>
                 </div>
               </div>
               <Button className="w-full h-12 rounded-xl font-bold gap-2" onClick={handleSaveSettings} disabled={isSaving}>

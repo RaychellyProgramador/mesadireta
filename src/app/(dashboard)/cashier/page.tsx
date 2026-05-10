@@ -33,7 +33,8 @@ import {
   Search,
   ShoppingCart,
   History,
-  Clock
+  Clock,
+  Percent
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Order, User, Company, Notification, Product, Category, OrderItem } from '@/lib/types';
@@ -67,7 +68,7 @@ export default function CashierPage() {
   const userDocRef = useMemo(() => db && user ? doc(db, 'users', user.uid) : null, [db, user?.uid]);
   const { data: profile } = useDoc<User>(userDocRef);
 
-  // Dados da empresa para PIX
+  // Dados da empresa para PIX e Taxa de Serviço
   const companyRef = useMemo(() => db && profile?.companyId ? doc(db, 'companies', profile.companyId) : null, [db, profile?.companyId]);
   const { data: company } = useDoc<Company>(companyRef);
 
@@ -145,12 +146,19 @@ export default function CashierPage() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [receiptData, setReceiptData] = useState<{
     order: Order; method: PaymentMethod; cashReceived?: number; cashChange?: number; paidAt: number;
+    totalItems: number; serviceCharge: number;
   } | null>(null);
 
   // Estados para Adição de Itens
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCat, setSelectedCat] = useState<string | null>(null);
   const [tempCart, setTempCart] = useState<{ product: Product; qty: number }[]>([]);
+
+  // Cálculos de Gorjeta para o Pedido Selecionado
+  const serviceChargePercent = company?.settings?.serviceCharge ?? 0;
+  const itemsTotal = selectedOrder?.total ?? 0;
+  const serviceChargeValue = (itemsTotal * serviceChargePercent) / 100;
+  const grandTotal = itemsTotal + serviceChargeValue;
 
   const filteredProducts = useMemo(() => {
     if (!allProducts) return [];
@@ -161,8 +169,8 @@ export default function CashierPage() {
   }, [allProducts, selectedCat, searchTerm]);
 
   const cashReceivedNum = parseFloat(cashReceived.replace(',', '.')) || 0;
-  const cashChange = Math.max(0, cashReceivedNum - (selectedOrder?.total ?? 0));
-  const needsChange = cashReceivedNum >= (selectedOrder?.total ?? 0);
+  const cashChange = Math.max(0, cashReceivedNum - grandTotal);
+  const needsChange = cashReceivedNum >= grandTotal;
 
   const openPayment = (order: Order) => {
     setSelectedOrder(order);
@@ -246,6 +254,9 @@ export default function CashierPage() {
       paymentStatus: 'paid',
       closedAt: paidAt,
       updatedAt: paidAt,
+      totalItems: itemsTotal,
+      serviceChargePaid: serviceChargeValue,
+      total: grandTotal, // Atualiza o total final com a taxa inclusa
     };
 
     if (method === 'cash') {
@@ -275,6 +286,8 @@ export default function CashierPage() {
         cashReceived: method === 'cash' ? cashReceivedNum : undefined,
         cashChange: method === 'cash' ? cashChange : undefined,
         paidAt,
+        totalItems: itemsTotal,
+        serviceCharge: serviceChargeValue
       });
       setModalStep('receipt');
     } catch (e) {
@@ -374,9 +387,21 @@ export default function CashierPage() {
                   </ScrollArea>
                 </div>
                 
-                <div className="flex items-center justify-between bg-primary/5 p-5 rounded-3xl border border-primary/10 shadow-inner">
-                  <span className="text-xs font-black uppercase tracking-widest text-primary/60">Total a Cobrar</span>
-                  <span className="text-2xl font-black text-primary tracking-tighter">{fmt(order.total)}</span>
+                <div className="flex flex-col gap-2 bg-primary/5 p-5 rounded-3xl border border-primary/10 shadow-inner">
+                  <div className="flex justify-between items-center opacity-60">
+                    <span className="text-[9px] font-black uppercase tracking-widest">Subtotal Itens</span>
+                    <span className="text-xs font-black">{fmt(order.total)}</span>
+                  </div>
+                  <div className="flex justify-between items-center text-primary/80">
+                    <span className="text-[9px] font-black uppercase tracking-widest flex items-center gap-1">
+                      <Percent className="h-2 w-2" /> Gorjeta ({serviceChargePercent}%)
+                    </span>
+                    <span className="text-xs font-black">{fmt((order.total * serviceChargePercent) / 100)}</span>
+                  </div>
+                  <div className="border-t border-dashed border-primary/20 pt-2 flex justify-between items-center">
+                    <span className="text-xs font-black uppercase tracking-widest text-primary/60">Total Geral</span>
+                    <span className="text-2xl font-black text-primary tracking-tighter">{fmt(order.total * (1 + serviceChargePercent / 100))}</span>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
@@ -474,13 +499,25 @@ export default function CashierPage() {
                            <span className="font-black">{fmt(item.price * item.quantity)}</span>
                         </div>
                       ))}
+                      
+                      {/* Resumo de Taxas no Modal */}
+                      <div className="pt-4 space-y-1">
+                        <div className="flex justify-between text-[10px] font-bold uppercase opacity-60">
+                          <span>Subtotal Itens</span>
+                          <span>{fmt(itemsTotal)}</span>
+                        </div>
+                        <div className="flex justify-between text-[10px] font-bold uppercase text-primary/80">
+                          <span>Taxa de Serviço ({serviceChargePercent}%)</span>
+                          <span>{fmt(serviceChargeValue)}</span>
+                        </div>
+                      </div>
                    </div>
                 </ScrollArea>
                 
                 <div className="flex flex-col gap-3">
                   <div className="flex justify-between items-center bg-primary p-6 rounded-3xl shadow-xl shadow-primary/20">
                     <span className="text-[10px] font-black uppercase text-primary-foreground tracking-widest">Total Geral</span>
-                    <span className="text-3xl font-black text-primary-foreground tracking-tighter">{fmt(selectedOrder.total)}</span>
+                    <span className="text-3xl font-black text-primary-foreground tracking-tighter">{fmt(grandTotal)}</span>
                   </div>
                   <Button 
                     variant="outline" 
@@ -659,7 +696,7 @@ export default function CashierPage() {
                     <div>
                       <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{needsChange ? 'Troco' : 'Faltam'}</p>
                       <p className={cn("text-4xl font-black tracking-tighter", needsChange ? "text-emerald-500" : "text-destructive")}>
-                        {needsChange ? fmt(cashChange) : fmt(selectedOrder.total - cashReceivedNum)}
+                        {needsChange ? fmt(cashChange) : fmt(grandTotal - cashReceivedNum)}
                       </p>
                     </div>
                     <div className={cn("h-16 w-16 rounded-full flex items-center justify-center", needsChange ? "bg-emerald-500 text-white" : "bg-destructive text-white")}>
@@ -710,6 +747,18 @@ export default function CashierPage() {
                         <span>{fmt(item.price * item.quantity)}</span>
                       </div>
                     ))}
+                    
+                    {/* Detalhamento de Taxas no Cupom */}
+                    <div className="pt-2 mt-2 border-t border-dashed border-black/20 space-y-1">
+                      <div className="flex justify-between text-[9px] uppercase font-bold opacity-60">
+                        <span>Total Itens</span>
+                        <span>{fmt(receiptData.totalItems)}</span>
+                      </div>
+                      <div className="flex justify-between text-[9px] uppercase font-bold">
+                        <span>Taxa de Serviço</span>
+                        <span>{fmt(receiptData.serviceCharge)}</span>
+                      </div>
+                    </div>
                   </div>
                   <div className="border-t-2 border-dashed border-black pt-4 flex justify-between items-center text-xl font-black">
                     <span className="text-[10px] uppercase tracking-widest opacity-70">Total Pago</span>
