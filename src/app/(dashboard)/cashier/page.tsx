@@ -294,7 +294,6 @@ export default function CashierPage() {
       batch.update(orderRef, orderUpdate);
       batch.update(tableRef, tableUpdate);
       
-      // Se houve pagamento de gorjeta, notifica o garçom
       if (finalServiceCharge > 0) {
         const notifRef = doc(collection(db, 'notifications'));
         batch.set(notifRef, {
@@ -342,6 +341,14 @@ export default function CashierPage() {
   };
 
   const handlePrintDailyReport = () => {
+    if (closedOrders.length === 0) {
+      toast({
+        title: "Nenhuma venda",
+        description: "Ainda não existem vendas fechadas hoje para gerar o relatório.",
+        variant: "destructive"
+      });
+      return;
+    }
     window.print();
   };
 
@@ -359,7 +366,6 @@ export default function CashierPage() {
             variant="outline" 
             className="h-12 rounded-2xl gap-2 font-black uppercase text-[10px] tracking-widest border-2 shadow-sm"
             onClick={handlePrintDailyReport}
-            disabled={closedOrders.length === 0}
           >
             <FileText className="h-4 w-4" /> Relatório do Dia
           </Button>
@@ -531,7 +537,7 @@ export default function CashierPage() {
             <div className="animate-in fade-in zoom-in-95 duration-300">
               <DialogHeader className="p-8 pb-4 border-b">
                 <DialogTitle className="text-3xl font-black uppercase tracking-tighter font-headline leading-none">
-                  Cerrar <span className="text-primary">Mesa #{selectedOrder.tableNumber}</span>
+                  Fechar <span className="text-primary">Mesa #{selectedOrder.tableNumber}</span>
                 </DialogTitle>
                 <DialogDescription className="text-[10px] font-black uppercase text-muted-foreground tracking-widest mt-2">
                   Confirme o consumo e escolha a forma de recebimento
