@@ -17,7 +17,9 @@ import {
   X,
   Plus,
   ShoppingCart,
-  Trash2
+  Trash2,
+  User as UserIcon,
+  Clock
 } from "lucide-react";
 import { User, Order, OrderItem } from '@/lib/types';
 import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
@@ -401,10 +403,19 @@ export default function CashierPage() {
           <Separator className="bg-accent/10" />
 
           <div className="flex-1 overflow-hidden flex flex-col gap-4 py-4">
+            <div className="flex justify-between items-center text-[10px] font-bold text-muted-foreground px-1 uppercase tracking-widest">
+              <div className="flex items-center gap-1">
+                <UserIcon className="h-3 w-3" /> {currentOrder?.waiterName}
+              </div>
+              <div className="flex items-center gap-1">
+                <Clock className="h-3 w-3" /> {currentOrder ? new Date(currentOrder.createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '--:--'}
+              </div>
+            </div>
+
             <div className="flex-1 min-h-0 flex flex-col">
               <h3 className="text-[10px] font-black uppercase text-muted-foreground mb-2 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <ShoppingCart className="h-3 w-3" /> Consumo Atual
+                  <ShoppingCart className="h-3 w-3" /> Consumo Analítico
                 </div>
                 <Badge variant="outline" className="text-[9px] border-muted-foreground/30 px-1.5 h-4">
                   {currentOrder?.items.reduce((acc, i) => acc + i.quantity, 0)} ITENS
