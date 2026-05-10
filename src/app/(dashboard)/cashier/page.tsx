@@ -38,7 +38,8 @@ import {
   Clock,
   Percent,
   Coins,
-  ChevronLeft
+  ChevronLeft,
+  FileText
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Order, User, Company, Notification, Product, Category, OrderItem } from '@/lib/types';
@@ -128,6 +129,14 @@ export default function CashierPage() {
 
   const totalHoje = useMemo(() => {
     return closedOrders.reduce((acc, o) => acc + (o.total || 0), 0) ?? 0;
+  }, [closedOrders]);
+
+  const summaryByMethod = useMemo(() => {
+    return closedOrders.reduce((acc, o) => {
+      const method = o.paymentMethod || 'indefinido';
+      acc[method] = (acc[method] || 0) + (o.total || 0);
+      return acc;
+    }, {} as Record<string, number>);
   }, [closedOrders]);
 
   // Notificações
@@ -332,6 +341,10 @@ export default function CashierPage() {
     toast({ title: 'Chave PIX copiada!' });
   };
 
+  const handlePrintDailyReport = () => {
+    window.print();
+  };
+
   if (loading) return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin text-primary" /></div>;
 
   return (
@@ -341,10 +354,20 @@ export default function CashierPage() {
           <h1 className="text-2xl font-bold md:text-3xl text-primary font-headline uppercase tracking-tight">Frente de Caixa</h1>
           <p className="text-sm text-muted-foreground mt-1">Conferência de itens e processamento de pagamentos.</p>
         </div>
-        <Card className="rounded-2xl px-6 py-3 bg-primary/10 border-primary/20 flex flex-col items-center justify-center shadow-lg shadow-primary/5">
-          <span className="text-[10px] font-black text-primary uppercase tracking-widest">Faturamento Hoje</span>
-          <span className="text-xl font-black">{fmt(totalHoje)}</span>
-        </Card>
+        <div className="flex items-center gap-4">
+          <Button 
+            variant="outline" 
+            className="h-12 rounded-2xl gap-2 font-black uppercase text-[10px] tracking-widest border-2 shadow-sm"
+            onClick={handlePrintDailyReport}
+            disabled={closedOrders.length === 0}
+          >
+            <FileText className="h-4 w-4" /> Relatório do Dia
+          </Button>
+          <Card className="rounded-2xl px-6 py-3 bg-primary/10 border-primary/20 flex flex-col items-center justify-center shadow-lg shadow-primary/5">
+            <span className="text-[10px] font-black text-primary uppercase tracking-widest">Faturamento Hoje</span>
+            <span className="text-xl font-black">{fmt(totalHoje)}</span>
+          </Card>
+        </div>
       </header>
 
       {cashierNotifs && cashierNotifs.length > 0 && (
@@ -888,10 +911,69 @@ export default function CashierPage() {
         </DialogContent>
       </Dialog>
 
+      {/* Relatório de Vendas do Dia para Impressão */}
+      <div id="daily-sales-report" className="hidden print:block p-8 bg-white text-black font-mono">
+        <div className="text-center border-b-2 border-black pb-4 mb-6">
+          <h1 className="text-xl font-black uppercase">{company?.name || 'MesaDireta'}</h1>
+          <p className="text-sm font-bold uppercase">Relatório Diário de Vendas</p>
+          <p className="text-xs uppercase opacity-70">Data: {new Date().toLocaleDateString('pt-BR')}</p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-8 mb-8">
+          <div className="border-2 border-black p-4 space-y-1">
+            <p className="text-[10px] font-black uppercase opacity-70">Resumo Financeiro</p>
+            <div className="flex justify-between text-lg font-black">
+              <span>TOTAL:</span>
+              <span>{fmt(totalHoje)}</span>
+            </div>
+          </div>
+          <div className="border-2 border-black p-4 space-y-1">
+            <p className="text-[10px] font-black uppercase opacity-70">Por Método</p>
+            {Object.entries(summaryByMethod).map(([method, total]) => (
+              <div key={method} className="flex justify-between text-xs font-bold uppercase">
+                <span>{method}:</span>
+                <span>{fmt(total)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <table className="w-full text-left text-xs mb-8">
+          <thead className="border-b-2 border-black">
+            <tr className="uppercase font-black">
+              <th className="py-2">Mesa</th>
+              <th className="py-2">Hora</th>
+              <th className="py-2">Método</th>
+              <th className="py-2 text-right">Valor</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-black/10">
+            {closedOrders.map(o => (
+              <tr key={o.id} className="font-bold">
+                <td className="py-2">#{o.tableNumber}</td>
+                <td className="py-2">{o.closedAt ? formatTime(o.closedAt) : '--'}</td>
+                <td className="py-2 uppercase">{o.paymentMethod}</td>
+                <td className="py-2 text-right">{fmt(o.total)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <div className="mt-12 flex justify-between items-end border-t border-black pt-4">
+           <div className="text-[8px] uppercase opacity-50">
+             Gerado em: {new Date().toLocaleString('pt-BR')}
+           </div>
+           <div className="text-center">
+             <div className="h-px w-48 bg-black mb-1"></div>
+             <p className="text-[9px] font-black uppercase">Responsável pelo Caixa</p>
+           </div>
+        </div>
+      </div>
+
       <style jsx global>{`
         @media print {
           @page {
-            margin: 0;
+            margin: 10mm;
             size: auto;
           }
           body {
@@ -903,9 +985,21 @@ export default function CashierPage() {
           body * { 
             visibility: hidden !important; 
           }
-          #receipt-print, #receipt-print * { 
+          #receipt-print, #receipt-print *, 
+          #daily-sales-report, #daily-sales-report * { 
             visibility: visible !important; 
+            display: block !important;
           }
+          #daily-sales-report {
+            position: absolute !important;
+            top: 0 !important;
+            left: 0 !important;
+            width: 100% !important;
+            visibility: visible !important;
+          }
+          #daily-sales-report table { display: table !important; }
+          #daily-sales-report table * { display: table-cell !important; }
+          #daily-sales-report tr { display: table-row !important; }
           #receipt-print { 
             position: absolute !important; 
             top: 0 !important; 
@@ -920,15 +1014,6 @@ export default function CashierPage() {
             font-size: 12px !important;
             line-height: 1.2 !important;
             box-shadow: none !important;
-          }
-          .text-primary, .text-foreground, .text-muted-foreground {
-            color: black !important;
-          }
-          .border-border {
-            border-color: black !important;
-          }
-          .bg-muted\/20 {
-            background-color: transparent !important;
           }
         }
       `}</style>
