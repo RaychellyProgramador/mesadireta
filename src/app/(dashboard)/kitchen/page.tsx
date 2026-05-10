@@ -58,48 +58,50 @@ function KitchenContent() {
   const { data: profile, loading: loadingProfile } = useDoc<AppUser>(userDocRef);
 
   // Pedidos Ativos (Cozinha trabalha neles)
+  // Removido orderBy para evitar erro de índice composto no Firestore
   const activeOrdersQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
     return query(
       collection(db, 'orders'), 
       where('companyId', '==', profile.companyId), 
-      where('status', 'in', ['open', 'billing']),
-      orderBy('updatedAt', 'desc')
+      where('status', 'in', ['open', 'billing'])
     );
   }, [db, profile?.companyId]);
 
   const { data: activeOrdersRaw, loading: loadingActive } = useCollection<Order>(activeOrdersQuery);
 
-  // Pedidos Concluídos Recentemente
+  // Pedidos Concluídos Recentemente (últimas 4 horas)
   const completedOrdersQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
     const fourHoursAgo = Date.now() - (4 * 60 * 60 * 1000);
     return query(
       collection(db, 'orders'),
       where('companyId', '==', profile.companyId),
-      where('updatedAt', '>=', fourHoursAgo),
-      orderBy('updatedAt', 'desc'),
-      limit(20)
+      where('updatedAt', '>=', fourHoursAgo)
     );
   }, [db, profile?.companyId]);
 
   const { data: completedOrdersRaw, loading: loadingCompleted } = useCollection<Order>(completedOrdersQuery);
 
-  // Filtra ordens que possuem itens pendentes ou em preparo para a visão "Ativa"
+  // Filtra e ordena ordens de produção no cliente
   const productionOrders = useMemo(() => {
     if (!activeOrdersRaw) return [];
-    return activeOrdersRaw.filter(order => 
-      order.items.some(item => item.status === 'pending' || item.status === 'preparing')
-    ).sort((a, b) => a.createdAt - b.createdAt); // Mais antigos primeiro no topo
+    return activeOrdersRaw
+      .filter(order => 
+        order.items.some(item => item.status === 'pending' || item.status === 'preparing')
+      )
+      .sort((a, b) => a.createdAt - b.createdAt); // Mais antigos primeiro (prioridade)
   }, [activeOrdersRaw]);
 
-  // Filtra ordens onde tudo já está pronto ou a ordem foi fechada
+  // Filtra e ordena ordens concluídas no cliente
   const finishedOrders = useMemo(() => {
     if (!completedOrdersRaw) return [];
-    return completedOrdersRaw.filter(order => 
-      order.items.every(item => item.status === 'ready' || item.status === 'delivered') ||
-      order.status === 'closed'
-    );
+    return completedOrdersRaw
+      .filter(order => 
+        order.items.every(item => item.status === 'ready' || item.status === 'delivered') ||
+        order.status === 'closed'
+      )
+      .sort((a, b) => b.updatedAt - a.updatedAt); // Mais recentes primeiro
   }, [completedOrdersRaw]);
 
   const handleKitchenLogin = async (e: React.FormEvent) => {
@@ -139,10 +141,6 @@ function KitchenContent() {
           read: false,
           createdAt: Date.now(),
         });
-        
-        if (soundEnabled) {
-          // Play a small notification sound here if needed
-        }
       }
     } catch (error) {
       errorEmitter.emit('permission-error', new FirestorePermissionError({
