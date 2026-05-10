@@ -64,7 +64,7 @@ const formatTime = (ts: number) =>
   new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
 export default function CashierPage() {
-  const { user } = userUser();
+  const { user } = useUser();
   const db = useFirestore();
   const { toast } = useToast();
 
@@ -410,9 +410,9 @@ export default function CashierPage() {
                 </div>
                 
                 <div className="flex flex-col gap-2 bg-primary/5 p-5 rounded-3xl border border-primary/10 shadow-inner">
-                  <div className="flex justify-between items-center opacity-60">
-                    <span className="text-[9px] font-black uppercase tracking-widest">Subtotal Itens</span>
-                    <span className="text-xs font-black">{fmt(order.total)}</span>
+                  <div className="flex justify-between items-center opacity-60 text-[9px] font-black uppercase tracking-widest">
+                    <span>Subtotal Itens</span>
+                    <span>{fmt(order.total)}</span>
                   </div>
                   <div className="flex justify-between items-center text-primary/80">
                     <span className="text-[9px] font-black uppercase tracking-widest flex items-center gap-1">
@@ -643,11 +643,11 @@ export default function CashierPage() {
                       <Card 
                         key={p.id} 
                         className={cn("rounded-[2rem] border-none shadow-sm transition-all active:scale-95 cursor-pointer", qty > 0 ? "bg-primary/10 ring-2 ring-primary" : "bg-card hover:bg-muted/10")}
-                        onClick={() => addToCart(p)}
+                        onClick={() => addToTempCart(p)}
                       >
                         <CardContent className="p-4 flex flex-col h-full justify-between gap-3">
                           <div>
-                            <p className="text-[11px] font-black uppercase leading-tight line-clamp-2">{p.name}</p>
+                            <p className="text-[11px] font-black uppercase leading-tight line-clamp-2 mb-1">{p.name}</p>
                             <p className="text-sm font-black text-primary mt-1">{fmt(p.price)}</p>
                           </div>
                           {qty > 0 ? (
