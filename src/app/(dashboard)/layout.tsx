@@ -27,11 +27,15 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     setMounted(true);
   }, []);
 
+  // Unificamos a tela de carregamento para evitar erros de hidratação.
+  // O estado 'mounted' garante que o conteúdo dependente do navegador só apareça após a hidratação completa.
   if (!mounted || loadingAuth || (user && loadingProfile)) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center">
-        <Loader2 className="h-10 w-10 animate-spin text-primary mb-4" />
-        <div className="text-primary font-bold text-xl tracking-tight">MesaDireta</div>
+        <div className="flex flex-col items-center gap-4 animate-in fade-in duration-500">
+          <Loader2 className="h-10 w-10 animate-spin text-primary" />
+          <div className="text-primary font-black text-xl tracking-tighter uppercase font-headline">MesaDireta</div>
+        </div>
       </div>
     );
   }
@@ -71,7 +75,7 @@ export default function DashboardLayout({
   children: React.ReactNode;
   params: Promise<any>;
 }) {
-  // Desempacota params para evitar erro de enumeração no Next.js 15
+  // Desempacota params para conformidade com o Next.js 15
   use(params);
   
   return (

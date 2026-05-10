@@ -19,19 +19,16 @@ export const FirebaseClientProvider = ({ children }: { children: ReactNode }) =>
     }
   }, []);
 
-  if (!services) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="animate-pulse text-primary font-bold">Iniciando serviços...</div>
-      </div>
-    );
-  }
+  // Fornece os serviços inicializados ou nulls durante a inicialização.
+  // Isso evita erros de hidratação ao permitir que o servidor renderize os filhos 
+  // com um contexto inicial (nulo) que corresponde exatamente ao primeiro render do cliente.
+  const activeServices = services || { firebaseApp: null, firestore: null, auth: null };
 
   return (
     <FirebaseProvider 
-      firebaseApp={services.firebaseApp} 
-      firestore={services.firestore} 
-      auth={services.auth}
+      firebaseApp={activeServices.firebaseApp} 
+      firestore={activeServices.firestore} 
+      auth={activeServices.auth}
     >
       <FirebaseErrorListener />
       {children}
