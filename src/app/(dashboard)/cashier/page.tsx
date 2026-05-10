@@ -346,7 +346,7 @@ export default function CashierPage() {
                 >
                   <div className="flex justify-between items-start">
                     <div>
-                      <div className="font-black text-2xl">Mesa #{order.tableNumber}</div>
+                      <div className="font-black text-2xl text-foreground">Mesa #{order.tableNumber}</div>
                       <div className="text-accent font-black text-lg">R$ {order.total.toFixed(2)}</div>
                     </div>
                     <Badge className="bg-accent text-accent-foreground font-black uppercase text-[10px]">CONTA</Badge>
@@ -387,8 +387,8 @@ export default function CashierPage() {
       </div>
 
       <Dialog open={!!currentOrder} onOpenChange={(open) => !open && setSelectedOrderId(null)}>
-        <DialogContent className="sm:max-w-[550px] border-accent/20 flex flex-col max-h-[90vh]">
-          <DialogHeader className="text-center space-y-1 pb-4">
+        <DialogContent className="sm:max-w-[550px] border-accent/20 flex flex-col max-h-[90vh] p-0 overflow-hidden">
+          <DialogHeader className="p-6 pb-4 text-center space-y-1 bg-accent/5">
             <div className="mx-auto bg-accent/10 w-10 h-10 rounded-full flex items-center justify-center mb-2">
               <Receipt className="h-5 w-5 text-accent" />
             </div>
@@ -400,44 +400,43 @@ export default function CashierPage() {
             </DialogDescription>
           </DialogHeader>
 
-          <Separator className="bg-accent/10" />
-
-          <div className="flex-1 overflow-hidden flex flex-col gap-4 py-4">
-            <div className="flex justify-between items-center text-[10px] font-bold text-muted-foreground px-1 uppercase tracking-widest">
-              <div className="flex items-center gap-1">
-                <UserIcon className="h-3 w-3" /> {currentOrder?.waiterName}
+          <div className="px-6 py-4 flex flex-col gap-6 overflow-hidden">
+            <div className="flex justify-between items-center text-[10px] font-black uppercase tracking-widest text-muted-foreground border-b pb-4">
+              <div className="flex items-center gap-1.5">
+                <UserIcon className="h-3 w-3 text-accent" /> {currentOrder?.waiterName}
               </div>
-              <div className="flex items-center gap-1">
-                <Clock className="h-3 w-3" /> {currentOrder ? new Date(currentOrder.createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '--:--'}
+              <div className="flex items-center gap-1.5">
+                <Clock className="h-3 w-3 text-accent" /> {currentOrder ? new Date(currentOrder.createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '--:--'}
               </div>
             </div>
 
-            <div className="flex-1 min-h-0 flex flex-col">
-              <h3 className="text-[10px] font-black uppercase text-muted-foreground mb-2 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
+            <div className="flex-1 flex flex-col min-h-0 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-[10px] font-black uppercase text-accent tracking-[0.2em] flex items-center gap-2">
                   <ShoppingCart className="h-3 w-3" /> Consumo Analítico
-                </div>
-                <Badge variant="outline" className="text-[9px] border-muted-foreground/30 px-1.5 h-4">
+                </h3>
+                <Badge variant="outline" className="text-[9px] border-accent/30 text-accent px-2 h-5 font-black">
                   {currentOrder?.items.reduce((acc, i) => acc + i.quantity, 0)} ITENS
                 </Badge>
-              </h3>
-              <ScrollArea className="flex-1 pr-4 border rounded-xl bg-muted/20">
-                <div className="p-4 space-y-2">
+              </div>
+
+              <ScrollArea className="flex-1 border rounded-2xl bg-muted/20">
+                <div className="p-4 space-y-3">
                   {currentOrder?.items.map((item, idx) => (
-                    <div key={idx} className="flex justify-between items-center py-2 border-b border-white/5 last:border-0 animate-in fade-in group/item">
-                      <div className="flex flex-col">
-                        <div className="flex items-center gap-2">
-                          <span className="bg-primary/10 text-primary text-[10px] px-1.5 py-0.5 rounded font-black">{item.quantity}x</span>
-                          <span className="font-black text-sm">{item.productName}</span>
+                    <div key={idx} className="flex justify-between items-start py-3 border-b border-white/5 last:border-0 group/item transition-all">
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center gap-3">
+                          <span className="bg-accent/20 text-accent text-[10px] px-2 py-0.5 rounded-full font-black">{item.quantity}x</span>
+                          <span className="font-black text-sm text-foreground">{item.productName}</span>
                         </div>
-                        <span className="text-[9px] text-muted-foreground uppercase font-bold ml-1">Valor unitário: R$ {item.price.toFixed(2)}</span>
+                        <span className="text-[10px] text-muted-foreground uppercase font-bold ml-10">R$ {item.price.toFixed(2)} un.</span>
                       </div>
                       <div className="flex items-center gap-3">
-                        <span className="font-black text-sm">R$ {(item.quantity * item.price).toFixed(2)}</span>
+                        <span className="font-black text-sm text-accent">R$ {(item.quantity * item.price).toFixed(2)}</span>
                         <Button 
                           variant="ghost" 
                           size="icon" 
-                          className="h-7 w-7 text-destructive/60 hover:text-destructive hover:bg-destructive/10 transition-all"
+                          className="h-8 w-8 text-destructive/40 hover:text-destructive hover:bg-destructive/10 transition-all rounded-full"
                           onClick={() => handleRemoveItemFromOrder(item.id)}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -449,8 +448,8 @@ export default function CashierPage() {
               </ScrollArea>
             </div>
 
-            <div className="space-y-2">
-              <h3 className="text-[10px] font-black uppercase text-primary mb-2 flex items-center gap-2">
+            <div className="space-y-4">
+              <h3 className="text-[10px] font-black uppercase text-primary tracking-[0.2em] flex items-center gap-2">
                 <Plus className="h-3 w-3" /> Lançamento Extra (Rápido)
               </h3>
               <div className="flex flex-wrap gap-2">
@@ -459,52 +458,52 @@ export default function CashierPage() {
                     key={idx} 
                     variant="outline" 
                     size="sm" 
-                    className="h-9 text-[10px] font-bold uppercase tracking-widest border-primary/20 hover:bg-primary/10 hover:border-primary"
+                    className="h-10 text-[10px] font-bold uppercase tracking-widest border-primary/20 hover:bg-primary/10 hover:border-primary px-4 rounded-xl"
                     disabled={isAddingItem}
                     onClick={() => handleAddItemToOrder(item.name, item.price)}
                   >
-                    {isAddingItem ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3 mr-1" />}
-                    {item.name} (R${item.price.toFixed(0)})
+                    {isAddingItem ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3 mr-2" />}
+                    {item.name}
                   </Button>
                 ))}
               </div>
             </div>
           </div>
 
-          <Separator className="bg-accent/10" />
-
-          <div className="space-y-4 py-4 bg-accent/5 -mx-6 px-6">
+          <div className="mt-auto bg-accent/5 p-6 space-y-4 border-t border-accent/10">
             <div className="flex justify-between items-end">
-              <span className="text-xs uppercase font-black text-muted-foreground">Subtotal</span>
+              <span className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Subtotal</span>
               <span className="font-bold text-lg">R$ {currentOrder?.total.toFixed(2)}</span>
             </div>
-            <div className="flex justify-between items-end">
-              <span className="text-sm uppercase font-black text-accent">Total a Receber</span>
-              <span className="font-black text-3xl text-accent">R$ {currentOrder?.total.toFixed(2)}</span>
+            <div className="flex justify-between items-end border-t border-accent/10 pt-4">
+              <span className="text-sm uppercase font-black text-accent tracking-tighter">Total a Receber</span>
+              <span className="font-black text-4xl text-accent drop-shadow-[0_0_15px_rgba(167,139,250,0.3)]">
+                R$ {currentOrder?.total.toFixed(2)}
+              </span>
+            </div>
+            
+            <div className="grid gap-3 pt-4">
+              <Button 
+                className="w-full h-14 bg-accent hover:bg-accent/90 text-accent-foreground font-black uppercase tracking-widest text-xs shadow-xl shadow-accent/20 rounded-2xl"
+                onClick={handleCloseOrder}
+                disabled={isClosing}
+              >
+                {isClosing ? <Loader2 className="animate-spin" /> : (
+                  <>
+                    <Wallet className="mr-3 h-5 w-5" /> Confirmar Pagamento e Liberar Mesa
+                  </>
+                )}
+              </Button>
+              <Button 
+                variant="ghost" 
+                className="w-full text-muted-foreground hover:text-foreground font-black uppercase text-[10px] h-10 tracking-widest"
+                onClick={() => setSelectedOrderId(null)}
+                disabled={isClosing}
+              >
+                <X className="mr-2 h-3 w-3" /> Fechar sem encerrar
+              </Button>
             </div>
           </div>
-
-          <DialogFooter className="flex-col sm:flex-col gap-3 pt-4">
-            <Button 
-              className="w-full h-14 bg-accent hover:bg-accent/90 text-accent-foreground font-black uppercase tracking-widest text-xs shadow-lg shadow-accent/20"
-              onClick={handleCloseOrder}
-              disabled={isClosing}
-            >
-              {isClosing ? <Loader2 className="animate-spin" /> : (
-                <>
-                  <Wallet className="mr-2 h-5 w-5" /> Confirmar Pagamento e Liberar Mesa
-                </>
-              )}
-            </Button>
-            <Button 
-              variant="outline" 
-              className="w-full border-accent/20 hover:bg-accent/5 text-accent font-black uppercase text-[10px] h-10"
-              onClick={() => setSelectedOrderId(null)}
-              disabled={isClosing}
-            >
-              <X className="mr-2 h-3 w-3" /> Fechar sem encerrar
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
