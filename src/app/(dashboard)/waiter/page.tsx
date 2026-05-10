@@ -3,13 +3,23 @@
 
 import { useState, useEffect, Suspense, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Loader2, Utensils, X, Users, BellRing } from "lucide-react";
-import { Table, User as AppUser, Order } from "@/lib/types";
-import { useUser, useFirestore, useDoc, useAuth, useCollection, useMemoFirebase } from '@/firebase';
-import { doc, collection, query, where } from 'firebase/firestore';
+import { 
+  Loader2, 
+  Utensils, 
+  X, 
+  Users, 
+  BellRing, 
+  HandPlatter, 
+  CheckCircle2,
+  Clock,
+  ArrowRight
+} from "lucide-react";
+import { Table, User as AppUser, Order, OrderItem } from "@/lib/types";
+import { useUser, useDoc, useFirestore, useAuth, useCollection, useMemoFirebase } from '@/firebase';
+import { doc, collection, query, where, updateDoc } from 'firebase/firestore';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -21,6 +31,9 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 function WaiterContent() {
   const router = useRouter();
@@ -70,16 +83,47 @@ function WaiterContent() {
   const { data: activeOrders } = useCollection<Order>(activeOrdersQuery);
 
   // Mapeia quais mesas possuem itens prontos para entrega
-  const tablesWithReadyFood = useMemo(() => {
-    if (!activeOrders) return new Set<number>();
-    const readyTables = new Set<number>();
+  const readyItems = useMemo(() => {
+    if (!activeOrders) return [];
+    const items: { orderId: string, tableNumber: number, item: OrderItem }[] = [];
     activeOrders.forEach(order => {
-      if (order.items.some(item => item.status === 'ready')) {
-        readyTables.add(order.tableNumber);
-      }
+      order.items.forEach(item => {
+        if (item.status === 'ready') {
+          items.push({ orderId: order.id, tableNumber: order.tableNumber, item });
+        }
+      });
     });
-    return readyTables;
+    return items;
   }, [activeOrders]);
+
+  const tablesWithReadyFood = useMemo(() => {
+    const readyTables = new Set<number>();
+    readyItems.forEach(ri => readyTables.add(ri.tableNumber));
+    return readyTables;
+  }, [readyItems]);
+
+  const handleMarkAsDelivered = (orderId: string, itemId: string) => {
+    if (!db || !activeOrders) return;
+    const order = activeOrders.find(o => o.id === orderId);
+    if (!order) return;
+
+    const orderRef = doc(db, 'orders', orderId);
+    const updatedItems = order.items.map(item => 
+      item.id === itemId ? { ...item, status: 'delivered' as const } : item
+    );
+
+    updateDoc(orderRef, { items: updatedItems, updatedAt: Date.now() })
+      .then(() => {
+        toast({ title: "Pedido Entregue" });
+      })
+      .catch(e => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: orderRef.path,
+          operation: 'update',
+          requestResourceData: { items: updatedItems }
+        }));
+      });
+  };
 
   const handleWaiterLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -150,53 +194,98 @@ function WaiterContent() {
           <h1 className="text-3xl font-black text-primary tracking-tighter uppercase">Salão Principal</h1>
           <p className="text-muted-foreground">Toque em uma mesa para abrir o atendimento.</p>
         </div>
-        {tablesWithReadyFood.size > 0 && (
+        {readyItems.length > 0 && (
           <Badge variant="destructive" className="animate-bounce gap-2 h-10 px-4 font-black">
             <BellRing className="h-4 w-4" />
-            {tablesWithReadyFood.size} MESA(S) COM PEDIDO PRONTO
+            {readyItems.length} ITEM(S) PRONTO(S)
           </Badge>
         )}
       </header>
 
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-6">
-        {tables.map(table => {
-          const isReady = tablesWithReadyFood.has(table.number);
-          
-          return (
-            <Card 
-              key={table.id} 
-              className={cn(
-                "cursor-pointer hover:border-primary transition-all active:scale-95 border-2 relative overflow-hidden",
-                table.status === 'occupied' && "border-primary/50 bg-primary/5",
-                table.status === 'billing' && "border-accent/50 bg-accent/5",
-                isReady && "border-emerald-500 bg-emerald-500/10 ring-2 ring-emerald-500 ring-offset-2 ring-offset-background animate-pulse"
-              )} 
-              onClick={() => router.push(`/waiter/table/${table.number}`)}
-            >
-              {isReady && (
-                <div className="absolute top-0 right-0 p-1 bg-emerald-500 text-white rounded-bl-lg">
-                  <BellRing className="h-3 w-3" />
+      <div className="grid gap-8 lg:grid-cols-4">
+        {/* Lista de Pedidos Prontos para Entrega (O garçom recebe aqui) */}
+        {readyItems.length > 0 && (
+          <Card className="lg:col-span-1 border-2 border-emerald-500 bg-emerald-500/5 shadow-xl shadow-emerald-500/10">
+            <CardHeader className="bg-emerald-500/10 border-b py-4">
+              <CardTitle className="text-lg font-black uppercase flex items-center gap-2 text-emerald-600">
+                <HandPlatter className="h-5 w-5" /> Fila de Entrega
+              </CardTitle>
+              <CardDescription className="text-emerald-700/60 font-bold text-[10px] uppercase">
+                Pratos que saíram da cozinha
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-0">
+              <ScrollArea className="h-[500px]">
+                <div className="p-4 space-y-3">
+                  {readyItems.map((ri, idx) => (
+                    <div key={`${ri.orderId}-${idx}`} className="p-3 bg-background border-2 border-emerald-500/20 rounded-xl space-y-3 animate-in fade-in slide-in-from-right-4">
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <div className="text-xs font-black text-muted-foreground uppercase tracking-widest mb-1">Mesa #{ri.tableNumber}</div>
+                          <div className="font-black text-sm">{ri.item.quantity}x {ri.item.productName}</div>
+                        </div>
+                        <Badge className="bg-emerald-500">PRONTO</Badge>
+                      </div>
+                      <Button 
+                        size="sm" 
+                        className="w-full bg-emerald-600 hover:bg-emerald-700 font-black uppercase text-[10px] tracking-widest gap-2"
+                        onClick={() => handleMarkAsDelivered(ri.orderId, ri.item.id)}
+                      >
+                        <CheckCircle2 className="h-3 w-3" /> Entregar
+                      </Button>
+                    </div>
+                  ))}
                 </div>
-              )}
-              <CardHeader className="p-4 pb-2 flex flex-row justify-between items-start">
-                <span className="text-2xl font-black tracking-tighter">#{table.number}</span>
-                <Badge 
-                  variant={table.status === 'available' ? 'outline' : 'default'}
-                  className={cn(
-                    table.status === 'billing' && "bg-accent text-accent-foreground",
-                    isReady && "bg-emerald-600 hover:bg-emerald-600"
-                  )}
-                >
-                  {isReady ? 'ENTREGAR' : table.status === 'available' ? 'Livre' : table.status === 'occupied' ? 'Ocupada' : 'Conta'}
-                </Badge>
-              </CardHeader>
-              <CardContent className="p-4 pt-0 flex items-center gap-1.5 text-muted-foreground">
-                <Users className="h-3 w-3" />
-                <span className="text-xs font-bold">{table.guestsCount || 0} pessoas</span>
-              </CardContent>
-            </Card>
-          );
-        })}
+              </ScrollArea>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Grade de Mesas */}
+        <div className={cn(
+          "grid grid-cols-2 gap-4 md:grid-cols-3",
+          readyItems.length > 0 ? "lg:col-span-3" : "lg:col-span-4 lg:grid-cols-6"
+        )}>
+          {tables.map(table => {
+            const isReady = tablesWithReadyFood.has(table.number);
+            
+            return (
+              <Card 
+                key={table.id} 
+                className={cn(
+                  "cursor-pointer hover:border-primary transition-all active:scale-95 border-2 relative overflow-hidden h-32 flex flex-col justify-between",
+                  table.status === 'occupied' && "border-primary/50 bg-primary/5",
+                  table.status === 'billing' && "border-accent/50 bg-accent/5",
+                  isReady && "border-emerald-500 bg-emerald-500/10 ring-2 ring-emerald-500 ring-offset-2 ring-offset-background"
+                )} 
+                onClick={() => router.push(`/waiter/table/${table.number}`)}
+              >
+                {isReady && (
+                  <div className="absolute top-0 right-0 p-1 bg-emerald-500 text-white rounded-bl-lg animate-pulse">
+                    <BellRing className="h-3 w-3" />
+                  </div>
+                )}
+                <CardHeader className="p-4 pb-0 flex flex-row justify-between items-start">
+                  <span className="text-3xl font-black tracking-tighter">#{table.number}</span>
+                  <Badge 
+                    variant={table.status === 'available' ? 'outline' : 'default'}
+                    className={cn(
+                      "text-[10px] font-black uppercase px-2",
+                      table.status === 'billing' && "bg-accent text-accent-foreground",
+                      isReady && "bg-emerald-600 hover:bg-emerald-600 animate-pulse"
+                    )}
+                  >
+                    {isReady ? 'ENTREGAR' : table.status === 'available' ? 'Livre' : table.status === 'occupied' ? 'Ocupada' : 'Conta'}
+                  </Badge>
+                </CardHeader>
+                <CardContent className="p-4 pt-0 flex items-center gap-1.5 text-muted-foreground">
+                  <Users className="h-3 w-3" />
+                  <span className="text-[10px] font-black uppercase">{table.guestsCount || 0} pessoas</span>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
       </div>
     </div>
   );
