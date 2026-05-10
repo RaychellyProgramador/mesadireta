@@ -173,7 +173,7 @@ function KitchenContent() {
     setTimeout(() => {
       window.print();
       setPrintingOrder(null);
-    }, 100);
+    }, 150);
   };
 
   if (loadingAuth || loadingProfile) return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin text-primary" /></div>;
@@ -356,33 +356,44 @@ function KitchenContent() {
         </div>
       )}
 
-      {/* Recibo de Impressão */}
+      {/* Recibo de Impressão de Cozinha Otimizado */}
       {printingOrder && (
         <div id="kitchen-receipt-print" className="hidden">
            <div className="p-6 font-mono text-black bg-white space-y-6">
               <div className="text-center border-b-4 border-black pb-4">
-                <p className="text-5xl font-black uppercase">MESA #{printingOrder.tableNumber}</p>
-                <p className="text-xl font-bold uppercase mt-2">HORA: {formatTime(printingOrder.createdAt)}</p>
-                <p className="text-sm font-bold uppercase mt-1">GARÇOM: {printingOrder.waiterName || '-'}</p>
+                <p className="text-2xl font-black uppercase tracking-widest">COMANDA COZINHA</p>
+                <p className="text-7xl font-black mt-4">#{printingOrder.tableNumber}</p>
               </div>
-              <div className="py-4 space-y-4">
+              
+              <div className="flex justify-between items-end border-b-2 border-black pb-2">
+                <div className="flex flex-col">
+                  <span className="text-[10px] font-bold uppercase">Garçom</span>
+                  <span className="text-lg font-black uppercase">{printingOrder.waiterName || '-'}</span>
+                </div>
+                <div className="flex flex-col items-end">
+                  <span className="text-[10px] font-bold uppercase">Hora Pedido</span>
+                  <span className="text-lg font-black">{formatTime(printingOrder.createdAt)}</span>
+                </div>
+              </div>
+
+              <div className="py-4 space-y-6">
                 {printingOrder.items.map(item => (
-                  <div key={item.id} className="border-b-2 border-black/10 pb-4">
-                    <div className="flex justify-between items-start gap-4">
-                      <p className="text-4xl font-black uppercase leading-none">
-                        {item.quantity}X {item.productName}
-                      </p>
+                  <div key={item.id} className="border-b border-black/20 pb-4">
+                    <div className="flex items-start gap-4">
+                      <p className="text-6xl font-black leading-none">{item.quantity}x</p>
+                      <p className="text-4xl font-black uppercase leading-tight flex-1">{item.productName}</p>
                     </div>
                     {item.observation && (
-                      <div className="mt-2 bg-black text-white p-3 text-2xl font-black uppercase italic">
+                      <div className="mt-3 bg-black text-white p-3 text-3xl font-black uppercase italic leading-tight">
                         OBS: {item.observation}
                       </div>
                     )}
                   </div>
                 ))}
               </div>
+
               <div className="text-center border-t-4 border-black pt-4">
-                <p className="text-xs uppercase font-bold tracking-widest">--- MESA DIRETA SISTEMAS ---</p>
+                <p className="text-xs uppercase font-bold tracking-[0.2em]">--- MESA DIRETA SISTEMAS ---</p>
               </div>
            </div>
         </div>
@@ -399,10 +410,12 @@ function KitchenContent() {
             margin: 0 !important; padding: 4mm !important; border: none !important; 
             background: white !important; color: black !important; font-family: 'Courier New', Courier, monospace !important;
           }
-          .text-5xl { font-size: 32px !important; }
-          .text-4xl { font-size: 26px !important; }
+          .text-7xl { font-size: 64px !important; }
+          .text-6xl { font-size: 48px !important; }
+          .text-4xl { font-size: 32px !important; }
+          .text-3xl { font-size: 24px !important; }
           .text-2xl { font-size: 18px !important; }
-          .text-xl { font-size: 14px !important; }
+          .text-lg { font-size: 16px !important; }
         }
       `}</style>
     </div>
