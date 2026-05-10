@@ -615,11 +615,14 @@ export default function CashierPage() {
                     <p className="font-black text-sm uppercase tracking-widest">{company?.name || 'MesaDireta'}</p>
                     <p className="text-[9px] uppercase font-bold text-muted-foreground">{formatDateTime(receiptData.paidAt)}</p>
                   </div>
-                  <div className="space-y-1">
+                  <div className="space-y-1.5 py-2">
                     <div className="flex justify-between uppercase"><span className="text-muted-foreground font-bold">Mesa</span><span className="font-black">#{receiptData.order.tableNumber}</span></div>
+                    <div className="flex justify-between uppercase"><span className="text-muted-foreground font-bold">Cliente</span><span className="font-black">{receiptData.order.clientName || 'CONSUMIDOR'}</span></div>
+                    <div className="flex justify-between uppercase"><span className="text-muted-foreground font-bold">Atendente</span><span className="font-black">{receiptData.order.waiterName || '-'}</span></div>
                     <div className="flex justify-between uppercase"><span className="text-muted-foreground font-bold">Método</span><span className="font-black text-primary uppercase">{receiptData.method}</span></div>
                   </div>
-                  <div className="border-t border-dashed pt-4 space-y-1.5">
+                  <div className="border-t border-dashed pt-4 space-y-2">
+                    <p className="text-[9px] font-black uppercase text-muted-foreground mb-2">Detalhes do Pedido:</p>
                     {receiptData.order.items.map(item => (
                       <div key={item.id} className="flex justify-between text-[10px] uppercase font-bold">
                         <span>{item.quantity}x {item.productName}</span>
@@ -630,6 +633,9 @@ export default function CashierPage() {
                   <div className="border-t-2 border-dashed pt-4 flex justify-between items-center text-xl font-black text-primary">
                     <span className="text-[10px] uppercase tracking-widest text-foreground">Total Pago</span>
                     <span>{fmt(receiptData.order.total)}</span>
+                  </div>
+                  <div className="text-center pt-4 opacity-40">
+                    <p className="text-[8px] uppercase font-bold">Obrigado pela preferência!</p>
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3 mt-6">
@@ -650,7 +656,7 @@ export default function CashierPage() {
         @media print {
           body * { visibility: hidden !important; }
           #receipt-print, #receipt-print * { visibility: visible !important; }
-          #receipt-print { position: fixed; top: 0; left: 0; width: 80mm; padding: 10px; font-size: 14px; border: none !important; background: white !important; }
+          #receipt-print { position: fixed; top: 0; left: 0; width: 80mm; padding: 10px; font-size: 14px; border: none !important; background: white !important; color: black !important; }
         }
       `}</style>
     </div>
