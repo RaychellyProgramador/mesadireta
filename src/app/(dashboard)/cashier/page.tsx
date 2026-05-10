@@ -37,11 +37,12 @@ import {
   History,
   Clock,
   Percent,
-  Coins
+  Coins,
+  ChevronLeft
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Order, User, Company, Notification, Product, Category, OrderItem } from '@/lib/types';
-import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
+import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { doc, updateDoc, query, collection, where, addDoc, writeBatch } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 
@@ -63,7 +64,7 @@ const formatTime = (ts: number) =>
   new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
 export default function CashierPage() {
-  const { user } = useUser();
+  const { user } = userUser();
   const db = useFirestore();
   const { toast } = useToast();
 
@@ -502,71 +503,94 @@ export default function CashierPage() {
       </div>
 
       <Dialog open={!!selectedOrder} onOpenChange={closeModal}>
-        <DialogContent className="sm:max-w-md rounded-[3rem] p-0 border-none shadow-2xl overflow-hidden bg-background">
+        <DialogContent className="sm:max-w-4xl rounded-[2.5rem] p-0 border-none shadow-2xl overflow-hidden bg-background">
           {modalStep === 'methods' && selectedOrder && (
             <div className="animate-in fade-in zoom-in-95 duration-300">
-              <DialogHeader className="p-8 pb-4">
-                <DialogTitle className="text-3xl font-black uppercase tracking-tighter font-headline leading-none">Cerrar <span className="text-primary">Mesa #{selectedOrder.tableNumber}</span></DialogTitle>
-                <DialogDescription className="text-[10px] font-black uppercase text-muted-foreground tracking-widest mt-2">Confirme o consumo e escolha o pagamento</DialogDescription>
+              <DialogHeader className="p-8 pb-4 border-b">
+                <DialogTitle className="text-3xl font-black uppercase tracking-tighter font-headline leading-none">
+                  Cerrar <span className="text-primary">Mesa #{selectedOrder.tableNumber}</span>
+                </DialogTitle>
+                <DialogDescription className="text-[10px] font-black uppercase text-muted-foreground tracking-widest mt-2">
+                  Confirme o consumo e escolha a forma de recebimento
+                </DialogDescription>
               </DialogHeader>
-              <div className="px-8 pb-8 space-y-6">
-                <ScrollArea className="max-h-48 rounded-2xl border p-4 bg-muted/20">
-                   <div className="space-y-3">
-                      {selectedOrder.items.map(item => (
-                        <div key={item.id} className="flex justify-between text-[11px] font-bold uppercase border-b border-dashed pb-2 last:border-0 last:pb-0">
-                           <span className="text-muted-foreground">{item.quantity}x {item.productName}</span>
-                           <span className="font-black">{fmt(item.price * item.quantity)}</span>
-                        </div>
-                      ))}
-                      
-                      <div className="pt-4 space-y-1">
-                        <div className="flex justify-between text-[10px] font-bold uppercase opacity-60">
-                          <span>Subtotal Itens</span>
-                          <span>{fmt(itemsTotal)}</span>
-                        </div>
-                        <div className={cn("flex justify-between text-[10px] font-bold uppercase transition-all", includeServiceCharge ? "text-primary/80" : "text-muted-foreground line-through")}>
-                          <span>Taxa de Serviço ({serviceChargePercent}%)</span>
-                          <span>{fmt(serviceChargeValue)}</span>
-                        </div>
+              <div className="p-8 grid grid-cols-1 lg:grid-cols-2 gap-8">
+                {/* Coluna Esquerda: Detalhes do Pedido */}
+                <div className="space-y-6">
+                  <div className="space-y-3">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Consumo Detalhado</Label>
+                    <ScrollArea className="h-64 rounded-3xl border-2 border-dashed p-6 bg-muted/10">
+                       <div className="space-y-4">
+                          {selectedOrder.items.map(item => (
+                            <div key={item.id} className="flex justify-between text-xs font-bold uppercase border-b border-dashed border-muted pb-3 last:border-0 last:pb-0">
+                               <div className="flex flex-col">
+                                 <span className="text-muted-foreground line-clamp-1">{item.productName}</span>
+                                 <span className="text-[10px] text-primary">{item.quantity}x {fmt(item.price)}</span>
+                               </div>
+                               <span className="font-black whitespace-nowrap">{fmt(item.price * item.quantity)}</span>
+                            </div>
+                          ))}
+                       </div>
+                    </ScrollArea>
+                  </div>
+
+                  <div className="p-6 rounded-3xl bg-muted/20 border border-dashed space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div className="space-y-1">
+                        <Label className="text-[10px] font-black uppercase tracking-widest">Taxa de Serviço ({serviceChargePercent}%)</Label>
+                        <p className="text-[9px] text-muted-foreground uppercase leading-tight">Opcional conforme aceitação do cliente</p>
                       </div>
-                   </div>
-                </ScrollArea>
-
-                <div className="flex items-center justify-between p-4 bg-muted/20 rounded-2xl border border-dashed">
-                  <div className="space-y-0.5">
-                    <Label className="text-[10px] font-black uppercase">Aceitar Taxa de Serviço</Label>
-                    <p className="text-[8px] text-muted-foreground uppercase">Opcional conforme preferência do cliente</p>
+                      <Switch checked={includeServiceCharge} onCheckedChange={setIncludeServiceCharge} />
+                    </div>
+                    
+                    <div className="pt-4 border-t border-dashed space-y-2">
+                       <div className="flex justify-between items-center opacity-60 text-[10px] font-bold uppercase">
+                         <span>Subtotal Itens</span>
+                         <span>{fmt(itemsTotal)}</span>
+                       </div>
+                       <div className={cn("flex justify-between items-center text-[10px] font-bold uppercase", includeServiceCharge ? "text-emerald-500" : "text-muted-foreground line-through")}>
+                         <span>Gorjeta Calculada</span>
+                         <span>{fmt(serviceChargeValue)}</span>
+                       </div>
+                    </div>
                   </div>
-                  <Switch checked={includeServiceCharge} onCheckedChange={setIncludeServiceCharge} />
-                </div>
-                
-                <div className="flex flex-col gap-3">
-                  <div className="flex justify-between items-center bg-primary p-6 rounded-3xl shadow-xl shadow-primary/20">
-                    <span className="text-[10px] font-black uppercase text-primary-foreground tracking-widest">Total Geral</span>
-                    <span className="text-3xl font-black text-primary-foreground tracking-tighter">{fmt(grandTotal)}</span>
+
+                  <div className="bg-primary p-8 rounded-[2rem] shadow-xl shadow-primary/20 flex items-center justify-between">
+                    <div className="flex flex-col">
+                      <span className="text-[10px] font-black uppercase text-primary-foreground/60 tracking-widest">Total Geral</span>
+                      <span className="text-4xl font-black text-primary-foreground tracking-tighter leading-none">{fmt(grandTotal)}</span>
+                    </div>
+                    <ShoppingCart className="h-10 w-10 text-primary-foreground/20" />
                   </div>
-                  <Button 
-                    variant="outline" 
-                    className="h-12 rounded-2xl border-primary/30 text-primary font-bold uppercase text-[10px] tracking-widest gap-2 bg-primary/5 hover:bg-primary/10"
-                    onClick={() => setModalStep('add-items')}
-                  >
-                    <Plus className="h-4 w-4" /> Adicionar mais itens
-                  </Button>
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 pt-2">
-                  <button onClick={() => setModalStep('pix')} className="flex items-center gap-4 h-20 rounded-2xl border-2 border-emerald-500/20 bg-emerald-500/5 px-6 transition-all hover:border-emerald-500 hover:bg-emerald-500/10 active:scale-95 group">
-                    <div className="h-12 w-12 rounded-xl bg-emerald-500 text-white flex items-center justify-center shadow-lg"><QrCode className="h-6 w-6" /></div>
-                    <div className="text-left"><p className="font-black text-sm uppercase">PIX</p><p className="text-[9px] font-bold text-muted-foreground uppercase">Instantâneo / Sem Taxa</p></div>
-                  </button>
-                  <button onClick={() => setModalStep('card')} className="flex items-center gap-4 h-20 rounded-2xl border-2 border-blue-500/20 bg-blue-500/5 px-6 transition-all hover:border-blue-500 hover:bg-blue-500/10 active:scale-95 group">
-                    <div className="h-12 w-12 rounded-xl bg-blue-500 text-white flex items-center justify-center shadow-lg"><CreditCard className="h-6 w-6" /></div>
-                    <div className="text-left"><p className="font-black text-sm uppercase">Cartão</p><p className="text-[9px] font-bold text-muted-foreground uppercase">Débito ou Crédito</p></div>
-                  </button>
-                  <button onClick={() => setModalStep('cash')} className="flex items-center gap-4 h-20 rounded-2xl border-2 border-amber-500/20 bg-amber-500/5 px-6 transition-all hover:border-amber-500 hover:bg-amber-500/10 active:scale-95 group">
-                    <div className="h-12 w-12 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-lg"><Banknote className="h-6 w-6" /></div>
-                    <div className="text-left"><p className="font-black text-sm uppercase">Dinheiro</p><p className="text-[9px] font-bold text-muted-foreground uppercase">Recebimento em Espécie</p></div>
-                  </button>
+                {/* Coluna Direita: Ações e Métodos */}
+                <div className="space-y-6">
+                  <div className="grid grid-cols-1 gap-4">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Métodos de Pagamento</Label>
+                    <button onClick={() => setModalStep('pix')} className="flex items-center gap-5 h-24 rounded-3xl border-2 border-emerald-500/20 bg-emerald-500/5 px-8 transition-all hover:border-emerald-500 hover:bg-emerald-500/10 active:scale-95 group text-left">
+                      <div className="h-14 w-14 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shadow-lg"><QrCode className="h-7 w-7" /></div>
+                      <div className="flex flex-col"><p className="font-black text-lg uppercase leading-none mb-1">PIX</p><p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Pagamento Instantâneo</p></div>
+                    </button>
+                    <button onClick={() => setModalStep('card')} className="flex items-center gap-5 h-24 rounded-3xl border-2 border-blue-500/20 bg-blue-500/5 px-8 transition-all hover:border-blue-500 hover:bg-blue-500/10 active:scale-95 group text-left">
+                      <div className="h-14 w-14 rounded-2xl bg-blue-500 text-white flex items-center justify-center shadow-lg"><CreditCard className="h-7 w-7" /></div>
+                      <div className="flex flex-col"><p className="font-black text-lg uppercase leading-none mb-1">Cartão</p><p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Débito ou Crédito</p></div>
+                    </button>
+                    <button onClick={() => setModalStep('cash')} className="flex items-center gap-5 h-24 rounded-3xl border-2 border-amber-500/20 bg-amber-500/5 px-8 transition-all hover:border-amber-500 hover:bg-amber-500/10 active:scale-95 group text-left">
+                      <div className="h-14 w-14 rounded-2xl bg-amber-500 text-white flex items-center justify-center shadow-lg"><Banknote className="h-7 w-7" /></div>
+                      <div className="flex flex-col"><p className="font-black text-lg uppercase leading-none mb-1">Dinheiro</p><p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Em Espécie (Calcula Troco)</p></div>
+                    </button>
+                  </div>
+
+                  <div className="pt-4">
+                    <Button 
+                      variant="outline" 
+                      className="w-full h-16 rounded-3xl border-dashed border-2 font-black uppercase text-[10px] tracking-[0.2em] gap-3"
+                      onClick={() => setModalStep('add-items')}
+                    >
+                      <Plus className="h-5 w-5" /> Adicionar mais itens ao pedido
+                    </Button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -575,26 +599,26 @@ export default function CashierPage() {
           {modalStep === 'add-items' && selectedOrder && (
             <div className="animate-in slide-in-from-right-8 duration-300 h-[90vh] flex flex-col">
               <DialogHeader className="p-8 pb-4 flex flex-row items-center gap-4 border-b">
-                <button onClick={() => setModalStep('methods')} className="h-10 w-10 rounded-full bg-muted flex items-center justify-center shrink-0"><X className="h-5 w-5" /></button>
+                <button onClick={() => setModalStep('methods')} className="h-10 w-10 rounded-full bg-muted flex items-center justify-center shrink-0 hover:bg-muted/80"><ChevronLeft className="h-5 w-5" /></button>
                 <div className="min-w-0">
-                  <DialogTitle className="text-xl font-black uppercase tracking-tighter font-headline truncate">Adicionar ao Pedido</DialogTitle>
-                  <DialogDescription className="text-[9px] font-bold uppercase tracking-widest truncate">Mesa #{selectedOrder.tableNumber}</DialogDescription>
+                  <DialogTitle className="text-2xl font-black uppercase tracking-tighter font-headline truncate">Adicionar ao Pedido</DialogTitle>
+                  <DialogDescription className="text-[10px] font-bold uppercase tracking-widest truncate">Mesa #{selectedOrder.tableNumber} — {selectedOrder.clientName || 'Consumidor'}</DialogDescription>
                 </div>
               </DialogHeader>
               
-              <div className="p-4 bg-muted/20 border-b space-y-3">
+              <div className="p-6 bg-muted/20 border-b grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                   <Input 
                     placeholder="Buscar produto..." 
-                    className="pl-10 h-10 rounded-xl bg-background border-none shadow-inner"
+                    className="pl-12 h-14 rounded-2xl bg-background border-none shadow-inner text-base"
                     value={searchTerm}
                     onChange={e => setSearchTerm(e.target.value)}
                   />
                 </div>
-                <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
+                <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none items-center">
                   <button 
-                    className={cn("px-4 py-2 rounded-xl text-[9px] font-black uppercase whitespace-nowrap border-2 transition-all", !selectedCat ? "bg-primary text-white border-primary" : "bg-card border-transparent")}
+                    className={cn("px-6 py-3 rounded-2xl text-[10px] font-black uppercase whitespace-nowrap border-2 transition-all", !selectedCat ? "bg-primary text-white border-primary" : "bg-card border-transparent")}
                     onClick={() => setSelectedCat(null)}
                   >
                     Todos
@@ -602,7 +626,7 @@ export default function CashierPage() {
                   {allCategories?.map(c => (
                     <button 
                       key={c.id}
-                      className={cn("px-4 py-2 rounded-xl text-[9px] font-black uppercase whitespace-nowrap border-2 transition-all", selectedCat === c.id ? "bg-primary text-white border-primary" : "bg-card border-transparent")}
+                      className={cn("px-6 py-3 rounded-2xl text-[10px] font-black uppercase whitespace-nowrap border-2 transition-all", selectedCat === c.id ? "bg-primary text-white border-primary" : "bg-card border-transparent")}
                       onClick={() => setSelectedCat(c.id)}
                     >
                       {c.name}
@@ -611,26 +635,30 @@ export default function CashierPage() {
                 </div>
               </div>
 
-              <ScrollArea className="flex-1 p-4">
-                <div className="grid grid-cols-2 gap-3 pb-4">
+              <ScrollArea className="flex-1 p-6">
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 pb-4">
                   {filteredProducts.map(p => {
                     const qty = tempCart.find(i => i.product.id === p.id)?.qty || 0;
                     return (
                       <Card 
                         key={p.id} 
-                        className={cn("rounded-2xl border-none shadow-sm transition-all active:scale-95", qty > 0 ? "bg-primary/10 ring-2 ring-primary" : "bg-card")}
-                        onClick={() => addToTempCart(p)}
+                        className={cn("rounded-[2rem] border-none shadow-sm transition-all active:scale-95 cursor-pointer", qty > 0 ? "bg-primary/10 ring-2 ring-primary" : "bg-card hover:bg-muted/10")}
+                        onClick={() => addToCart(p)}
                       >
-                        <CardContent className="p-3 space-y-2">
+                        <CardContent className="p-4 flex flex-col h-full justify-between gap-3">
                           <div>
-                            <p className="text-[10px] font-black uppercase leading-tight line-clamp-2">{p.name}</p>
-                            <p className="text-xs font-black text-primary mt-1">{fmt(p.price)}</p>
+                            <p className="text-[11px] font-black uppercase leading-tight line-clamp-2">{p.name}</p>
+                            <p className="text-sm font-black text-primary mt-1">{fmt(p.price)}</p>
                           </div>
-                          {qty > 0 && (
-                            <div className="flex items-center justify-between bg-background/50 rounded-lg p-1">
-                              <button onClick={(e) => { e.stopPropagation(); removeFromTempCart(p.id); }} className="h-6 w-6 rounded-md bg-muted flex items-center justify-center"><Minus className="h-3 w-3" /></button>
+                          {qty > 0 ? (
+                            <div className="flex items-center justify-between bg-background/50 rounded-xl p-1 shadow-inner">
+                              <button onClick={(e) => { e.stopPropagation(); removeFromTempCart(p.id); }} className="h-8 w-8 rounded-lg bg-muted flex items-center justify-center hover:bg-destructive hover:text-white transition-colors"><Minus className="h-4 w-4" /></button>
                               <span className="text-xs font-black">{qty}</span>
-                              <button onClick={(e) => { e.stopPropagation(); addToTempCart(p); }} className="h-6 w-6 rounded-md bg-primary text-white flex items-center justify-center"><Plus className="h-3 w-3" /></button>
+                              <button onClick={(e) => { e.stopPropagation(); addToTempCart(p); }} className="h-8 w-8 rounded-lg bg-primary text-white flex items-center justify-center"><Plus className="h-4 w-4" /></button>
+                            </div>
+                          ) : (
+                            <div className="h-8 w-full rounded-xl bg-primary/5 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all">
+                               <Plus className="h-4 w-4" />
                             </div>
                           )}
                         </CardContent>
@@ -640,17 +668,24 @@ export default function CashierPage() {
                 </div>
               </ScrollArea>
 
-              <div className="p-8 border-t bg-card">
-                <div className="flex justify-between items-center mb-6">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Itens para Adicionar</span>
-                  <span className="text-xl font-black text-primary">{fmt(tempCart.reduce((acc, i) => acc + (i.product.price * i.qty), 0))}</span>
+              <div className="p-8 border-t bg-card flex flex-col md:flex-row items-center justify-between gap-6">
+                <div className="flex items-center gap-6">
+                   <div className="flex flex-col">
+                      <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Itens Selecionados</span>
+                      <span className="text-2xl font-black text-primary leading-none">{tempCart.reduce((acc, i) => acc + i.qty, 0)} UN</span>
+                   </div>
+                   <div className="h-10 w-px bg-border hidden md:block" />
+                   <div className="flex flex-col">
+                      <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Valor a Adicionar</span>
+                      <span className="text-2xl font-black text-primary leading-none">{fmt(tempCart.reduce((acc, i) => acc + (i.product.price * i.qty), 0))}</span>
+                   </div>
                 </div>
                 <Button 
-                  className="w-full h-16 rounded-2xl font-black uppercase tracking-widest text-xs gap-3 shadow-xl shadow-primary/20"
+                  className="w-full md:w-80 h-16 rounded-[2rem] font-black uppercase tracking-widest text-xs gap-3 shadow-xl shadow-primary/20"
                   onClick={saveAddedItems}
                   disabled={isProcessing || tempCart.length === 0}
                 >
-                  {isProcessing ? <Loader2 className="animate-spin" /> : <><CheckCircle2 /> Confirmar e Voltar</>}
+                  {isProcessing ? <Loader2 className="animate-spin" /> : <><CheckCircle2 className="h-5 w-5" /> Confirmar Itens</>}
                 </Button>
               </div>
             </div>
@@ -659,30 +694,44 @@ export default function CashierPage() {
           {modalStep === 'pix' && selectedOrder && (
             <div className="animate-in slide-in-from-right-8 duration-300">
               <DialogHeader className="p-8 pb-4 flex flex-row items-center gap-4">
-                <button onClick={() => setModalStep('methods')} className="h-10 w-10 rounded-full bg-muted flex items-center justify-center"><X className="h-5 w-5" /></button>
+                <button onClick={() => setModalStep('methods')} className="h-10 w-10 rounded-full bg-muted flex items-center justify-center hover:bg-muted/80"><ChevronLeft className="h-5 w-5" /></button>
                 <div>
                   <DialogTitle className="text-2xl font-black uppercase tracking-tighter font-headline">Receber via PIX</DialogTitle>
-                  <DialogDescription className="text-[10px] font-bold uppercase tracking-widest">Aguarde o comprovante no banco</DialogDescription>
+                  <DialogDescription className="text-[10px] font-bold uppercase tracking-widest">Aguarde a confirmação do cliente</DialogDescription>
                 </div>
               </DialogHeader>
-              <div className="px-8 pb-8 flex flex-col items-center gap-6">
-                <div className="h-64 w-64 rounded-[3rem] bg-white p-6 shadow-2xl border-4 border-emerald-500/20 flex items-center justify-center">
-                  {company?.settings?.pixQrCode ? (
-                    <img src={company.settings.pixQrCode} className="h-full w-full object-contain" alt="QR PIX" />
-                  ) : (
-                    <QrCode className="h-32 w-32 text-emerald-500/10" />
-                  )}
-                </div>
-                <div className="w-full bg-muted/50 rounded-2xl p-5 border space-y-2">
-                  <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Chave para Cópia</p>
-                  <div className="flex justify-between items-center gap-4">
-                    <span className="font-mono text-sm font-bold truncate text-primary">{company?.settings?.pixKey || 'Não configurada'}</span>
-                    <Button size="icon" variant="ghost" className="h-9 w-9 rounded-xl" onClick={() => copyPix(company?.settings?.pixKey || '')}><Copy className="h-4 w-4" /></Button>
+              <div className="px-8 pb-12 flex flex-col items-center gap-8 pt-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 w-full items-center">
+                  <div className="flex flex-col items-center gap-4">
+                    <div className="h-72 w-72 rounded-[3.5rem] bg-white p-8 shadow-2xl border-8 border-emerald-500/10 flex items-center justify-center">
+                      {company?.settings?.pixQrCode ? (
+                        <img src={company.settings.pixQrCode} className="h-full w-full object-contain" alt="QR PIX" />
+                      ) : (
+                        <QrCode className="h-40 w-40 text-emerald-500/10" />
+                      )}
+                    </div>
+                    <Badge variant="outline" className="text-[10px] font-black uppercase border-emerald-500/30 text-emerald-500 py-1.5 px-4 bg-emerald-500/5">QR Code Otimizado</Badge>
+                  </div>
+
+                  <div className="space-y-6">
+                    <div className="bg-muted/50 rounded-3xl p-6 border-2 border-dashed space-y-3">
+                      <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Chave PIX para Cópia</p>
+                      <div className="flex justify-between items-center gap-4 bg-background p-4 rounded-2xl shadow-inner border">
+                        <span className="font-mono text-sm font-bold truncate text-primary">{company?.settings?.pixKey || 'Não configurada'}</span>
+                        <Button size="icon" variant="ghost" className="h-10 w-10 rounded-xl" onClick={() => copyPix(company?.settings?.pixKey || '')}><Copy className="h-4 w-4" /></Button>
+                      </div>
+                    </div>
+
+                    <div className="bg-emerald-500/5 p-6 rounded-3xl border border-emerald-500/20 text-center">
+                       <p className="text-[10px] font-black uppercase text-emerald-600 tracking-widest mb-1">Total a Pagar</p>
+                       <p className="text-4xl font-black text-emerald-700 tracking-tighter">{fmt(grandTotal)}</p>
+                    </div>
+
+                    <Button className="w-full h-20 rounded-3xl bg-emerald-500 hover:bg-emerald-600 font-black uppercase tracking-widest text-sm gap-4 shadow-xl shadow-emerald-500/20" onClick={() => finalizePayment('pix')} disabled={isProcessing}>
+                      {isProcessing ? <Loader2 className="animate-spin" /> : <><CheckCircle2 className="h-6 w-6" /> Confirmar Recebimento</>}
+                    </Button>
                   </div>
                 </div>
-                <Button className="w-full h-16 rounded-2xl bg-emerald-500 hover:bg-emerald-600 font-black uppercase tracking-widest text-xs gap-3 shadow-xl shadow-emerald-500/20" onClick={() => finalizePayment('pix')} disabled={isProcessing}>
-                  {isProcessing ? <Loader2 className="animate-spin" /> : <><CheckCircle2 /> Confirmar Recebimento</>}
-                </Button>
               </div>
             </div>
           )}
@@ -690,111 +739,147 @@ export default function CashierPage() {
           {modalStep === 'cash' && selectedOrder && (
             <div className="animate-in slide-in-from-right-8 duration-300">
               <DialogHeader className="p-8 pb-4 flex flex-row items-center gap-4">
-                <button onClick={() => setModalStep('methods')} className="h-10 w-10 rounded-full bg-muted flex items-center justify-center"><X className="h-5 w-5" /></button>
+                <button onClick={() => setModalStep('methods')} className="h-10 w-10 rounded-full bg-muted flex items-center justify-center hover:bg-muted/80"><ChevronLeft className="h-5 w-5" /></button>
                 <div>
                   <DialogTitle className="text-2xl font-black uppercase tracking-tighter font-headline">Receber Dinheiro</DialogTitle>
-                  <DialogDescription className="text-[10px] font-bold uppercase tracking-widest">Informe o valor entregue pelo cliente</DialogDescription>
+                  <DialogDescription className="text-[10px] font-bold uppercase tracking-widest">Informe o valor em mãos do cliente</DialogDescription>
                 </div>
               </DialogHeader>
-              <div className="px-8 pb-8 space-y-6">
-                <div className="space-y-2">
-                  <div className="relative">
-                    <span className="absolute left-5 top-1/2 -translate-y-1/2 font-black text-2xl text-muted-foreground">R$</span>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      placeholder="0,00"
-                      className="w-full h-24 rounded-3xl pl-16 text-5xl font-black border-2 border-primary/20 bg-card outline-none focus:border-primary transition-all px-4 shadow-inner"
-                      value={cashReceived}
-                      onChange={e => setCashReceived(e.target.value.replace(/[^0-9,]/g, ''))}
-                      autoFocus
-                    />
+              <div className="px-8 pb-12 grid grid-cols-1 md:grid-cols-2 gap-8 pt-4">
+                <div className="space-y-6">
+                  <div className="space-y-3">
+                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-2">Valor Recebido</Label>
+                    <div className="relative">
+                      <span className="absolute left-6 top-1/2 -translate-y-1/2 font-black text-3xl text-muted-foreground opacity-40">R$</span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="0,00"
+                        className="w-full h-28 rounded-[2rem] pl-20 text-6xl font-black border-4 border-primary/10 bg-card outline-none focus:border-primary transition-all px-6 shadow-inner"
+                        value={cashReceived}
+                        onChange={e => setCashReceived(e.target.value.replace(/[^0-9,]/g, ''))}
+                        autoFocus
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                     {[10, 20, 50, 100].map(val => (
+                       <Button 
+                        key={val} 
+                        variant="outline" 
+                        className="h-14 rounded-2xl font-black text-lg border-2"
+                        onClick={() => {
+                          const current = parseFloat(cashReceived.replace(',', '.')) || 0;
+                          setCashReceived((current + val).toFixed(2).replace('.', ','));
+                        }}
+                       >
+                         +{val}
+                       </Button>
+                     ))}
                   </div>
                 </div>
-                {cashReceivedNum > 0 && (
-                  <div className={cn(
-                    "p-6 rounded-[2rem] border-2 flex justify-between items-center transition-all animate-in zoom-in-95",
-                    needsChange ? "bg-emerald-500/5 border-emerald-500/30" : "bg-destructive/5 border-destructive/30"
-                  )}>
-                    <div>
-                      <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{needsChange ? 'Troco' : 'Faltam'}</p>
-                      <p className={cn("text-4xl font-black tracking-tighter", needsChange ? "text-emerald-500" : "text-destructive")}>
+
+                <div className="flex flex-col justify-between gap-6">
+                  <div className="bg-muted/20 p-8 rounded-[2rem] border-2 border-dashed flex flex-col gap-6">
+                    <div className="flex justify-between items-center opacity-60">
+                       <span className="text-[10px] font-black uppercase tracking-widest">Total da Conta</span>
+                       <span className="text-xl font-black">{fmt(grandTotal)}</span>
+                    </div>
+                    <div className={cn(
+                      "p-8 rounded-[1.5rem] flex flex-col items-center justify-center text-center transition-all animate-in zoom-in-95",
+                      needsChange ? "bg-emerald-500/10 border-2 border-emerald-500/30" : "bg-destructive/10 border-2 border-destructive/30"
+                    )}>
+                      <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1">
+                        {needsChange ? 'Troco para o Cliente' : 'Faltam'}
+                      </p>
+                      <p className={cn("text-5xl font-black tracking-tighter", needsChange ? "text-emerald-600" : "text-destructive")}>
                         {needsChange ? fmt(cashChange) : fmt(grandTotal - cashReceivedNum)}
                       </p>
                     </div>
-                    <div className={cn("h-16 w-16 rounded-full flex items-center justify-center", needsChange ? "bg-emerald-500 text-white" : "bg-destructive text-white")}>
-                      <DollarSign className="h-8 w-8" />
-                    </div>
                   </div>
-                )}
-                <Button 
-                  className="w-full h-16 rounded-2xl bg-amber-500 hover:bg-amber-600 font-black uppercase tracking-widest text-xs gap-3 shadow-xl shadow-amber-500/20" 
-                  onClick={() => finalizePayment('cash')} 
-                  disabled={isProcessing || !needsChange}
-                >
-                  {isProcessing ? <Loader2 className="animate-spin" /> : <><CheckCircle2 /> Finalizar Venda</>}
-                </Button>
+
+                  <Button 
+                    className="w-full h-20 rounded-3xl bg-amber-500 hover:bg-amber-600 font-black uppercase tracking-widest text-sm gap-4 shadow-xl shadow-amber-500/20" 
+                    onClick={() => finalizePayment('cash')} 
+                    disabled={isProcessing || !needsChange}
+                  >
+                    {isProcessing ? <Loader2 className="animate-spin" /> : <><CheckCircle2 className="h-6 w-6" /> Finalizar Venda</>}
+                  </Button>
+                </div>
               </div>
             </div>
           )}
 
           {modalStep === 'receipt' && receiptData && (
             <div className="animate-in zoom-in-95 duration-500">
-              <DialogHeader className="p-8 pb-4 flex flex-col items-center text-center gap-4">
-                <div className="h-20 w-20 rounded-[2.5rem] bg-emerald-500 flex items-center justify-center text-white shadow-xl shadow-emerald-500/20 animate-bounce">
-                  <CheckCircle2 className="h-10 w-10" />
+              <DialogHeader className="p-10 pb-4 flex flex-col items-center text-center gap-6">
+                <div className="h-24 w-24 rounded-[2.5rem] bg-emerald-500 flex items-center justify-center text-white shadow-xl shadow-emerald-500/20 animate-bounce">
+                  <CheckCircle2 className="h-12 w-12" />
                 </div>
                 <div>
-                  <DialogTitle className="text-2xl font-black uppercase tracking-tighter font-headline">Pago!</DialogTitle>
-                  <DialogDescription className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Venda processada com sucesso</DialogDescription>
+                  <DialogTitle className="text-3xl font-black uppercase tracking-tighter font-headline">Venda Concluída!</DialogTitle>
+                  <DialogDescription className="text-xs font-bold uppercase tracking-widest text-muted-foreground mt-2">Mesa #{receiptData.order.tableNumber} foi liberada com sucesso</DialogDescription>
                 </div>
               </DialogHeader>
-              <div className="px-8 pb-8">
-                <div id="receipt-print" className="rounded-3xl border-2 border-dashed border-black p-6 font-mono text-[11px] bg-white text-black space-y-4 shadow-sm">
-                  <div className="text-center border-b border-dashed border-black pb-4">
-                    <p className="font-black text-sm uppercase tracking-widest">{company?.name || 'MesaDireta'}</p>
-                    <p className="text-[9px] uppercase font-bold opacity-70">{formatDateTime(receiptData.paidAt)}</p>
-                  </div>
-                  <div className="space-y-1.5 py-2">
-                    <div className="flex justify-between uppercase"><span className="opacity-70 font-bold">Mesa</span><span className="font-black">#{receiptData.order.tableNumber}</span></div>
-                    <div className="flex justify-between uppercase"><span className="opacity-70 font-bold">Cliente</span><span className="font-black">{receiptData.order.clientName || 'CONSUMIDOR'}</span></div>
-                    <div className="flex justify-between uppercase"><span className="opacity-70 font-bold">Atendente</span><span className="font-black">{receiptData.order.waiterName || '-'}</span></div>
-                    <div className="flex justify-between uppercase"><span className="opacity-70 font-bold">Método</span><span className="font-black uppercase">{receiptData.method}</span></div>
-                  </div>
-                  <div className="border-t border-dashed border-black pt-4 space-y-2">
-                    <p className="text-[9px] font-black uppercase opacity-70 mb-2">Detalhes do Pedido:</p>
-                    {receiptData.order.items.map(item => (
-                      <div key={item.id} className="flex justify-between text-[10px] uppercase font-bold">
-                        <span>{item.quantity}x {item.productName}</span>
-                        <span>{fmt(item.price * item.quantity)}</span>
+              <div className="px-10 pb-12 flex flex-col lg:flex-row gap-10 pt-6">
+                <div className="flex-1 space-y-6">
+                   <Card className="rounded-[2rem] border-none bg-muted/20 p-8 space-y-4">
+                      <div className="flex justify-between items-center text-sm font-black uppercase tracking-widest">
+                         <span className="opacity-60">Forma de Pagamento</span>
+                         <Badge className="bg-primary text-primary-foreground">{receiptData.method.toUpperCase()}</Badge>
                       </div>
-                    ))}
-                    
-                    <div className="pt-2 mt-2 border-t border-dashed border-black/20 space-y-1">
-                      <div className="flex justify-between text-[9px] uppercase font-bold opacity-60">
-                        <span>Total Itens</span>
-                        <span>{fmt(receiptData.totalItems)}</span>
+                      <div className="h-px bg-border border-dashed border" />
+                      <div className="flex justify-between items-center">
+                         <span className="text-xs font-bold uppercase opacity-60">Consumo Itens</span>
+                         <span className="text-base font-black">{fmt(receiptData.totalItems)}</span>
                       </div>
-                      <div className="flex justify-between text-[9px] uppercase font-bold">
-                        <span>Taxa de Serviço</span>
-                        <span>{fmt(receiptData.serviceCharge)}</span>
+                      <div className="flex justify-between items-center">
+                         <span className="text-xs font-bold uppercase opacity-60">Gorjeta (Atendente)</span>
+                         <span className="text-base font-black text-emerald-500">{fmt(receiptData.serviceCharge)}</span>
                       </div>
+                      <div className="pt-4 flex justify-between items-center text-3xl font-black">
+                         <span className="text-[10px] font-black uppercase tracking-widest opacity-60">Total Pago</span>
+                         <span className="text-primary tracking-tighter">{fmt(receiptData.order.total)}</span>
+                      </div>
+                   </Card>
+                   
+                   <Button className="w-full h-16 rounded-[2rem] font-black uppercase tracking-widest text-xs shadow-xl shadow-primary/20" onClick={closeModal}>
+                      Voltar ao Painel Principal
+                   </Button>
+                </div>
+
+                <div className="lg:w-80">
+                  <div id="receipt-print" className="rounded-3xl border-2 border-dashed border-black p-6 font-mono text-[11px] bg-white text-black space-y-4 shadow-sm">
+                    <div className="text-center border-b border-dashed border-black pb-4">
+                      <p className="font-black text-sm uppercase tracking-widest">{company?.name || 'MesaDireta'}</p>
+                      <p className="text-[9px] uppercase font-bold opacity-70">{formatDateTime(receiptData.paidAt)}</p>
+                    </div>
+                    <div className="space-y-1.5 py-2">
+                      <div className="flex justify-between uppercase"><span className="opacity-70 font-bold">Mesa</span><span className="font-black">#{receiptData.order.tableNumber}</span></div>
+                      <div className="flex justify-between uppercase"><span className="opacity-70 font-bold">Cliente</span><span className="font-black">{receiptData.order.clientName || 'CONSUMIDOR'}</span></div>
+                      <div className="flex justify-between uppercase"><span className="opacity-70 font-bold">Atendente</span><span className="font-black">{receiptData.order.waiterName || '-'}</span></div>
+                      <div className="flex justify-between uppercase"><span className="opacity-70 font-bold">Método</span><span className="font-black uppercase">{receiptData.method}</span></div>
+                    </div>
+                    <div className="border-t border-dashed border-black pt-4 space-y-2">
+                      <p className="text-[9px] font-black uppercase opacity-70 mb-2">Detalhes do Pedido:</p>
+                      {receiptData.order.items.map(item => (
+                        <div key={item.id} className="flex justify-between text-[10px] uppercase font-bold">
+                          <span>{item.quantity}x {item.productName}</span>
+                          <span>{fmt(item.price * item.quantity)}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="border-t-2 border-dashed border-black pt-4 flex justify-between items-center text-xl font-black">
+                      <span className="text-[10px] uppercase tracking-widest opacity-70">Total Pago</span>
+                      <span>{fmt(receiptData.order.total)}</span>
+                    </div>
+                    <div className="text-center pt-4 opacity-40">
+                      <p className="text-[8px] uppercase font-bold">Obrigado pela preferência!</p>
                     </div>
                   </div>
-                  <div className="border-t-2 border-dashed border-black pt-4 flex justify-between items-center text-xl font-black">
-                    <span className="text-[10px] uppercase tracking-widest opacity-70">Total Pago</span>
-                    <span>{fmt(receiptData.order.total)}</span>
-                  </div>
-                  <div className="text-center pt-4 opacity-40">
-                    <p className="text-[8px] uppercase font-bold">Obrigado pela preferência!</p>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-3 mt-6">
-                  <Button variant="outline" className="h-14 rounded-2xl gap-2 font-black uppercase text-[10px] tracking-widest border-2" onClick={() => window.print()}>
-                    <Printer className="h-4 w-4" /> Imprimir
-                  </Button>
-                  <Button className="h-14 rounded-2xl font-black uppercase text-[10px] tracking-widest shadow-xl shadow-primary/20" onClick={closeModal}>
-                    Concluir
+                  <Button variant="outline" className="w-full h-14 rounded-2xl gap-3 font-black uppercase text-[10px] tracking-widest border-2 mt-4" onClick={() => window.print()}>
+                    <Printer className="h-5 w-5" /> Imprimir Comprovante
                   </Button>
                 </div>
               </div>
