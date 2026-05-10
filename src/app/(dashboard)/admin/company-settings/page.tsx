@@ -79,14 +79,19 @@ export default function CompanySettingsPage() {
     setIsGenerating(true);
     try {
       const batch = writeBatch(db);
-      const tablesRef = collection(db, 'tables');
       
-      const existingNumbers = tables?.map(t => t.number) || [];
-
+      // Criamos mesas usando um ID determinístico: companyId_table_number
+      // Isso impede fisicamente a duplicidade de mesas com o mesmo número
       let created = 0;
       for (let i = 1; i <= tableCount; i++) {
-        if (!existingNumbers.includes(i)) {
-          const newTableRef = doc(tablesRef);
+        const tableId = `${profile.companyId}_table_${i}`;
+        const tableDocRef = doc(db, 'tables', tableId);
+        
+        // Verificamos se já existe nos dados locais para evitar escritas desnecessárias, 
+        // mas o ID determinístico é a nossa principal proteção.
+        const existingTable = tables?.find(t => t.number === i);
+        
+        if (!existingTable) {
           const newTable: Omit<Table, 'id'> = {
             number: i,
             capacity: 4,
@@ -95,19 +100,15 @@ export default function CompanySettingsPage() {
             companyId: profile.companyId,
             lastUpdated: Date.now()
           };
-          batch.set(newTableRef, newTable);
+          batch.set(tableDocRef, newTable);
           created++;
         }
       }
 
-      if (created > 0) {
-        await batch.commit();
-        toast({ title: `${created} mesas adicionadas!` });
-      } else {
-        toast({ title: "Mesas já sincronizadas." });
-      }
+      await batch.commit();
+      toast({ title: created > 0 ? `${created} mesas sincronizadas!` : "Mesas já estão sincronizadas." });
     } catch (e) {
-      toast({ variant: "destructive", title: "Erro ao gerar mesas" });
+      toast({ variant: "destructive", title: "Erro ao sincronizar mesas" });
     } finally {
       setIsGenerating(false);
     }
@@ -273,7 +274,7 @@ export default function CompanySettingsPage() {
                     <AlertCircle className="h-4 w-4" />
                     <span className="text-[10px] font-bold uppercase">Mesas Excedentes: {extraCount}</span>
                   </div>
-                  <p className="text-[9px] text-muted-foreground uppercase leading-relaxed">Existem mesas com número maior que {tableCount} no sistema. Elas aparecerão para os garçons até serem removidas.</p>
+                  <p className="text-[9px] text-muted-foreground uppercase leading-relaxed">Existem mesas com número maior que {tableCount} no sistema. Elas não aparecerão para os garçons.</p>
                   <Button 
                     variant="destructive" 
                     className="w-full h-10 rounded-lg gap-2 font-bold text-[10px] uppercase"

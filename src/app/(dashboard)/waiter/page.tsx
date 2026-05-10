@@ -63,12 +63,25 @@ function WaiterContent() {
 
   const { data: allTables, loading: loadingTables } = useCollection<Table>(tablesQuery);
 
-  // Filtra as mesas para exibir apenas a quantidade configurada no admin
+  // Filtra as mesas para exibir apenas a quantidade configurada no admin e remove duplicatas
   const tables = useMemo(() => {
     if (!allTables) return [];
     const maxTables = company?.settings?.maxTables || 999;
-    return [...allTables]
-      .filter(t => t.number <= maxTables)
+    
+    // Mapa para garantir que cada número de mesa apareça apenas uma vez (desduplicação)
+    const uniqueTablesMap = new Map<number, Table>();
+    
+    allTables.forEach(t => {
+      if (t.number <= maxTables) {
+        const existing = uniqueTablesMap.get(t.number);
+        // Prioriza manter no mapa a mesa que não está disponível (ocupada ou conta) caso haja duplicatas no DB
+        if (!existing || (existing.status === 'available' && t.status !== 'available')) {
+          uniqueTablesMap.set(t.number, t);
+        }
+      }
+    });
+
+    return Array.from(uniqueTablesMap.values())
       .sort((a, b) => a.number - b.number);
   }, [allTables, company?.settings?.maxTables]);
 
