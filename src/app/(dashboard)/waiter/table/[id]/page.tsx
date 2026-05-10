@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect, use } from 'react';
@@ -24,7 +23,7 @@ import {
   CheckCircle2,
   HandPlatter
 } from "lucide-react";
-import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
+import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { 
   doc, 
   collection, 
@@ -75,7 +74,7 @@ export default function TableDetailPage({ params }: { params: Promise<{ id: stri
     return query(collection(db, 'orders'), 
       where('companyId', '==', profile.companyId),
       where('tableNumber', '==', parseInt(tableId)),
-      where('status', '==', 'open')
+      where('status', 'in', ['open', 'billing'])
     );
   }, [db, profile?.companyId, tableId]);
 
@@ -171,7 +170,11 @@ export default function TableDetailPage({ params }: { params: Promise<{ id: stri
     const orderRef = doc(db, 'orders', currentOrder.id);
     updateDoc(orderRef, { status: 'billing', updatedAt: Date.now() })
       .then(() => {
-        toast({ title: "Conta Solicitada", description: "Aguardando fechamento no caixa." });
+        toast({ 
+          title: "Conta Solicitada", 
+          description: "O caixa foi notificado sobre o fechamento.",
+          className: "bg-accent text-accent-foreground border-none"
+        });
         router.push('/waiter');
       })
       .catch(e => {
@@ -213,9 +216,18 @@ export default function TableDetailPage({ params }: { params: Promise<{ id: stri
         </Button>
         <div>
           <h1 className="text-3xl font-black tracking-tighter uppercase">Mesa <span className="text-primary">#{tableId}</span></h1>
-          <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Atendimento em curso</p>
+          <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">
+            {currentOrder?.status === 'billing' ? 'Aguardando Pagamento' : 'Atendimento em curso'}
+          </p>
         </div>
-        {currentOrder && <Badge className="ml-auto bg-emerald-500 font-black animate-pulse">ATIVA</Badge>}
+        {currentOrder && (
+          <Badge className={cn(
+            "ml-auto font-black px-4 py-1",
+            currentOrder.status === 'billing' ? "bg-accent text-accent-foreground animate-pulse" : "bg-emerald-500"
+          )}>
+            {currentOrder.status === 'billing' ? 'PEDIDO DE CONTA' : 'ATIVA'}
+          </Badge>
+        )}
       </header>
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -228,7 +240,14 @@ export default function TableDetailPage({ params }: { params: Promise<{ id: stri
           </CardHeader>
           <CardContent className="flex-1 p-0 overflow-hidden">
             <ScrollArea className="h-full p-4">
-              {cart.length === 0 ? (
+              {currentOrder?.status === 'billing' ? (
+                <div className="h-80 flex flex-col items-center justify-center text-center opacity-50 gap-4">
+                  <Receipt className="h-16 w-16 text-accent" />
+                  <p className="text-xs font-black uppercase tracking-widest leading-relaxed">
+                    Mesa em processo de fechamento.<br/>Novos lançamentos desativados.
+                  </p>
+                </div>
+              ) : cart.length === 0 ? (
                 <div className="h-80 flex flex-col items-center justify-center text-center opacity-30 gap-4">
                   <Utensils className="h-16 w-16" />
                   <p className="text-xs font-black uppercase tracking-widest leading-relaxed">Selecione itens do cardápio<br/>para começar</p>
@@ -257,7 +276,7 @@ export default function TableDetailPage({ params }: { params: Promise<{ id: stri
             </div>
             <Button 
               className="w-full h-14 font-black uppercase tracking-widest text-xs gap-3 shadow-xl shadow-primary/20"
-              disabled={cart.length === 0 || isSaving}
+              disabled={cart.length === 0 || isSaving || currentOrder?.status === 'billing'}
               onClick={handleSaveOrder}
             >
               {isSaving ? <Loader2 className="animate-spin" /> : (
@@ -322,7 +341,7 @@ export default function TableDetailPage({ params }: { params: Promise<{ id: stri
                           </Badge>
                         </div>
                         
-                        {isReady && (
+                        {isReady && currentOrder.status !== 'billing' && (
                           <Button 
                             size="sm" 
                             className="w-full bg-emerald-600 hover:bg-emerald-700 font-black uppercase text-[10px] tracking-widest h-8"
@@ -346,11 +365,15 @@ export default function TableDetailPage({ params }: { params: Promise<{ id: stri
             </div>
             <Button 
               variant="outline"
-              className="w-full h-12 font-black uppercase tracking-widest text-xs border-primary/50 text-primary hover:bg-primary/5" 
-              disabled={!currentOrder || currentOrder.status !== 'open'}
+              className={cn(
+                "w-full h-12 font-black uppercase tracking-widest text-xs",
+                currentOrder?.status === 'billing' ? "bg-accent/10 border-accent text-accent animate-pulse" : "border-primary/50 text-primary hover:bg-primary/5"
+              )}
+              disabled={!currentOrder || currentOrder.status === 'billing'}
               onClick={handleCloseBill}
             >
-              <Receipt className="mr-2 h-4 w-4" /> Finalizar Atendimento
+              <Receipt className="mr-2 h-4 w-4" /> 
+              {currentOrder?.status === 'billing' ? 'AGUARDANDO CAIXA' : 'FINALIZAR ATENDIMENTO'}
             </Button>
           </CardFooter>
         </Card>
@@ -377,6 +400,7 @@ export default function TableDetailPage({ params }: { params: Promise<{ id: stri
                     key={idx} 
                     variant="ghost" 
                     className="justify-between h-14 bg-white/5 hover:bg-primary/10 hover:border-primary/50 border border-transparent transition-all group px-4 rounded-xl"
+                    disabled={currentOrder?.status === 'billing'}
                     onClick={() => addToCart(prod.name, prod.price)}
                   >
                     <div className="flex items-center gap-3">

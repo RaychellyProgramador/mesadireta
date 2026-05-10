@@ -1,7 +1,6 @@
-
 "use client"
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +13,8 @@ import {
   CheckCircle2, 
   Save,
   SendHorizontal,
-  Bell
+  Bell,
+  Wallet
 } from "lucide-react";
 import { User, Order } from '@/lib/types';
 import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
@@ -27,6 +27,7 @@ export default function CashierPage() {
   const { user, loading: loadingAuth } = useUser();
   const db = useFirestore();
   const { toast } = useToast();
+  const notifiedBills = useRef<Set<string>>(new Set());
 
   const userDocRef = useMemo(() => {
     if (!db || !user) return null;
@@ -35,10 +36,8 @@ export default function CashierPage() {
   
   const { data: profile, loading: loadingProfile } = useDoc<User>(userDocRef);
 
-  // Consulta pedidos abertos ou em fechamento da empresa do caixa
   const activeOrdersQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
-    // Removido orderBy temporariamente para evitar erro de índice ausente no Firestore
     return query(
       collection(db, 'orders'),
       where('companyId', '==', profile.companyId),
@@ -48,18 +47,56 @@ export default function CashierPage() {
 
   const { data: orders, loading: loadingOrders } = useCollection<Order>(activeOrdersQuery);
 
-  // Filtra ordens que possuem itens aguardando aprovação (lançados pelo garçom)
   const ordersAwaitingApproval = useMemo(() => {
     if (!orders) return [];
     return orders
       .filter(order => order.items.some(item => item.status === 'awaiting_approval'))
-      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)); // Ordenação em memória
+      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
   }, [orders]);
+
+  const billingOrders = useMemo(() => {
+    if (!orders) return [];
+    return orders.filter(order => order.status === 'billing');
+  }, [orders]);
+
+  // Notificação de pedido de conta
+  useEffect(() => {
+    if (billingOrders.length > 0) {
+      billingOrders.forEach(order => {
+        if (!notifiedBills.current.has(order.id)) {
+          toast({
+            title: "Solicitação de Conta",
+            description: `Mesa #${order.tableNumber} solicitou o fechamento.`,
+            className: "bg-accent text-accent-foreground border-none",
+          });
+          notifiedBills.current.add(order.id);
+          
+          try {
+            const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(660, audioCtx.currentTime);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.3);
+          } catch (e) {}
+        }
+      });
+    }
+    
+    // Limpar IDs de ordens que não estão mais em billing
+    const currentBillingIds = new Set(billingOrders.map(o => o.id));
+    notifiedBills.current.forEach(id => {
+      if (!currentBillingIds.has(id)) notifiedBills.current.delete(id);
+    });
+  }, [billingOrders, toast]);
 
   const handleApproveAllInOrder = (order: Order) => {
     if (!db) return;
     
-    // Altera o status de itens 'awaiting_approval' para 'pending' (visível para cozinha)
     const updatedItems = order.items.map(item => 
       item.status === 'awaiting_approval' ? { ...item, status: 'pending' as const } : item
     );
@@ -84,6 +121,22 @@ export default function CashierPage() {
     });
   };
 
+  const handleCloseOrder = (orderId: string) => {
+    if (!db) return;
+    const orderRef = doc(db, 'orders', orderId);
+    updateDoc(orderRef, { status: 'closed', updatedAt: Date.now() })
+      .then(() => {
+        toast({ title: "Conta Encerrada", description: "Mesa liberada com sucesso." });
+      })
+      .catch(e => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: orderRef.path,
+          operation: 'update',
+          requestResourceData: { status: 'closed' }
+        }));
+      });
+  };
+
   if (loadingAuth || loadingProfile) {
     return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin text-primary" /></div>;
   }
@@ -103,7 +156,6 @@ export default function CashierPage() {
       </header>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        {/* Monitor de Aprovação (Onde o Caixa salva os pedidos dos garçons) */}
         <Card className="lg:col-span-2 border-2 border-primary/10 shadow-xl overflow-hidden">
           <CardHeader className="flex flex-row items-center justify-between border-b bg-muted/30 py-4">
             <div className="space-y-1">
@@ -175,32 +227,43 @@ export default function CashierPage() {
           </CardContent>
         </Card>
 
-        {/* Sidebar de Resumo e Contas */}
         <div className="space-y-6">
-          <Card className="border-2 border-accent/20">
-            <CardHeader className="bg-accent/5 border-b py-4">
+          <Card className="border-2 border-accent shadow-lg shadow-accent/5">
+            <CardHeader className="bg-accent/10 border-b py-4">
               <CardTitle className="text-lg font-black uppercase tracking-tight text-accent flex items-center gap-2">
                 <Receipt className="h-5 w-5" />
-                Pedido de Conta
+                Pedidos de Conta
               </CardTitle>
+              <CardDescription className="text-accent/60 font-bold text-[10px] uppercase">
+                Aguardando recebimento
+              </CardDescription>
             </CardHeader>
             <CardContent className="p-4 space-y-4">
-              {orders?.filter(o => o.status === 'billing').map(order => (
+              {billingOrders.map(order => (
                 <div 
                   key={order.id} 
-                  className="p-4 rounded-xl border-2 border-accent/30 flex justify-between items-center bg-accent/5"
+                  className="p-5 rounded-2xl border-2 border-accent/20 flex flex-col gap-4 bg-accent/5 animate-in zoom-in-95"
                 >
-                  <div>
-                    <div className="font-black text-xl">Mesa #{order.tableNumber}</div>
-                    <div className="text-accent font-bold">R$ {order.total.toFixed(2)}</div>
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <div className="font-black text-2xl">Mesa #{order.tableNumber}</div>
+                      <div className="text-accent font-black text-lg">R$ {order.total.toFixed(2)}</div>
+                    </div>
+                    <Badge className="bg-accent text-accent-foreground font-black">CONTA</Badge>
                   </div>
-                  <Button size="icon" variant="ghost" className="text-accent">
-                    <Receipt className="h-6 w-6" />
+                  <Button 
+                    className="w-full bg-accent hover:bg-accent/90 text-accent-foreground font-black uppercase tracking-widest text-xs h-11"
+                    onClick={() => handleCloseOrder(order.id)}
+                  >
+                    <Wallet className="mr-2 h-4 w-4" /> Receber e Liberar
                   </Button>
                 </div>
               ))}
-              {(!orders || orders.filter(o => o.status === 'billing').length === 0) && (
-                <p className="text-center py-8 text-[10px] uppercase font-bold text-muted-foreground/50">Nenhuma mesa pedindo conta</p>
+              {billingOrders.length === 0 && (
+                <div className="text-center py-12 space-y-2 opacity-30">
+                  <Receipt className="h-8 w-8 mx-auto" />
+                  <p className="text-[10px] uppercase font-black tracking-widest">Nenhuma conta pendente</p>
+                </div>
               )}
             </CardContent>
           </Card>
@@ -209,12 +272,16 @@ export default function CashierPage() {
             <CardContent className="p-6">
               <div className="flex items-center gap-3 mb-4">
                 <TrendingUp className="h-5 w-5 text-primary" />
-                <h3 className="font-black uppercase tracking-widest text-xs">Desempenho Hoje</h3>
+                <h3 className="font-black uppercase tracking-widest text-xs">Resumo de Hoje</h3>
               </div>
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Total em Vendas</span>
-                  <span className="font-bold text-emerald-500">R$ {orders?.reduce((acc, o) => acc + o.total, 0).toFixed(2) || '0,00'}</span>
+                  <span className="text-muted-foreground">Vendas Confirmadas</span>
+                  <span className="font-bold text-emerald-500">R$ {orders?.reduce((acc, o) => o.status === 'closed' ? acc + o.total : acc, 0).toFixed(2) || '0,00'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Mesa Ativas</span>
+                  <span className="font-bold">{orders?.filter(o => o.status !== 'closed').length || 0}</span>
                 </div>
               </div>
             </CardContent>
