@@ -175,6 +175,15 @@ export default function CashierPage() {
       .finally(() => setIsClosing(false));
   };
 
+  const handleCopyPixKey = () => {
+    if (company?.settings?.pixKey) {
+      navigator.clipboard.writeText(company.settings.pixKey);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+      toast({ title: "Chave PIX Copiada" });
+    }
+  };
+
   if (loadingAuth || loadingProfile) return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin text-primary" /></div>;
 
   return (
@@ -239,7 +248,7 @@ export default function CashierPage() {
         </Card>
       </div>
 
-      <Dialog open={!!currentOrderId} onOpenChange={(open) => !open && setSelectedOrderId(null)}>
+      <Dialog open={!!selectedOrderId} onOpenChange={(open) => !open && setSelectedOrderId(null)}>
         <DialogContent className="max-w-none w-screen h-screen border-none flex flex-col p-0 m-0 rounded-none overflow-hidden z-[60]">
           <DialogHeader className="p-6 bg-muted/50 border-b">
             <DialogTitle className="text-3xl font-black uppercase tracking-tight text-center">Mesa #{currentOrder?.tableNumber}</DialogTitle>
@@ -309,6 +318,35 @@ export default function CashierPage() {
               </Card>
             </div>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showPixDialog} onOpenChange={setShowPixDialog}>
+        <DialogContent className="sm:max-w-md rounded-3xl">
+          <DialogHeader className="items-center text-center">
+            <div className="h-16 w-16 bg-primary/10 rounded-2xl flex items-center justify-center mb-4"><QrCode className="h-8 w-8 text-primary" /></div>
+            <DialogTitle className="text-2xl font-black">PAGAMENTO VIA PIX</DialogTitle>
+            <DialogDescription>Apresente o QR Code ao cliente</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col items-center justify-center py-6 gap-6">
+            <div className="relative h-64 w-64 bg-white p-4 rounded-3xl shadow-xl overflow-hidden border-8 border-primary/5">
+              {company?.settings?.pixQrCode ? (
+                <Image src={company.settings.pixQrCode} alt="PIX QR Code" fill className="object-contain p-2" />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center text-muted-foreground text-[10px] text-center uppercase font-bold px-4">QR Code não configurado no painel ADM</div>
+              )}
+            </div>
+            <div className="w-full space-y-2">
+              <p className="text-[10px] font-bold text-muted-foreground uppercase text-center tracking-widest">Chave PIX</p>
+              <Button variant="secondary" className="w-full h-14 rounded-xl border border-dashed flex justify-between px-4 group" onClick={handleCopyPixKey}>
+                <span className="font-mono text-sm truncate max-w-[200px]">{company?.settings?.pixKey || 'Não cadastrada'}</span>
+                {copied ? <Check className="text-emerald-500" /> : <Copy className="group-hover:text-primary transition-colors" />}
+              </Button>
+            </div>
+          </div>
+          <DialogFooter className="sm:justify-center">
+            <Button className="h-14 w-full rounded-2xl font-bold text-lg" onClick={() => handleCloseOrder('PIX')}>PAGAMENTO RECEBIDO</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
