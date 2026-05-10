@@ -33,7 +33,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Order, User, Company, Notification } from '@/lib/types';
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
-import { doc, updateDoc, query, collection, where, orderBy } from 'firebase/firestore';
+import { doc, updateDoc, query, collection, where } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 
 // ─── Tipos locais ────────────────────────────────────────────────────────────
@@ -64,20 +64,25 @@ export default function CashierPage() {
   const { data: company } = useDoc<Company>(companyRef);
 
   // Pedidos em status "billing" (aguardando pagamento)
-  const billingQuery = useMemoFirebase(() => {
+  const billingQueryRaw = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
     return query(
       collection(db, 'orders'),
       where('companyId', '==', profile.companyId),
-      where('status', '==', 'billing'),
-      orderBy('updatedAt', 'desc')
+      where('status', '==', 'billing')
     );
   }, [db, profile?.companyId]);
 
-  const { data: pendingOrders, loading } = useCollection<Order>(billingQuery);
+  const { data: pendingOrdersRaw, loading } = useCollection<Order>(billingQueryRaw);
+
+  // Ordenação manual para evitar erro de índice no Firestore
+  const pendingOrders = useMemo(() => {
+    if (!pendingOrdersRaw) return [];
+    return [...pendingOrdersRaw].sort((a, b) => b.updatedAt - a.updatedAt);
+  }, [pendingOrdersRaw]);
 
   // Pedidos fechados hoje (para total de vendas)
-  const closedQuery = useMemoFirebase(() => {
+  const closedQueryRaw = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
     const startOfDay = new Date(); startOfDay.setHours(0,0,0,0);
     return query(
@@ -88,21 +93,32 @@ export default function CashierPage() {
     );
   }, [db, profile?.companyId]);
 
-  const { data: closedOrders } = useCollection<Order>(closedQuery);
-  const totalHoje = closedOrders?.reduce((acc, o) => acc + (o.total || 0), 0) ?? 0;
+  const { data: closedOrdersRaw } = useCollection<Order>(closedQueryRaw);
+  
+  const closedOrders = useMemo(() => {
+    if (!closedOrdersRaw) return [];
+    return [...closedOrdersRaw].sort((a, b) => (b.closedAt || 0) - (a.closedAt || 0));
+  }, [closedOrdersRaw]);
+
+  const totalHoje = closedOrders.reduce((acc, o) => acc + (o.total || 0), 0);
 
   // Notificações não lidas para o caixa
-  const cashierNotifsQuery = useMemoFirebase(() => {
+  const cashierNotifsQueryRaw = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
     return query(
       collection(db, 'notifications'),
       where('companyId', '==', profile.companyId),
       where('targetRole', '==', 'cashier'),
-      where('read', '==', false),
-      orderBy('createdAt', 'desc')
+      where('read', '==', false)
     );
   }, [db, profile?.companyId]);
-  const { data: cashierNotifs } = useCollection<Notification>(cashierNotifsQuery);
+  
+  const { data: cashierNotifsRaw } = useCollection<Notification>(cashierNotifsQueryRaw);
+
+  const cashierNotifs = useMemo(() => {
+    if (!cashierNotifsRaw) return [];
+    return [...cashierNotifsRaw].sort((a, b) => b.createdAt - a.createdAt);
+  }, [cashierNotifsRaw]);
 
   // ─── Estado do modal de pagamento ─────────────────────────────────────────
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
@@ -231,11 +247,11 @@ export default function CashierPage() {
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-black uppercase tracking-tighter font-headline">Contas Aguardando Checkout</h2>
           <Badge variant="outline" className="font-bold border-amber-500/30 text-amber-500 uppercase text-[10px]">
-            {pendingOrders?.length || 0} Pendentes
+            {pendingOrders.length} Pendentes
           </Badge>
         </div>
 
-        {(!pendingOrders || pendingOrders.length === 0) ? (
+        {pendingOrders.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 border-2 border-dashed rounded-[2rem] bg-muted/5 opacity-50">
             <CheckCircle2 className="h-12 w-12 text-emerald-500 mb-4" />
             <p className="font-black text-sm uppercase tracking-widest">Nenhuma conta pendente</p>
