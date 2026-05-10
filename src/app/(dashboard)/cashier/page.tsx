@@ -23,9 +23,11 @@ import {
   CreditCard,
   Banknote,
   ArrowLeft,
-  QrCode
+  QrCode,
+  Copy,
+  Check
 } from "lucide-react";
-import { User, Order, OrderItem } from '@/lib/types';
+import { User, Order, OrderItem, Company } from '@/lib/types';
 import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { doc, updateDoc, collection, query, where } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
@@ -41,6 +43,7 @@ import {
 } from "@/components/ui/dialog";
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
+import Image from 'next/image';
 
 const QUICK_MENU = [
   { name: "Café Expresso", price: 6.00 },
@@ -60,6 +63,8 @@ export default function CashierPage() {
   const [isClosing, setIsClosing] = useState(false);
   const [isAddingItem, setIsAddingItem] = useState(false);
   const [paymentStep, setPaymentStep] = useState<'details' | 'payment'>('details');
+  const [showPixDialog, setShowPixDialog] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const userDocRef = useMemo(() => {
     if (!db || !user) return null;
@@ -67,6 +72,13 @@ export default function CashierPage() {
   }, [db, user?.uid]);
   
   const { data: profile, loading: loadingProfile } = useDoc<User>(userDocRef);
+
+  const companyRef = useMemo(() => {
+    if (!db || !profile?.companyId) return null;
+    return doc(db, 'companies', profile.companyId);
+  }, [db, profile?.companyId]);
+
+  const { data: company } = useDoc<Company>(companyRef);
 
   const activeOrdersQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
@@ -234,6 +246,7 @@ export default function CashierPage() {
         });
         setSelectedOrderId(null);
         setPaymentStep('details');
+        setShowPixDialog(false);
       })
       .catch(e => {
         errorEmitter.emit('permission-error', new FirestorePermissionError({
@@ -243,6 +256,13 @@ export default function CashierPage() {
         }));
       })
       .finally(() => setIsClosing(false));
+  };
+
+  const copyToClipboard = (text: string) => {
+    navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+    toast({ title: "Chave Copiada" });
   };
 
   const openDialog = (id: string) => {
@@ -503,7 +523,7 @@ export default function CashierPage() {
                       <Button 
                         variant="outline" 
                         className="w-full h-20 bg-emerald-500/10 border-emerald-500/30 text-emerald-500 flex justify-between px-8 rounded-3xl hover:bg-emerald-500/20 group transition-all"
-                        onClick={() => handleCloseOrder('PIX')}
+                        onClick={() => setShowPixDialog(true)}
                         disabled={isClosing}
                       >
                         <div className="flex items-center gap-6">
@@ -598,6 +618,90 @@ export default function CashierPage() {
                   )}
                 </div>
               </Card>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* PIX Payment Dialog */}
+      <Dialog open={showPixDialog} onOpenChange={setShowPixDialog}>
+        <DialogContent className="sm:max-w-[450px] p-0 overflow-hidden border-emerald-500/20 z-[70]">
+          <DialogHeader className="p-8 pb-4 text-center bg-emerald-500/5">
+            <div className="mx-auto bg-emerald-500/10 w-16 h-16 rounded-3xl flex items-center justify-center mb-4">
+              <QrCode className="h-8 w-8 text-emerald-500" />
+            </div>
+            <DialogTitle className="text-2xl font-black uppercase tracking-tight text-emerald-600">
+              Pagamento via PIX
+            </DialogTitle>
+            <DialogDescription className="font-bold text-emerald-600/60 uppercase text-[10px] tracking-widest">
+              Apresente o QR Code ao cliente para concluir
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="p-8 space-y-8">
+            <div className="flex flex-col items-center gap-6">
+              <div className="relative group">
+                <div className="absolute -inset-1 rounded-3xl bg-emerald-500/20 blur opacity-75 group-hover:opacity-100 transition duration-500" />
+                <div className="relative bg-white p-4 rounded-3xl border-2 border-emerald-500/10">
+                  {company?.settings?.pixQrCode ? (
+                    <div className="relative w-48 h-48">
+                      <Image 
+                        src={company.settings.pixQrCode} 
+                        alt="PIX QR Code" 
+                        fill
+                        className="object-contain"
+                      />
+                    </div>
+                  ) : (
+                    <div className="w-48 h-48 bg-muted flex flex-col items-center justify-center gap-2 rounded-2xl">
+                      <X className="h-8 w-8 text-muted-foreground" />
+                      <p className="text-[8px] font-black uppercase text-center px-4">QR Code não configurado nas definições</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="w-full space-y-2">
+                <p className="text-[10px] font-black uppercase text-muted-foreground tracking-widest text-center">Chave PIX</p>
+                <div 
+                  className="flex items-center justify-between p-4 bg-muted/30 rounded-2xl border border-white/5 cursor-pointer hover:bg-muted/50 transition-all group"
+                  onClick={() => copyToClipboard(company?.settings?.pixKey || '')}
+                >
+                  <code className="text-xs font-mono font-bold truncate max-w-[280px]">
+                    {company?.settings?.pixKey || 'Chave não cadastrada'}
+                  </code>
+                  {copied ? <Check className="h-4 w-4 text-emerald-500" /> : <Copy className="h-4 w-4 text-muted-foreground group-hover:text-primary" />}
+                </div>
+              </div>
+
+              <div className="w-full bg-emerald-500/10 p-4 rounded-2xl border border-emerald-500/20 text-center">
+                <p className="text-[10px] font-black uppercase text-emerald-600/80 tracking-widest mb-1">Valor Total</p>
+                <p className="text-3xl font-black text-emerald-600 tracking-tighter">
+                  R$ {currentOrder?.total.toFixed(2)}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid gap-3">
+              <Button 
+                className="w-full h-16 bg-emerald-600 hover:bg-emerald-700 text-white font-black uppercase tracking-widest text-xs shadow-xl shadow-emerald-500/20 rounded-2xl"
+                onClick={() => handleCloseOrder('PIX')}
+                disabled={isClosing}
+              >
+                {isClosing ? <Loader2 className="animate-spin" /> : (
+                  <>
+                    <CheckCircle2 className="mr-2 h-5 w-5" /> Confirmar Recebimento
+                  </>
+                )}
+              </Button>
+              <Button 
+                variant="ghost" 
+                className="w-full h-12 text-muted-foreground hover:text-foreground font-black uppercase text-[10px] tracking-widest"
+                onClick={() => setShowPixDialog(false)}
+                disabled={isClosing}
+              >
+                Cancelar e Voltar
+              </Button>
             </div>
           </div>
         </DialogContent>
