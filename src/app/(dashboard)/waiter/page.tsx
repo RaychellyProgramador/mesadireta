@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { Table, User as AppUser, Notification } from "@/lib/types";
 import { useUser, useDoc, useFirestore, useAuth, useCollection, useMemoFirebase } from '@/firebase';
-import { doc, collection, query, where, orderBy } from 'firebase/firestore';
+import { doc, collection, query, where } from 'firebase/firestore';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -48,16 +48,22 @@ function WaiterContent() {
   
   const { data: profile, loading: loadingProfile } = useDoc<AppUser>(userDocRef);
 
+  // Consulta simplificada para evitar erros de índice ausente e garantir exibição
   const tablesQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
     return query(
       collection(db, 'tables'), 
-      where('companyId', '==', profile.companyId), 
-      orderBy('number', 'asc')
+      where('companyId', '==', profile.companyId)
     );
   }, [db, profile?.companyId]);
 
-  const { data: tables, loading: loadingTables, error: tablesError } = useCollection<Table>(tablesQuery);
+  const { data: allTables, loading: loadingTables } = useCollection<Table>(tablesQuery);
+
+  // Ordenação manual no cliente para garantir funcionamento imediato
+  const tables = useMemo(() => {
+    if (!allTables) return [];
+    return [...allTables].sort((a, b) => a.number - b.number);
+  }, [allTables]);
 
   // Notificações de itens prontos para o garçom
   const waiterNotifsQuery = useMemoFirebase(() => {
@@ -83,6 +89,11 @@ function WaiterContent() {
     } finally {
       setIsLoggingIn(false);
     }
+  };
+
+  const handleRefresh = () => {
+    router.refresh();
+    toast({ title: "Atualizando dados...", duration: 1000 });
   };
 
   if (loadingAuth || loadingProfile || (user && loadingTables)) {
@@ -132,9 +143,9 @@ function WaiterContent() {
           <p className="text-sm text-muted-foreground">Selecione uma mesa para atender ou abrir comanda.</p>
         </div>
         <div className="flex gap-2">
-          <Badge variant="outline" className="h-10 px-4 font-bold bg-muted/20">
-            {tables?.length || 0} Mesas Ativas
-          </Badge>
+          <Button variant="outline" size="sm" className="h-10 px-4 font-bold bg-muted/20" onClick={handleRefresh}>
+            <RefreshCw className="h-4 w-4 mr-2" /> {tables?.length || 0} Mesas
+          </Button>
         </div>
       </header>
 
@@ -143,7 +154,7 @@ function WaiterContent() {
           <TableIcon className="h-16 w-16 text-muted-foreground opacity-20" />
           <h2 className="text-lg font-black uppercase">Nenhuma mesa encontrada</h2>
           <p className="text-sm text-muted-foreground max-w-xs">Peça ao administrador para gerar as mesas nas configurações da empresa.</p>
-          <Button variant="outline" className="mt-2 rounded-xl" onClick={() => router.refresh()}>
+          <Button variant="outline" className="mt-2 rounded-xl" onClick={handleRefresh}>
             <RefreshCw className="h-4 w-4 mr-2" /> Atualizar
           </Button>
         </div>

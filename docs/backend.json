@@ -59,6 +59,21 @@
       },
       "required": ["name", "email", "role", "active"]
     },
+    "Table": {
+      "title": "Mesa",
+      "description": "Mesa de atendimento do restaurante.",
+      "type": "object",
+      "properties": {
+        "number": { "type": "number" },
+        "capacity": { "type": "number" },
+        "status": { "type": "string", "enum": ["available", "occupied", "billing", "cleaning"] },
+        "companyId": { "type": "string" },
+        "currentOrderId": { "type": "string" },
+        "waiterName": { "type": "string" },
+        "guestsCount": { "type": "number" }
+      },
+      "required": ["number", "status", "companyId"]
+    },
     "Order": {
       "title": "Pedido",
       "description": "Pedido de consumo vinculado a uma mesa e empresa.",
@@ -124,6 +139,10 @@
     "/users/{userId}": {
       "schema": "User",
       "description": "Usuários do sistema."
+    },
+    "/tables/{tableId}": {
+      "schema": "Table",
+      "description": "Mesas do restaurante."
     },
     "/orders/{orderId}": {
       "schema": "Order",
