@@ -14,10 +14,11 @@ import {
   X,
   UtensilsCrossed,
   Loader2,
-  Clock
+  Clock,
+  User
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Order, User } from "@/lib/types";
+import { Order, User as AppUser } from "@/lib/types";
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { doc, updateDoc, query, collection, where } from 'firebase/firestore';
 import { signInWithEmailAndPassword, signOut } from 'firebase/auth';
@@ -60,9 +61,9 @@ function KitchenContent() {
     return doc(db, 'users', user.uid);
   }, [db, user?.uid]);
   
-  const { data: profile, loading: loadingProfile } = useDoc<User>(userDocRef);
+  const { data: profile, loading: loadingProfile } = useDoc<AppUser>(userDocRef);
 
-  // Consulta pedidos abertos da empresa (removido orderBy para evitar erro de índice)
+  // Consulta pedidos abertos da empresa
   const kitchenOrdersQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
     return query(
@@ -233,10 +234,18 @@ function KitchenContent() {
       <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {productionOrders.map(order => (
           <Card key={order.id} className="border-2 border-primary/10 shadow-xl flex flex-col overflow-hidden bg-card/50 backdrop-blur-sm">
-            <CardHeader className="flex flex-row justify-between items-center border-b bg-muted/30 p-4">
-              <CardTitle className="text-3xl font-black">
-                <span className="text-primary text-xl mr-1">#</span>{order.tableNumber}
-              </CardTitle>
+            <CardHeader className="flex flex-row justify-between items-start border-b bg-muted/30 p-4">
+              <div className="flex flex-col">
+                <CardTitle className="text-3xl font-black">
+                  <span className="text-primary text-xl mr-1">#</span>{order.tableNumber}
+                </CardTitle>
+                <div className="flex items-center gap-1 mt-1">
+                  <User className="h-3 w-3 text-muted-foreground" />
+                  <span className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">
+                    {order.waiterName}
+                  </span>
+                </div>
+              </div>
               <div className="flex items-center gap-1.5 text-muted-foreground">
                 <Clock className="h-4 w-4" />
                 <span className="text-sm font-black">
@@ -285,8 +294,7 @@ function KitchenContent() {
                 ))}
               </ul>
             </CardContent>
-            <div className="p-4 bg-muted/20 border-t border-white/5 flex justify-between items-center">
-              <span className="text-[10px] font-black uppercase text-muted-foreground">Garçom: {order.waiterName}</span>
+            <div className="p-4 bg-muted/20 border-t border-white/5 flex justify-end items-center">
               <Badge variant="outline" className="text-[9px] font-black uppercase px-2 py-0 h-5">
                 {order.items.length} ITENS
               </Badge>
