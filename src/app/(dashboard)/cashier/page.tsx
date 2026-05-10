@@ -32,7 +32,8 @@ import {
   Minus,
   Search,
   ShoppingCart,
-  Tag
+  History,
+  Clock
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Order, User, Company, Notification, Product, Category, OrderItem } from '@/lib/types';
@@ -53,6 +54,9 @@ const formatDateTime = (ts: number) =>
     day: '2-digit', month: '2-digit', year: 'numeric',
     hour: '2-digit', minute: '2-digit',
   });
+
+const formatTime = (ts: number) =>
+  new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
 export default function CashierPage() {
   const { user } = useUser();
@@ -97,7 +101,7 @@ export default function CashierPage() {
     return [...pendingOrdersRaw].sort((a, b) => b.updatedAt - a.updatedAt);
   }, [pendingOrdersRaw]);
 
-  // Pedidos fechados hoje
+  // Pedidos fechados hoje (para receita e histórico)
   const closedQueryRaw = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
     const startOfDay = new Date(); startOfDay.setHours(0,0,0,0);
@@ -110,7 +114,15 @@ export default function CashierPage() {
   }, [db, profile?.companyId]);
 
   const { data: closedOrdersRaw } = useCollection<Order>(closedQueryRaw);
-  const totalHoje = closedOrdersRaw?.reduce((acc, o) => acc + (o.total || 0), 0) ?? 0;
+  
+  const totalHoje = useMemo(() => {
+    return closedOrdersRaw?.reduce((acc, o) => acc + (o.total || 0), 0) ?? 0;
+  }, [closedOrdersRaw]);
+
+  const closedOrders = useMemo(() => {
+    if (!closedOrdersRaw) return [];
+    return [...closedOrdersRaw].sort((a, b) => (b.closedAt || 0) - (a.closedAt || 0));
+  }, [closedOrdersRaw]);
 
   // Notificações
   const cashierNotifsQueryRaw = useMemoFirebase(() => {
@@ -387,6 +399,62 @@ export default function CashierPage() {
         </div>
       </div>
 
+      {/* Histórico de Vendas Pagas */}
+      <div className="space-y-4 pt-8 border-t border-border/50">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-black uppercase tracking-tighter font-headline flex items-center gap-2">
+            <History className="h-5 w-5 text-muted-foreground" />
+            Vendas Finalizadas (Hoje)
+          </h2>
+          <Badge variant="secondary" className="font-bold text-[10px] uppercase">
+            {closedOrders.length} totais
+          </Badge>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          {closedOrders.map(order => (
+            <Card key={order.id} className="rounded-2xl border-none bg-muted/20 hover:bg-muted/30 transition-colors shadow-sm overflow-hidden border border-transparent hover:border-border/50">
+              <CardContent className="p-5 flex flex-col gap-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className="h-8 w-8 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center font-black text-xs">
+                      #{order.tableNumber}
+                    </div>
+                    <span className="text-[10px] font-black uppercase tracking-widest truncate max-w-[80px]">
+                      {order.clientName || 'Consumidor'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1 text-[9px] font-bold text-muted-foreground">
+                    <Clock className="h-3 w-3" />
+                    {order.closedAt ? formatTime(order.closedAt) : '--:--'}
+                  </div>
+                </div>
+                
+                <div className="flex items-center justify-between mt-1">
+                  <div className="flex flex-col">
+                    <span className="text-[9px] font-bold uppercase text-muted-foreground tracking-widest">Valor Pago</span>
+                    <span className="text-lg font-black tracking-tighter">{fmt(order.total)}</span>
+                  </div>
+                  <Badge variant="outline" className={cn(
+                    "text-[9px] font-black uppercase px-2 py-0.5",
+                    order.paymentMethod === 'pix' ? "border-emerald-500/50 text-emerald-500 bg-emerald-500/5" :
+                    order.paymentMethod === 'card' ? "border-blue-500/50 text-blue-500 bg-blue-500/5" :
+                    "border-amber-500/50 text-amber-500 bg-amber-500/5"
+                  )}>
+                    {order.paymentMethod === 'pix' ? 'PIX' : order.paymentMethod === 'card' ? 'CARD' : 'CASH'}
+                  </Badge>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+          {closedOrders.length === 0 && (
+            <div className="col-span-full py-12 text-center opacity-30">
+              <p className="text-xs font-bold uppercase tracking-widest italic">Nenhuma venda registrada ainda.</p>
+            </div>
+          )}
+        </div>
+      </div>
+
       {/* MODAL DE CHECKOUT */}
       <Dialog open={!!selectedOrder} onOpenChange={closeModal}>
         <DialogContent className="sm:max-w-md rounded-[3rem] p-0 border-none shadow-2xl overflow-hidden bg-background">
@@ -622,7 +690,7 @@ export default function CashierPage() {
                 </div>
               </DialogHeader>
               <div className="px-8 pb-8">
-                <div id="receipt-print" className="rounded-3xl border-2 border-dashed border-border p-6 font-mono text-[11px] bg-white text-black space-y-4 shadow-sm">
+                <div id="receipt-print" className="rounded-3xl border-2 border-dashed border-black p-6 font-mono text-[11px] bg-white text-black space-y-4 shadow-sm">
                   <div className="text-center border-b border-dashed border-black pb-4">
                     <p className="font-black text-sm uppercase tracking-widest">{company?.name || 'MesaDireta'}</p>
                     <p className="text-[9px] uppercase font-bold opacity-70">{formatDateTime(receiptData.paidAt)}</p>
