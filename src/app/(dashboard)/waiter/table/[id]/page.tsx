@@ -13,11 +13,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import {
   Plus, Minus, ShoppingCart, Send, Loader2, ArrowLeft,
   Users, Utensils, CheckCircle2, UserCircle, BookOpen, Search,
-  Receipt, AlertCircle, ShieldAlert, Trash2, XCircle
+  Receipt, AlertCircle, ShieldAlert, Trash2, XCircle, X
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Order, OrderItem, Product, Category, User, Table, Notification } from '@/lib/types';
-import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
+import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import {
   doc, updateDoc, addDoc, collection, query, where,
   orderBy, getDoc, writeBatch
@@ -70,6 +70,7 @@ export default function TablePage() {
   const [showCart, setShowCart] = useState(false);
   const [showBillingConfirm, setShowBillingConfirm] = useState(false);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
+  const [itemToCancel, setItemToCancel] = useState<OrderItem | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [concurrencyError, setConcurrencyError] = useState(false);
 
@@ -237,7 +238,6 @@ export default function TablePage() {
       const now = Date.now();
       const batch = writeBatch(db);
 
-      // Se houver um pedido, marca como cancelado
       if (table.currentOrderId) {
         batch.update(doc(db, 'orders', table.currentOrderId), {
           status: 'cancelled',
@@ -245,7 +245,6 @@ export default function TablePage() {
         });
       }
 
-      // Libera a mesa
       batch.update(doc(db, 'tables', table.id), {
         status: 'available',
         currentOrderId: null,
@@ -264,6 +263,28 @@ export default function TablePage() {
     } finally {
       setIsSubmitting(false);
       setShowCancelConfirm(false);
+    }
+  };
+
+  const handleCancelItem = async () => {
+    if (!db || !currentOrder || !itemToCancel || isBilling) return;
+    setIsSubmitting(true);
+    try {
+      const updatedItems = currentOrder.items.filter(i => i.id !== itemToCancel.id);
+      const updatedTotal = updatedItems.reduce((acc, i) => acc + i.price * i.quantity, 0);
+
+      await updateDoc(doc(db, 'orders', currentOrder.id), {
+        items: updatedItems,
+        total: updatedTotal,
+        updatedAt: Date.now()
+      });
+
+      toast({ title: 'Item cancelado', description: `${itemToCancel.productName} removido do pedido.` });
+    } catch (e) {
+      toast({ variant: 'destructive', title: 'Erro ao cancelar item' });
+    } finally {
+      setIsSubmitting(false);
+      setItemToCancel(null);
     }
   };
 
@@ -293,7 +314,7 @@ export default function TablePage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          {table.status !== 'available' && (
+          {table.status !== 'available' && !isBilling && (
             <Button 
               variant="ghost"
               size="icon"
@@ -383,16 +404,25 @@ export default function TablePage() {
           </div>
 
           {currentOrder && currentOrder.items.length > 0 && (
-            <div className="md:col-span-2 pt-1">
-              <div className="flex flex-wrap gap-1.5">
+            <div className="md:col-span-2 pt-2 space-y-2">
+              <Label className="text-[9px] font-black uppercase text-muted-foreground ml-1">Consumo Atual</Label>
+              <div className="flex flex-wrap gap-2">
                 {currentOrder.items.map(item => (
-                  <Badge key={item.id} variant="secondary" className="text-[9px] font-bold gap-1.5 py-1 px-2.5 bg-card/80 border-none shadow-sm">
-                    {item.quantity}x {item.productName}
+                  <Badge key={item.id} variant="secondary" className="group text-[10px] font-bold gap-2 py-1.5 px-3 bg-card border-none shadow-sm hover:bg-muted transition-colors">
                     <div className={cn(
-                      "h-1.5 w-1.5 rounded-full",
+                      "h-2 w-2 rounded-full",
                       item.status === 'ready' ? 'bg-emerald-500' : 
                       item.status === 'preparing' ? 'bg-amber-500' : 'bg-muted-foreground'
                     )} />
+                    <span className="max-w-[120px] truncate">{item.quantity}x {item.productName}</span>
+                    {!isBilling && (
+                      <button 
+                        onClick={() => setItemToCancel(item)}
+                        className="ml-1 text-muted-foreground hover:text-destructive transition-colors opacity-0 group-hover:opacity-100"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    )}
                   </Badge>
                 ))}
               </div>
@@ -564,6 +594,29 @@ export default function TablePage() {
             <Button className="flex-1 rounded-xl bg-destructive hover:bg-destructive/90 text-white uppercase font-bold text-[10px] gap-2" onClick={handleCancelOrder} disabled={isSubmitting}>
               {isSubmitting ? <Loader2 className="animate-spin h-3 w-3" /> : <Trash2 className="h-3 w-3" />}
               Confirmar Cancelamento
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!itemToCancel} onOpenChange={() => setItemToCancel(null)}>
+        <DialogContent className="sm:max-w-[400px] rounded-3xl p-6 overflow-hidden border-none shadow-2xl bg-background">
+          <div className="flex flex-col items-center text-center gap-4 py-4">
+            <div className="h-16 w-16 rounded-2xl bg-destructive/10 flex items-center justify-center text-destructive">
+              <X className="h-8 w-8" />
+            </div>
+            <div>
+              <DialogTitle className="text-xl font-black uppercase tracking-tight">Cancelar Item?</DialogTitle>
+              <DialogDescription className="text-xs mt-2 px-4">
+                Deseja remover <strong>{itemToCancel?.quantity}x {itemToCancel?.productName}</strong> do pedido?
+              </DialogDescription>
+            </div>
+          </div>
+          <DialogFooter className="flex flex-col sm:flex-row gap-2">
+            <Button variant="ghost" className="flex-1 rounded-xl uppercase font-bold text-[10px]" onClick={() => setItemToCancel(null)} disabled={isSubmitting}>Voltar</Button>
+            <Button className="flex-1 rounded-xl bg-destructive hover:bg-destructive/90 text-white uppercase font-bold text-[10px] gap-2" onClick={handleCancelItem} disabled={isSubmitting}>
+              {isSubmitting ? <Loader2 className="animate-spin h-3 w-3" /> : <Trash2 className="h-3 w-3" />}
+              Remover Item
             </Button>
           </DialogFooter>
         </DialogContent>
