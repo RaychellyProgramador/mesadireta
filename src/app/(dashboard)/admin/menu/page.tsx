@@ -31,7 +31,7 @@ import {
   PackageSearch
 } from "lucide-react";
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, doc, addDoc, deleteDoc, updateDoc, query, where, orderBy } from 'firebase/firestore';
+import { collection, doc, addDoc, deleteDoc, updateDoc, query, where } from 'firebase/firestore';
 import { Category, Product, User } from '@/lib/types';
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
@@ -46,19 +46,31 @@ export default function MenuManagementPage() {
   const adminDocRef = useMemo(() => db && user ? doc(db, 'users', user.uid) : null, [db, user?.uid]);
   const { data: profile } = useDoc<User>(adminDocRef);
 
-  // Categorias
-  const categoriesQuery = useMemoFirebase(() => {
+  // Categorias - Removido orderBy para evitar erro de índice ausente no Firestore
+  const categoriesQueryRaw = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
-    return query(collection(db, 'categories'), where('companyId', '==', profile.companyId), orderBy('name', 'asc'));
+    return query(collection(db, 'categories'), where('companyId', '==', profile.companyId));
   }, [db, profile?.companyId]);
-  const { data: categories, loading: categoriesLoading } = useCollection<Category>(categoriesQuery);
+  const { data: categoriesRaw, loading: categoriesLoading } = useCollection<Category>(categoriesQueryRaw);
 
-  // Produtos
-  const productsQuery = useMemoFirebase(() => {
+  // Ordenação manual no cliente
+  const categories = useMemo(() => {
+    if (!categoriesRaw) return [];
+    return [...categoriesRaw].sort((a, b) => a.name.localeCompare(b.name));
+  }, [categoriesRaw]);
+
+  // Produtos - Removido orderBy para evitar erro de índice ausente no Firestore
+  const productsQueryRaw = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
-    return query(collection(db, 'products'), where('companyId', '==', profile.companyId), orderBy('name', 'asc'));
+    return query(collection(db, 'products'), where('companyId', '==', profile.companyId));
   }, [db, profile?.companyId]);
-  const { data: products, loading: productsLoading } = useCollection<Product>(productsQuery);
+  const { data: productsRaw, loading: productsLoading } = useCollection<Product>(productsQueryRaw);
+
+  // Ordenação manual no cliente
+  const products = useMemo(() => {
+    if (!productsRaw) return [];
+    return [...productsRaw].sort((a, b) => a.name.localeCompare(b.name));
+  }, [productsRaw]);
 
   // Estados para formulários
   const [newCatName, setNewCatName] = useState('');
@@ -215,22 +227,14 @@ export default function MenuManagementPage() {
                     <Label>Categoria</Label>
                     <Select value={newProdCatId} onValueChange={setNewProdCatId} required>
                       <SelectTrigger className="h-12 rounded-xl">
-                        <SelectValue placeholder="Selecione uma categoria..." />
+                        <SelectValue placeholder={categoriesLoading ? "Carregando..." : "Selecione uma categoria..."} />
                       </SelectTrigger>
                       <SelectContent>
-                        {categoriesLoading ? (
-                          <div className="flex items-center justify-center p-4">
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          </div>
-                        ) : (
-                          <>
-                            {categories?.map(cat => (
-                              <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
-                            ))}
-                            {(!categories || categories.length === 0) && (
-                              <div className="p-2 text-xs text-muted-foreground text-center">Nenhuma categoria encontrada</div>
-                            )}
-                          </>
+                        {categories.map(cat => (
+                          <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
+                        ))}
+                        {categories.length === 0 && !categoriesLoading && (
+                          <SelectItem value="none" disabled>Nenhuma categoria encontrada</SelectItem>
                         )}
                       </SelectContent>
                     </Select>
@@ -253,12 +257,12 @@ export default function MenuManagementPage() {
             <h2 className="text-lg font-bold uppercase tracking-tight font-headline">Categorias Ativas</h2>
           </div>
           <div className="space-y-2">
-            {categories?.map(cat => (
+            {categories.map(cat => (
               <Card key={cat.id} className="rounded-xl border-border/50 group hover:border-primary/30 transition-all">
                 <CardContent className="p-4 flex items-center justify-between">
                   <div className="flex flex-col">
                     <span className="font-bold text-sm uppercase">{cat.name}</span>
-                    <span className="text-[10px] text-muted-foreground">{products?.filter(p => p.categoryId === cat.id).length || 0} produtos</span>
+                    <span className="text-[10px] text-muted-foreground">{products.filter(p => p.categoryId === cat.id).length || 0} produtos</span>
                   </div>
                   <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => handleDeleteCategory(cat.id)}>
                     <Trash2 className="h-4 w-4" />
@@ -266,7 +270,7 @@ export default function MenuManagementPage() {
                 </CardContent>
               </Card>
             ))}
-            {(!categories || categories.length === 0) && !categoriesLoading && (
+            {categories.length === 0 && !categoriesLoading && (
               <div className="text-center py-12 border-2 border-dashed rounded-2xl opacity-40">
                 <AlertCircle className="h-8 w-8 mx-auto mb-2" />
                 <p className="text-xs font-bold uppercase">Nenhuma categoria cadastrada</p>
@@ -283,8 +287,8 @@ export default function MenuManagementPage() {
             <h2 className="text-lg font-bold uppercase tracking-tight font-headline">Lista de Produtos</h2>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {products?.map(prod => {
-              const category = categories?.find(c => c.id === prod.categoryId);
+            {products.map(prod => {
+              const category = categories.find(c => c.id === prod.categoryId);
               return (
                 <Card key={prod.id} className={cn("rounded-2xl border-border/50 overflow-hidden transition-all hover:shadow-md", !prod.available && "opacity-60 grayscale")}>
                   <CardContent className="p-5 flex justify-between items-start">
@@ -319,7 +323,7 @@ export default function MenuManagementPage() {
                 </Card>
               );
             })}
-            {(!products || products.length === 0) && !productsLoading && (
+            {products.length === 0 && !productsLoading && (
               <div className="col-span-full text-center py-20 border-2 border-dashed rounded-3xl bg-muted/5 opacity-40">
                 <Utensils className="h-12 w-12 mx-auto mb-3" />
                 <p className="text-sm font-bold uppercase">Nenhum produto cadastrado</p>
