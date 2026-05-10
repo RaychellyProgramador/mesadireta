@@ -19,7 +19,8 @@ import {
   ChevronLeft,
   X,
   Play,
-  User as UserIcon
+  User as UserIcon,
+  PackageCheck
 } from "lucide-react";
 import { Order, User as AppUser, OrderStatus, OrderItem } from "@/lib/types";
 import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
@@ -59,52 +60,49 @@ function KitchenContent() {
   
   const { data: profile, loading: loadingProfile } = useDoc<AppUser>(userDocRef);
 
-  // Pedidos Ativos
-  const activeOrdersQuery = useMemoFirebase(() => {
+  // Consulta Geral de Pedidos (Removido range filter para evitar erro de índice ausente)
+  const ordersQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
     return query(
       collection(db, 'orders'), 
-      where('companyId', '==', profile.companyId), 
-      where('status', 'in', ['open', 'billing'])
+      where('companyId', '==', profile.companyId)
     );
   }, [db, profile?.companyId]);
 
-  const { data: activeOrdersRaw, loading: loadingActive } = useCollection<Order>(activeOrdersQuery);
+  const { data: allOrders, loading: loadingOrders } = useCollection<Order>(ordersQuery);
 
-  // Pedidos Concluídos do Dia
-  const completedOrdersQuery = useMemoFirebase(() => {
-    if (!db || !profile?.companyId) return null;
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
-    return query(
-      collection(db, 'orders'),
-      where('companyId', '==', profile.companyId),
-      where('updatedAt', '>=', startOfDay.getTime())
-    );
-  }, [db, profile?.companyId]);
-
-  const { data: completedOrdersRaw, loading: loadingCompleted } = useCollection<Order>(completedOrdersQuery);
-
-  // Filtra e ordena ordens de produção
+  // Filtra e ordena ordens de produção (Ativos)
   const productionOrders = useMemo(() => {
-    if (!activeOrdersRaw) return [];
-    return activeOrdersRaw
+    if (!allOrders) return [];
+    return allOrders
       .filter(order => 
+        (order.status === 'open' || order.status === 'billing') &&
         order.items.some(item => item.status === 'pending' || item.status === 'preparing')
       )
       .sort((a, b) => a.createdAt - b.createdAt);
-  }, [activeOrdersRaw]);
+  }, [allOrders]);
 
-  // Filtra e ordena ordens concluídas
+  // Filtra e ordena ordens concluídas do dia (Histórico)
   const finishedOrders = useMemo(() => {
-    if (!completedOrdersRaw) return [];
-    return completedOrdersRaw
-      .filter(order => 
-        order.items.every(item => item.status === 'ready' || item.status === 'delivered') ||
-        order.status === 'closed'
-      )
-      .sort((a, b) => b.updatedAt - a.updatedAt);
-  }, [completedOrdersRaw]);
+    if (!allOrders) return [];
+    const startOfDay = new Date();
+    startOfDay.setHours(0, 0, 0, 0);
+    const startTs = startOfDay.getTime();
+
+    return allOrders
+      .filter(order => {
+        // Pedidos de hoje
+        const isToday = (order.updatedAt || 0) >= startTs || (order.createdAt || 0) >= startTs;
+        if (!isToday) return false;
+
+        // É concluído se todos os itens estão prontos/entregues OU o pedido foi fechado
+        const allItemsReady = order.items.every(item => item.status === 'ready' || item.status === 'delivered');
+        const isClosed = order.status === 'closed';
+
+        return allItemsReady || isClosed;
+      })
+      .sort((a, b) => (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt));
+  }, [allOrders]);
 
   const handleKitchenLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -122,16 +120,13 @@ function KitchenContent() {
   const handleOrderAction = async (order: Order) => {
     if (!db) return;
     
-    // Determina se vamos iniciar preparo ou finalizar todos
     const hasPending = order.items.some(i => i.status === 'pending');
     const nextStatus: OrderStatus = hasPending ? 'preparing' : 'ready';
     
     const updatedItems = order.items.map(item => {
       if (hasPending) {
-        // Se tem pendentes, move os pendentes para preparando
         return item.status === 'pending' ? { ...item, status: nextStatus } : item;
       } else {
-        // Se não tem pendentes, move o que está preparando para pronto
         return item.status === 'preparing' ? { ...item, status: nextStatus } : item;
       }
     });
@@ -143,7 +138,6 @@ function KitchenContent() {
       await updateDoc(orderRef, { items: updatedItems, updatedAt: now });
       
       if (nextStatus === 'ready') {
-        // Notifica o garçom que o pedido está pronto
         await addDoc(collection(db, 'notifications'), {
           companyId: order.companyId,
           type: 'order_ready',
@@ -239,7 +233,6 @@ function KitchenContent() {
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {productionOrders.map(order => {
             const hasPending = order.items.some(i => i.status === 'pending');
-            const onlyPreparing = !hasPending && order.items.some(i => i.status === 'preparing');
 
             return (
               <Card key={order.id} className="rounded-[2rem] border-2 border-primary/10 shadow-xl bg-card overflow-hidden transition-all duration-300 hover:border-primary/30 flex flex-col h-fit">
@@ -306,7 +299,7 @@ function KitchenContent() {
               </Card>
             )
           })}
-          {productionOrders.length === 0 && !loadingActive && (
+          {productionOrders.length === 0 && !loadingOrders && (
             <div className="col-span-full h-[60vh] flex flex-col items-center justify-center gap-6 opacity-20">
               <UtensilsCrossed className="h-32 w-32" />
               <div className="text-center">
@@ -325,30 +318,44 @@ function KitchenContent() {
            
            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
              {finishedOrders.map(order => (
-               <Card key={order.id} className="rounded-2xl border-none bg-muted/20 opacity-80 hover:opacity-100 transition-opacity">
+               <Card key={order.id} className={cn(
+                 "rounded-2xl border-none bg-muted/20 opacity-90 hover:opacity-100 transition-opacity",
+                 order.status === 'closed' && "bg-emerald-500/5"
+               )}>
                  <CardHeader className="p-4 border-b flex flex-row items-center justify-between">
                    <div className="flex items-center gap-3">
                       <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-black text-sm">#{order.tableNumber}</div>
                       <div className="flex flex-col">
-                        <span className="text-[10px] font-black uppercase text-muted-foreground">{formatTime(order.updatedAt)}</span>
+                        <span className="text-[10px] font-black uppercase text-muted-foreground">{formatTime(order.updatedAt || order.createdAt)}</span>
                         <span className="text-[10px] font-black uppercase text-primary/70">{order.waiterName || 'Sem Atendente'}</span>
                       </div>
                    </div>
-                   <Badge variant="outline" className="text-[8px] font-black uppercase border-emerald-500/30 text-emerald-500 bg-emerald-500/5">Pronto</Badge>
+                   <div className="flex items-center gap-2">
+                    {order.status === 'closed' && (
+                      <Badge variant="default" className="text-[8px] font-black uppercase bg-emerald-500 text-white border-none">
+                        <PackageCheck className="h-2.5 w-2.5 mr-1" /> Entregue
+                      </Badge>
+                    )}
+                    <Badge variant="outline" className="text-[8px] font-black uppercase border-primary/30 text-primary bg-primary/5">
+                      Pronto
+                    </Badge>
+                   </div>
                  </CardHeader>
                  <CardContent className="p-4">
-                    <ul className="space-y-1">
+                    <ul className="space-y-2">
                       {order.items.map(item => (
                         <li key={item.id} className="flex justify-between items-center text-[11px] font-bold uppercase">
-                          <span className="text-muted-foreground">{item.quantity}x {item.productName}</span>
-                          <CheckCircle2 className="h-3 w-3 text-emerald-500" />
+                          <span className="text-muted-foreground leading-tight">
+                            <span className="text-primary font-black mr-1">{item.quantity}x</span> {item.productName}
+                          </span>
+                          <CheckCircle2 className="h-3 w-3 text-emerald-500 shrink-0 ml-2" />
                         </li>
                       ))}
                     </ul>
                  </CardContent>
                </Card>
              ))}
-             {finishedOrders.length === 0 && !loadingCompleted && (
+             {finishedOrders.length === 0 && !loadingOrders && (
                <div className="col-span-full py-20 text-center opacity-30 border-2 border-dashed rounded-[3rem]">
                   <p className="text-xs font-black uppercase tracking-widest italic">Nenhum pedido concluído hoje.</p>
                </div>
@@ -357,7 +364,7 @@ function KitchenContent() {
         </div>
       )}
 
-      {/* Recibo de Impressão de Cozinha Organizado e Profissional */}
+      {/* Recibo de Impressão de Cozinha */}
       {printingOrder && (
         <div id="kitchen-receipt-print" className="kitchen-print-container">
            <div className="p-2 font-mono text-black bg-white">
