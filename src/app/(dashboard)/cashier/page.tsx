@@ -12,22 +12,36 @@ import {
   Loader2, 
   CheckCircle2, 
   Save,
-  SendHorizontal,
   Bell,
-  Wallet
+  Wallet,
+  X,
+  Printer
 } from "lucide-react";
 import { User, Order } from '@/lib/types';
 import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { doc, updateDoc, collection, query, where, orderBy } from 'firebase/firestore';
+import { doc, updateDoc, collection, query, where } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Separator } from '@/components/ui/separator';
 
 export default function CashierPage() {
   const { user, loading: loadingAuth } = useUser();
   const db = useFirestore();
   const { toast } = useToast();
   const notifiedBills = useRef<Set<string>>(new Set());
+  
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [isClosing, setIsClosing] = useState(false);
 
   const userDocRef = useMemo(() => {
     if (!db || !user) return null;
@@ -59,7 +73,6 @@ export default function CashierPage() {
     return orders.filter(order => order.status === 'billing');
   }, [orders]);
 
-  // Notificação de pedido de conta
   useEffect(() => {
     if (billingOrders.length > 0) {
       billingOrders.forEach(order => {
@@ -87,7 +100,6 @@ export default function CashierPage() {
       });
     }
     
-    // Limpar IDs de ordens que não estão mais em billing
     const currentBillingIds = new Set(billingOrders.map(o => o.id));
     notifiedBills.current.forEach(id => {
       if (!currentBillingIds.has(id)) notifiedBills.current.delete(id);
@@ -121,12 +133,15 @@ export default function CashierPage() {
     });
   };
 
-  const handleCloseOrder = (orderId: string) => {
-    if (!db) return;
-    const orderRef = doc(db, 'orders', orderId);
+  const handleCloseOrder = () => {
+    if (!db || !selectedOrder) return;
+    setIsClosing(true);
+    
+    const orderRef = doc(db, 'orders', selectedOrder.id);
     updateDoc(orderRef, { status: 'closed', updatedAt: Date.now() })
       .then(() => {
-        toast({ title: "Conta Encerrada", description: "Mesa liberada com sucesso." });
+        toast({ title: "Conta Encerrada", description: `Mesa #${selectedOrder.tableNumber} liberada com sucesso.` });
+        setSelectedOrder(null);
       })
       .catch(e => {
         errorEmitter.emit('permission-error', new FirestorePermissionError({
@@ -134,7 +149,8 @@ export default function CashierPage() {
           operation: 'update',
           requestResourceData: { status: 'closed' }
         }));
-      });
+      })
+      .finally(() => setIsClosing(false));
   };
 
   if (loadingAuth || loadingProfile) {
@@ -235,28 +251,26 @@ export default function CashierPage() {
                 Pedidos de Conta
               </CardTitle>
               <CardDescription className="text-accent/60 font-bold text-[10px] uppercase">
-                Aguardando recebimento
+                Toque para detalhar e receber
               </CardDescription>
             </CardHeader>
             <CardContent className="p-4 space-y-4">
               {billingOrders.map(order => (
                 <div 
                   key={order.id} 
-                  className="p-5 rounded-2xl border-2 border-accent/20 flex flex-col gap-4 bg-accent/5 animate-in zoom-in-95"
+                  className="p-5 rounded-2xl border-2 border-accent/20 flex flex-col gap-4 bg-accent/5 cursor-pointer hover:bg-accent/10 transition-all active:scale-[0.98] animate-in zoom-in-95"
+                  onClick={() => setSelectedOrder(order)}
                 >
                   <div className="flex justify-between items-start">
                     <div>
                       <div className="font-black text-2xl">Mesa #{order.tableNumber}</div>
                       <div className="text-accent font-black text-lg">R$ {order.total.toFixed(2)}</div>
                     </div>
-                    <Badge className="bg-accent text-accent-foreground font-black">CONTA</Badge>
+                    <Badge className="bg-accent text-accent-foreground font-black uppercase text-[10px]">CONTA</Badge>
                   </div>
-                  <Button 
-                    className="w-full bg-accent hover:bg-accent/90 text-accent-foreground font-black uppercase tracking-widest text-xs h-11"
-                    onClick={() => handleCloseOrder(order.id)}
-                  >
-                    <Wallet className="mr-2 h-4 w-4" /> Receber e Liberar
-                  </Button>
+                  <div className="text-[10px] font-black uppercase text-accent/60 tracking-widest">
+                    Clique para gerenciar pagamento
+                  </div>
                 </div>
               ))}
               {billingOrders.length === 0 && (
@@ -288,6 +302,74 @@ export default function CashierPage() {
           </Card>
         </div>
       </div>
+
+      {/* Modal de Detalhamento de Pagamento */}
+      <Dialog open={!!selectedOrder} onOpenChange={(open) => !open && setSelectedOrder(null)}>
+        <DialogContent className="sm:max-w-[500px] border-accent/20">
+          <DialogHeader className="text-center space-y-2">
+            <div className="mx-auto bg-accent/10 w-12 h-12 rounded-full flex items-center justify-center">
+              <Receipt className="h-6 w-6 text-accent" />
+            </div>
+            <DialogTitle className="text-2xl font-black uppercase tracking-tight">
+              Mesa #{selectedOrder?.tableNumber}
+            </DialogTitle>
+            <DialogDescription className="font-bold text-accent/60 uppercase text-[10px]">
+              Resumo Geral de Consumo
+            </DialogDescription>
+          </DialogHeader>
+
+          <Separator className="bg-accent/10" />
+
+          <ScrollArea className="h-[300px] pr-4 my-4">
+            <div className="space-y-4">
+              {selectedOrder?.items.map((item, idx) => (
+                <div key={idx} className="flex justify-between items-center text-sm">
+                  <div className="flex flex-col">
+                    <span className="font-black">{item.quantity}x {item.productName}</span>
+                    <span className="text-[10px] text-muted-foreground uppercase font-bold">R$ {item.price.toFixed(2)} /unid.</span>
+                  </div>
+                  <span className="font-black">R$ {(item.quantity * item.price).toFixed(2)}</span>
+                </div>
+              ))}
+            </div>
+          </ScrollArea>
+
+          <Separator className="bg-accent/10" />
+
+          <div className="space-y-4 py-4">
+            <div className="flex justify-between items-end">
+              <span className="text-xs uppercase font-black text-muted-foreground">Subtotal</span>
+              <span className="font-bold text-lg">R$ {selectedOrder?.total.toFixed(2)}</span>
+            </div>
+            <div className="flex justify-between items-end bg-accent/5 p-4 rounded-xl border border-accent/20">
+              <span className="text-sm uppercase font-black text-accent">Total a Receber</span>
+              <span className="font-black text-3xl text-accent">R$ {selectedOrder?.total.toFixed(2)}</span>
+            </div>
+          </div>
+
+          <DialogFooter className="flex-col sm:flex-col gap-3">
+            <Button 
+              className="w-full h-14 bg-accent hover:bg-accent/90 text-accent-foreground font-black uppercase tracking-widest text-xs shadow-lg shadow-accent/20"
+              onClick={handleCloseOrder}
+              disabled={isClosing}
+            >
+              {isClosing ? <Loader2 className="animate-spin" /> : (
+                <>
+                  <Wallet className="mr-2 h-5 w-5" /> Confirmar Pagamento e Liberar Mesa
+                </>
+              )}
+            </Button>
+            <Button 
+              variant="outline" 
+              className="w-full border-accent/20 hover:bg-accent/5 text-accent font-black uppercase text-[10px] h-10"
+              onClick={() => setSelectedOrder(null)}
+              disabled={isClosing}
+            >
+              <X className="mr-2 h-3 w-3" /> Cancelar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
