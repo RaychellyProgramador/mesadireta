@@ -1,3 +1,4 @@
+
 "use client"
 
 import { useMemo } from 'react';
@@ -12,11 +13,12 @@ import {
   Users2,
   Table as TableIcon,
   Clock,
-  ArrowRight
+  ArrowRight,
+  CheckCircle2
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, orderBy, limit, doc } from 'firebase/firestore';
+import { collection, query, where, orderBy, limit, doc, updateDoc } from 'firebase/firestore';
 import { User, Order, Table } from '@/lib/types';
 import { 
   BarChart, 
@@ -30,6 +32,7 @@ import {
 } from 'recharts';
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { useToast } from "@/hooks/use-toast";
 
 const fmt = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -37,6 +40,7 @@ export default function AdminDashboardPage() {
   const router = useRouter();
   const { user } = useUser();
   const db = useFirestore();
+  const { toast } = useToast();
 
   // Perfil do Admin
   const adminDocRef = useMemo(() => db && user ? doc(db, 'users', user.uid) : null, [db, user?.uid]);
@@ -64,7 +68,7 @@ export default function AdminDashboardPage() {
   }, [db, profile?.companyId]);
   const { data: todayOrders } = useCollection<Order>(ordersQuery);
 
-  // Dados para Gráfico (Últimos 5 Pedidos por valor)
+  // Dados para Gráfico (Últimos 10 Pedidos por valor)
   const chartData = useMemo(() => {
     if (!todayOrders) return [];
     return [...todayOrders]
@@ -78,6 +82,23 @@ export default function AdminDashboardPage() {
 
   const totalRevenue = todayOrders?.reduce((acc, o) => acc + (o.status === 'closed' ? o.total : 0), 0) ?? 0;
   const pendingRevenue = todayOrders?.reduce((acc, o) => acc + (o.status !== 'closed' ? o.total : 0), 0) ?? 0;
+
+  const releaseTable = async (table: Table) => {
+    if (!db) return;
+    try {
+      await updateDoc(doc(db, 'tables', table.id), {
+        status: 'available',
+        currentOrderId: null,
+        guestsCount: 0,
+        waiterId: null,
+        waiterName: null,
+        lastUpdated: Date.now()
+      });
+      toast({ title: `Mesa #${table.number} liberada!` });
+    } catch (e) {
+      toast({ variant: "destructive", title: "Erro ao liberar mesa" });
+    }
+  };
 
   const menu = [
     { title: "Relatórios", icon: BarChart3, path: "/admin/analytics", color: "text-blue-500", bg: "bg-blue-500/10" },
@@ -183,7 +204,7 @@ export default function AdminDashboardPage() {
           <CardContent className="p-0">
             <div className="space-y-1">
               {activeTables.slice(0, 6).map((table) => (
-                <div key={table.id} className="flex items-center justify-between px-6 py-3 hover:bg-muted/30 transition-colors">
+                <div key={table.id} className="flex items-center justify-between px-6 py-3 hover:bg-muted/30 transition-colors group">
                   <div className="flex items-center gap-3">
                     <div className={cn(
                       "flex h-8 w-8 items-center justify-center rounded-lg font-bold text-xs",
@@ -196,9 +217,19 @@ export default function AdminDashboardPage() {
                       <p className="text-[10px] text-muted-foreground">{table.guestsCount} pessoas</p>
                     </div>
                   </div>
-                  <Badge variant={table.status === 'billing' ? "outline" : "default"} className="text-[9px] font-bold uppercase">
-                    {table.status === 'occupied' ? 'Servindo' : 'Conta'}
-                  </Badge>
+                  <div className="flex items-center gap-2">
+                    <Badge variant={table.status === 'billing' ? "outline" : "default"} className="text-[9px] font-bold uppercase group-hover:hidden transition-all">
+                      {table.status === 'occupied' ? 'Servindo' : 'Conta'}
+                    </Badge>
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      className="hidden group-hover:flex h-7 rounded-lg text-[9px] font-bold uppercase border-emerald-500/30 text-emerald-500 hover:bg-emerald-500 hover:text-white"
+                      onClick={() => releaseTable(table)}
+                    >
+                      <CheckCircle2 className="h-3 w-3 mr-1" /> Liberar
+                    </Button>
+                  </div>
                 </div>
               ))}
               {activeTables.length === 0 && (
@@ -210,8 +241,8 @@ export default function AdminDashboardPage() {
             </div>
             {activeTables.length > 6 && (
               <div className="p-4 text-center border-t border-dashed">
-                <button className="text-[10px] font-bold uppercase text-primary hover:underline" onClick={() => router.push('/waiter')}>
-                  Ver todas as mesas
+                <button className="text-[10px] font-bold uppercase text-primary hover:underline" onClick={() => router.push('/admin/company-settings')}>
+                  Gerenciar todas as mesas
                 </button>
               </div>
             )}
