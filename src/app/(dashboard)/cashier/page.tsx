@@ -101,28 +101,29 @@ export default function CashierPage() {
     return [...pendingOrdersRaw].sort((a, b) => b.updatedAt - a.updatedAt);
   }, [pendingOrdersRaw]);
 
-  // Pedidos fechados hoje (para receita e histórico)
+  // Pedidos fechados (simplificado para evitar erro de índice e filtrado no cliente)
   const closedQueryRaw = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
-    const startOfDay = new Date(); startOfDay.setHours(0,0,0,0);
     return query(
       collection(db, 'orders'),
       where('companyId', '==', profile.companyId),
-      where('status', '==', 'closed'),
-      where('closedAt', '>=', startOfDay.getTime())
+      where('status', '==', 'closed')
     );
   }, [db, profile?.companyId]);
 
   const { data: closedOrdersRaw } = useCollection<Order>(closedQueryRaw);
   
-  const totalHoje = useMemo(() => {
-    return closedOrdersRaw?.reduce((acc, o) => acc + (o.total || 0), 0) ?? 0;
-  }, [closedOrdersRaw]);
-
   const closedOrders = useMemo(() => {
     if (!closedOrdersRaw) return [];
-    return [...closedOrdersRaw].sort((a, b) => (b.closedAt || 0) - (a.closedAt || 0));
+    const startOfDay = new Date(); startOfDay.setHours(0,0,0,0);
+    return [...closedOrdersRaw]
+      .filter(o => (o.closedAt || 0) >= startOfDay.getTime())
+      .sort((a, b) => (b.closedAt || 0) - (a.closedAt || 0));
   }, [closedOrdersRaw]);
+
+  const totalHoje = useMemo(() => {
+    return closedOrders.reduce((acc, o) => acc + (o.total || 0), 0) ?? 0;
+  }, [closedOrders]);
 
   // Notificações
   const cashierNotifsQueryRaw = useMemoFirebase(() => {
@@ -404,10 +405,10 @@ export default function CashierPage() {
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-black uppercase tracking-tighter font-headline flex items-center gap-2">
             <History className="h-5 w-5 text-muted-foreground" />
-            Vendas Finalizadas (Hoje)
+            Vendas Concluídas Recentes
           </h2>
           <Badge variant="secondary" className="font-bold text-[10px] uppercase">
-            {closedOrders.length} totais
+            {closedOrders.length} hoje
           </Badge>
         </div>
 
@@ -449,7 +450,7 @@ export default function CashierPage() {
           ))}
           {closedOrders.length === 0 && (
             <div className="col-span-full py-12 text-center opacity-30">
-              <p className="text-xs font-bold uppercase tracking-widest italic">Nenhuma venda registrada ainda.</p>
+              <p className="text-xs font-bold uppercase tracking-widest italic">Nenhuma venda registrada ainda hoje.</p>
             </div>
           )}
         </div>
