@@ -409,6 +409,10 @@ export default function CashierPage() {
       {/* MODAL INTEGRAÇÃO MAQUININHA */}
       <Dialog open={showMachineDialog} onOpenChange={(open) => !open && machineStatus !== 'processing' && setShowMachineDialog(false)}>
         <DialogContent className="sm:max-w-md rounded-[2.5rem] border-none shadow-2xl p-8 text-center overflow-hidden">
+          <DialogHeader className="sr-only">
+            <DialogTitle>Integração com Maquininha</DialogTitle>
+            <DialogDescription>Processamento de pagamento via cartão</DialogDescription>
+          </DialogHeader>
           <div className="relative py-8 flex flex-col items-center gap-8">
             <div className="relative">
               <div className={cn(
