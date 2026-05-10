@@ -1,3 +1,4 @@
+
 "use client"
 
 import * as React from "react"
@@ -32,6 +33,14 @@ import { signOut } from "firebase/auth"
 import { doc } from "firebase/firestore"
 import { User } from "@/lib/types"
 import { cn } from "@/lib/utils"
+
+const roleLabels: Record<string, string> = {
+  admin: 'Administrador',
+  waiter: 'Garçom',
+  kitchen: 'Cozinha',
+  cashier: 'Caixa',
+  master: 'Master Admin'
+};
 
 export function AppSidebar() {
   const pathname = usePathname()
@@ -139,7 +148,9 @@ export function AppSidebar() {
               </div>
               <div className="flex flex-col min-w-0 overflow-hidden">
                 <span className="text-xs font-semibold truncate">{profile?.name || 'Usuário'}</span>
-                <span className="text-[10px] text-muted-foreground capitalize truncate">{profile?.role || 'Acessando...'}</span>
+                <span className="text-[10px] text-muted-foreground truncate">
+                  {profile?.role ? (roleLabels[profile.role] || profile.role) : 'Acessando...'}
+                </span>
               </div>
             </div>
           </SidebarMenuItem>

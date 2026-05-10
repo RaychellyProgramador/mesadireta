@@ -8,6 +8,14 @@ import { User } from '@/lib/types';
 import { Utensils } from "lucide-react";
 import { NotificationBell } from '@/components/NotificationBell';
 
+const roleLabels: Record<string, string> = {
+  admin: 'Administrador',
+  waiter: 'Garçom',
+  kitchen: 'Cozinha',
+  cashier: 'Caixa',
+  master: 'Master Admin'
+};
+
 export default function Navbar() {
   const { user } = useUser();
   const db = useFirestore();
@@ -26,8 +34,8 @@ export default function Navbar() {
             <span className="font-headline text-base font-bold">MesaDireta</span>
           </div>
           <nav className="hidden md:block">
-            <h2 className="text-sm font-semibold text-muted-foreground capitalize">
-              {profile?.role ? `${profile.role} Dashboard` : 'Carregando...'}
+            <h2 className="text-sm font-semibold text-muted-foreground">
+              {profile?.role ? `Painel ${roleLabels[profile.role] || profile.role}` : 'Carregando...'}
             </h2>
           </nav>
         </div>
@@ -35,7 +43,9 @@ export default function Navbar() {
           <NotificationBell />
           <div className="hidden flex-col items-end text-right md:flex">
             <span className="text-xs font-semibold leading-none">{profile?.name || 'Usuário'}</span>
-            <span className="text-[10px] text-muted-foreground uppercase tracking-wider mt-1">{profile?.role}</span>
+            <span className="text-[10px] text-muted-foreground uppercase tracking-wider mt-1">
+              {profile?.role ? (roleLabels[profile.role] || profile.role) : ''}
+            </span>
           </div>
           <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary md:hidden">
             <span className="text-xs font-bold">{profile?.name?.charAt(0) || 'U'}</span>

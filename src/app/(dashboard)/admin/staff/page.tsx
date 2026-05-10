@@ -32,6 +32,14 @@ import {
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 
+const roleLabels: Record<string, string> = {
+  admin: 'Administrador',
+  waiter: 'Garçom',
+  kitchen: 'Cozinha',
+  cashier: 'Caixa',
+  master: 'Master Admin'
+};
+
 export default function StaffManagementPage() {
   const { user: currentUser } = useUser();
   const db = useFirestore();
@@ -128,7 +136,12 @@ export default function StaffManagementPage() {
                 <div className="grid gap-2"><Label>Cargo</Label>
                   <Select value={newRole} onValueChange={(v: Role) => setNewRole(v)}>
                     <SelectTrigger className="h-12 rounded-xl"><SelectValue /></SelectTrigger>
-                    <SelectContent><SelectItem value="waiter">Garçom</SelectItem><SelectItem value="kitchen">Cozinha</SelectItem><SelectItem value="cashier">Caixa</SelectItem><SelectItem value="admin">Admin</SelectItem></SelectContent>
+                    <SelectContent>
+                      <SelectItem value="waiter">Garçom</SelectItem>
+                      <SelectItem value="kitchen">Cozinha</SelectItem>
+                      <SelectItem value="cashier">Caixa</SelectItem>
+                      <SelectItem value="admin">Administrador</SelectItem>
+                    </SelectContent>
                   </Select>
                 </div>
                 <div className="grid gap-2"><Label>Código</Label><Input className="h-12 rounded-xl text-center font-mono text-xl" value={newCode} onChange={e => setNewCode(e.target.value)} maxLength={6} required /></div>
@@ -163,8 +176,10 @@ export default function StaffManagementPage() {
                 {filteredStaff?.map(member => (
                   <TableRow key={member.id} className="hover:bg-muted/10 transition-colors">
                     <TableCell className="font-bold">{member.name}</TableCell>
-                    <TableCell className="capitalize">
-                      <Badge variant="outline" className="font-medium bg-background">{member.role}</Badge>
+                    <TableCell>
+                      <Badge variant="outline" className="font-medium bg-background">
+                        {roleLabels[member.role] || member.role}
+                      </Badge>
                     </TableCell>
                     <TableCell className="hidden md:table-cell">
                       <code className="bg-muted px-2 py-1 rounded text-primary font-bold">{member.accessCode}</code>
