@@ -1,536 +1,548 @@
+
 "use client"
 
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { 
-  DollarSign, 
-  Receipt, 
-  Loader2, 
-  CheckCircle2, 
-  X, 
-  Plus, 
-  Trash2, 
-  User as UserIcon, 
-  Clock, 
-  CreditCard, 
-  Banknote, 
-  QrCode, 
-  Copy, 
-  Check, 
-  SmartphoneNfc, 
-  Calculator 
-} from "lucide-react";
-import { User, Order, OrderItem, Company } from '@/lib/types';
-import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { doc, updateDoc, collection, query, where } from 'firebase/firestore';
-import { useToast } from '@/hooks/use-toast';
-import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/firebase/errors';
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
 } from "@/components/ui/dialog";
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Input } from '@/components/ui/input';
-import { cn } from '@/lib/utils';
+import {
+  DollarSign,
+  CreditCard,
+  QrCode,
+  Banknote,
+  Loader2,
+  Receipt,
+  CheckCircle2,
+  Copy,
+  Printer,
+  X,
+  Clock,
+  Wifi,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Order, User, Company } from '@/lib/types';
+import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
+import { doc, updateDoc, query, collection, where, orderBy } from 'firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
 
-const QUICK_MENU = [
-  { name: "Café Expresso", price: 6.00 },
-  { name: "Água Mineral", price: 4.50 },
-  { name: "Pudim de Leite", price: 12.00 },
-  { name: "Cerveja Heineken", price: 12.00 },
-  { name: "Suco de Laranja", price: 9.00 },
-];
+// ─── Tipos locais ────────────────────────────────────────────────────────────
+type PaymentMethod = 'pix' | 'card' | 'cash';
+type ModalStep = 'methods' | 'pix' | 'card' | 'cash' | 'receipt';
 
-type MachineStatus = 'idle' | 'connecting' | 'waiting_card' | 'processing' | 'approved' | 'failed';
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+const fmt = (v: number) =>
+  v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
+const formatDateTime = (ts: number) =>
+  new Date(ts).toLocaleString('pt-BR', {
+    day: '2-digit', month: '2-digit', year: 'numeric',
+    hour: '2-digit', minute: '2-digit',
+  });
+
+// ─── Componente principal ─────────────────────────────────────────────────────
 export default function CashierPage() {
-  const { user, loading: loadingAuth } = useUser();
+  const { user } = useUser();
   const db = useFirestore();
   const { toast } = useToast();
-  const notifiedBills = useRef<Set<string>>(new Set());
-  
-  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
-  const [isClosing, setIsClosing] = useState(false);
-  const [isAddingItem, setIsAddingItem] = useState(false);
-  const [paymentStep, setPaymentStep] = useState<'details' | 'payment'>('details');
-  
-  // Modals States
-  const [showPixDialog, setShowPixDialog] = useState(false);
-  const [showMachineDialog, setShowMachineDialog] = useState(false);
-  const [showCashDialog, setShowCashDialog] = useState(false);
-  
-  // Payment Logic States
-  const [machineStatus, setMachineStatus] = useState<MachineStatus>('idle');
-  const [copied, setCopied] = useState(false);
-  const [receivedAmount, setReceivedAmount] = useState<string>('');
 
-  const userDocRef = useMemo(() => {
-    if (!db || !user) return null;
-    return doc(db, 'users', user.uid);
-  }, [db, user?.uid]);
-  
-  const { data: profile, loading: loadingProfile } = useDoc<User>(userDocRef);
+  // Perfil do caixa
+  const userDocRef = useMemo(() => db && user ? doc(db, 'users', user.uid) : null, [db, user?.uid]);
+  const { data: profile } = useDoc<User>(userDocRef);
 
-  const companyRef = useMemo(() => {
-    if (!db || !profile?.companyId) return null;
-    return doc(db, 'companies', profile.companyId);
-  }, [db, profile?.companyId]);
-
+  // Dados da empresa para PIX
+  const companyRef = useMemo(() => db && profile?.companyId ? doc(db, 'companies', profile.companyId) : null, [db, profile?.companyId]);
   const { data: company } = useDoc<Company>(companyRef);
 
-  const activeOrdersQuery = useMemoFirebase(() => {
+  // Pedidos em status "billing" (aguardando pagamento)
+  const billingQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
     return query(
       collection(db, 'orders'),
       where('companyId', '==', profile.companyId),
-      where('status', 'in', ['open', 'billing'])
+      where('status', '==', 'billing'),
+      orderBy('createdAt', 'asc')
     );
   }, [db, profile?.companyId]);
 
-  const { data: orders, loading: loadingOrders } = useCollection<Order>(activeOrdersQuery);
+  const { data: pendingOrders, loading } = useCollection<Order>(billingQuery);
 
-  const currentOrder = useMemo(() => {
-    if (!selectedOrderId || !orders) return null;
-    return orders.find(o => o.id === selectedOrderId) || null;
-  }, [selectedOrderId, orders]);
+  // Pedidos fechados hoje (para total de vendas)
+  const closedQuery = useMemoFirebase(() => {
+    if (!db || !profile?.companyId) return null;
+    const startOfDay = new Date(); startOfDay.setHours(0,0,0,0);
+    return query(
+      collection(db, 'orders'),
+      where('companyId', '==', profile.companyId),
+      where('status', '==', 'closed'),
+      where('closedAt', '>=', startOfDay.getTime())
+    );
+  }, [db, profile?.companyId]);
 
-  const ordersAwaitingApproval = useMemo(() => {
-    if (!orders) return [];
-    return orders.filter(order => order.items.some(item => item.status === 'awaiting_approval'));
-  }, [orders]);
+  const { data: closedOrders } = useCollection<Order>(closedQuery);
+  const totalHoje = closedOrders?.reduce((acc, o) => acc + (o.total || 0), 0) ?? 0;
 
-  const billingOrders = useMemo(() => {
-    if (!orders) return [];
-    return orders.filter(order => order.status === 'billing');
-  }, [orders]);
+  // ─── Estado do modal de pagamento ─────────────────────────────────────────
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [modalStep, setModalStep] = useState<ModalStep>('methods');
+  const [cashReceived, setCashReceived] = useState('');
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [receiptData, setReceiptData] = useState<{
+    order: Order; method: PaymentMethod; cashReceived?: number; cashChange?: number; paidAt: number;
+  } | null>(null);
 
-  useEffect(() => {
-    if (billingOrders.length > 0) {
-      billingOrders.forEach(order => {
-        if (!notifiedBills.current.has(order.id)) {
-          toast({ title: "Conta Solicitada", description: `Mesa #${order.tableNumber} pediu a conta.` });
-          notifiedBills.current.add(order.id);
-        }
-      });
-    }
-  }, [billingOrders, toast]);
+  const cashReceivedNum = parseFloat(cashReceived.replace(',', '.')) || 0;
+  const cashChange = Math.max(0, cashReceivedNum - (selectedOrder?.total ?? 0));
+  const needsChange = cashReceivedNum >= (selectedOrder?.total ?? 0);
 
-  const handleApproveAllInOrder = (order: Order) => {
-    if (!db) return;
-    const updatedItems = order.items.map(item => item.status === 'awaiting_approval' ? { ...item, status: 'pending' as const } : item);
-    const orderRef = doc(db, 'orders', order.id);
-    updateDoc(orderRef, { items: updatedItems, updatedAt: Date.now() })
-      .catch(e => errorEmitter.emit('permission-error', new FirestorePermissionError({
-        path: orderRef.path, operation: 'update', requestResourceData: { items: updatedItems }
-      })));
+  // ─── Abrir modal ──────────────────────────────────────────────────────────
+  const openPayment = (order: Order) => {
+    setSelectedOrder(order);
+    setModalStep('methods');
+    setCashReceived('');
+    setIsProcessing(false);
   };
 
-  const handleAddItemToOrder = async (itemName: string, itemPrice: number) => {
-    if (!db || !currentOrder) return;
-    setIsAddingItem(true);
-    const newItem: OrderItem = {
-      id: Math.random().toString(36).substring(7),
-      productId: 'cashier-add',
-      productName: itemName,
-      quantity: 1,
-      price: itemPrice,
-      status: 'delivered',
-      createdAt: Date.now()
+  const closeModal = () => {
+    setSelectedOrder(null);
+    setReceiptData(null);
+    setModalStep('methods');
+  };
+
+  // ─── Finalizar pagamento ──────────────────────────────────────────────────
+  const finalizePayment = async (method: PaymentMethod) => {
+    if (!db || !selectedOrder) return;
+    setIsProcessing(true);
+
+    const paidAt = Date.now();
+    const updateData: Partial<Order> = {
+      status: 'closed',
+      paymentMethod: method,
+      paymentStatus: 'paid',
+      closedAt: paidAt,
+      updatedAt: paidAt,
     };
-    const updatedItems = [...currentOrder.items, newItem];
-    const newTotal = currentOrder.total + itemPrice;
-    const orderRef = doc(db, 'orders', currentOrder.id);
-    updateDoc(orderRef, { items: updatedItems, total: newTotal, updatedAt: Date.now() })
-      .catch(e => errorEmitter.emit('permission-error', new FirestorePermissionError({
-        path: orderRef.path, operation: 'update', requestResourceData: { items: updatedItems, total: newTotal }
-      })))
-      .finally(() => setIsAddingItem(false));
-  };
 
-  const handleRemoveItemFromOrder = (itemId: string) => {
-    if (!db || !currentOrder) return;
-    const itemToRemove = currentOrder.items.find(i => i.id === itemId);
-    if (!itemToRemove) return;
-    const updatedItems = currentOrder.items.filter(i => i.id !== itemId);
-    const newTotal = currentOrder.total - (itemToRemove.price * itemToRemove.quantity);
-    const orderRef = doc(db, 'orders', currentOrder.id);
-    updateDoc(orderRef, { items: updatedItems, total: Math.max(0, newTotal), updatedAt: Date.now() })
-      .catch(e => errorEmitter.emit('permission-error', new FirestorePermissionError({
-        path: orderRef.path, operation: 'update', requestResourceData: { items: updatedItems, total: newTotal }
-      })));
-  };
+    if (method === 'cash') {
+      updateData.cashReceived = cashReceivedNum;
+      updateData.cashChange = cashChange;
+    }
 
-  const handleCloseOrder = (method: string) => {
-    if (!db || !currentOrder) return;
-    setIsClosing(true);
-    const orderRef = doc(db, 'orders', currentOrder.id);
-    updateDoc(orderRef, { status: 'closed', updatedAt: Date.now() })
-      .then(() => {
-        toast({ title: "Conta Encerrada", description: `Pagamento via ${method} confirmado.` });
-        setSelectedOrderId(null);
-        setPaymentStep('details');
-        setShowPixDialog(false);
-        setShowMachineDialog(false);
-        setShowCashDialog(false);
-        setMachineStatus('idle');
-        setReceivedAmount('');
-      })
-      .finally(() => setIsClosing(false));
-  };
+    try {
+      await updateDoc(doc(db, 'orders', selectedOrder.id), updateData as any);
+      
+      // Tenta atualizar a mesa se o ID estiver disponível
+      if (selectedOrder.tableId) {
+        updateDoc(doc(db, 'tables', selectedOrder.tableId), {
+          status: 'available',
+          currentOrderId: null,
+          waiterId: null,
+          guestsCount: 0,
+          lastUpdated: paidAt,
+        }).catch(() => {/* Mesa pode não existir no firestore ainda */});
+      }
 
-  const startMachinePayment = () => {
-    setShowMachineDialog(true);
-    setMachineStatus('connecting');
-    setTimeout(() => setMachineStatus('waiting_card'), 1500);
-    setTimeout(() => setMachineStatus('processing'), 4000);
-    setTimeout(() => {
-      setMachineStatus('approved');
-      setTimeout(() => handleCloseOrder('Cartão'), 1500);
-    }, 6000);
-  };
-
-  const handleCopyPixKey = () => {
-    if (company?.settings?.pixKey) {
-      navigator.clipboard.writeText(company.settings.pixKey);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-      toast({ title: "Chave PIX Copiada" });
+      setReceiptData({
+        order: selectedOrder,
+        method,
+        cashReceived: method === 'cash' ? cashReceivedNum : undefined,
+        cashChange: method === 'cash' ? cashChange : undefined,
+        paidAt,
+      });
+      setModalStep('receipt');
+    } catch (e) {
+      toast({ variant: 'destructive', title: 'Erro ao finalizar pagamento' });
+    } finally {
+      setIsProcessing(false);
     }
   };
 
-  const changeValue = useMemo(() => {
-    const received = parseFloat(receivedAmount.replace(',', '.')) || 0;
-    const total = currentOrder?.total || 0;
-    return Math.max(0, received - total);
-  }, [receivedAmount, currentOrder?.total]);
+  // ─── Copiar chave PIX ─────────────────────────────────────────────────────
+  const copyPix = (key: string) => {
+    if (!key) return;
+    navigator.clipboard.writeText(key);
+    toast({ title: 'Chave PIX copiada!' });
+  };
 
-  if (loadingAuth || loadingProfile) return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin text-primary" /></div>;
+  // ─── Imprimir comprovante ─────────────────────────────────────────────────
+  const printReceipt = () => window.print();
+
+  // ─── Render ───────────────────────────────────────────────────────────────
+  if (loading) return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin text-primary" /></div>;
 
   return (
     <div className="p-4 md:p-6 lg:p-8">
-      <header className="mb-6 md:mb-8 flex flex-col gap-2">
-        <h1 className="text-2xl font-bold md:text-3xl text-primary uppercase">Frente de Caixa</h1>
-        <p className="text-sm text-muted-foreground">Gerencie pagamentos e valide pedidos.</p>
+      {/* Header */}
+      <header className="mb-6 md:mb-8">
+        <h1 className="text-2xl font-bold md:text-3xl text-primary">Frente de Caixa</h1>
+        <p className="text-sm text-muted-foreground mt-1">Gerencie os pagamentos das mesas.</p>
       </header>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-6 mb-8">
-        <Card className="rounded-2xl bg-primary/5 border-none p-4 shadow-sm">
-          <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest">Vendas Hoje</p>
-          <p className="text-2xl font-black mt-1">R$ {orders?.reduce((acc, o) => o.status === 'closed' ? acc + o.total : acc, 0).toFixed(2) || '0,00'}</p>
-        </Card>
-        <Card className="rounded-2xl border-none p-4 bg-accent/5 shadow-sm">
-          <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest">Mesas Ativas</p>
-          <p className="text-2xl font-black mt-1">{orders?.filter(o => o.status !== 'closed').length || 0}</p>
-        </Card>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2 rounded-2xl border-border/50 shadow-xl overflow-hidden">
-          <CardHeader className="border-b bg-muted/30 py-4"><CardTitle className="text-lg">Novos Pedidos</CardTitle></CardHeader>
-          <CardContent className="p-0 overflow-x-auto">
-            <Table>
-              <TableHeader><TableRow className="bg-muted/50"><TableHead>Mesa</TableHead><TableHead>Itens</TableHead><TableHead className="text-right">Ação</TableHead></TableRow></TableHeader>
-              <TableBody>
-                {ordersAwaitingApproval.map(order => (
-                  <TableRow key={order.id} className="hover:bg-muted/10 transition-colors">
-                    <TableCell className="font-black text-xl">#{order.tableNumber}</TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap gap-1">
-                        {order.items.filter(i => i.status === 'awaiting_approval').map(item => (
-                          <Badge key={item.id} variant="outline" className="text-[10px] font-bold">{item.quantity}x {item.productName}</Badge>
-                        ))}
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button size="sm" className="rounded-xl h-10 font-bold px-6" onClick={() => handleApproveAllInOrder(order)}>Salvar</Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-                {ordersAwaitingApproval.length === 0 && <TableRow><TableCell colSpan={3} className="h-40 text-center text-muted-foreground font-medium uppercase text-xs tracking-widest">Nenhum pedido pendente</TableCell></TableRow>}
-              </TableBody>
-            </Table>
+      {/* KPIs */}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-6 mb-6 md:mb-8">
+        <Card className="rounded-2xl bg-primary/5 border-none shadow-sm">
+          <CardHeader className="pb-2 p-4">
+            <CardTitle className="text-[10px] uppercase font-black tracking-widest text-muted-foreground">Vendas Hoje</CardTitle>
+          </CardHeader>
+          <CardContent className="p-4 pt-0">
+            <div className="text-xl font-black md:text-2xl">{fmt(totalHoje)}</div>
           </CardContent>
         </Card>
-
-        <Card className="rounded-2xl border-accent/20 bg-accent/5 shadow-lg">
-          <CardHeader className="py-4 border-b border-accent/10"><CardTitle className="text-lg text-accent">Contas Pendentes</CardTitle></CardHeader>
-          <CardContent className="p-4 space-y-3">
-            {billingOrders.map(order => (
-              <div key={order.id} className="p-5 rounded-2xl border-2 border-accent/20 bg-card cursor-pointer hover:bg-accent/10 transition-all active:scale-95 shadow-md flex justify-between items-center group" onClick={() => setSelectedOrderId(order.id)}>
-                <div className="flex flex-col">
-                  <span className="font-black text-2xl tracking-tight">Mesa #{order.tableNumber}</span>
-                  <span className="text-[10px] uppercase font-bold text-muted-foreground">Aguardando Pagamento</span>
-                </div>
-                <div className="text-right">
-                  <span className="text-accent font-black text-xl block">R$ {order.total.toFixed(2)}</span>
-                  <span className="text-[10px] text-accent uppercase font-black opacity-0 group-hover:opacity-100 transition-opacity">Abrir Checkout</span>
-                </div>
-              </div>
-            ))}
-            {billingOrders.length === 0 && <div className="text-center py-12 text-muted-foreground text-[10px] uppercase font-bold tracking-widest">Nenhuma conta solicitada</div>}
+        <Card className="rounded-2xl border-none shadow-sm bg-accent/5">
+          <CardHeader className="pb-2 p-4">
+            <CardTitle className="text-[10px] uppercase font-black tracking-widest text-muted-foreground">Aguardando</CardTitle>
+          </CardHeader>
+          <CardContent className="p-4 pt-0">
+            <div className="text-xl font-black md:text-2xl">{pendingOrders?.length ?? 0}</div>
           </CardContent>
         </Card>
       </div>
 
-      {/* MODAL DE FECHAMENTO (FULL SCREEN) */}
-      <Dialog open={!!selectedOrderId} onOpenChange={(open) => !open && setSelectedOrderId(null)}>
-        <DialogContent className="max-w-none w-screen h-screen border-none flex flex-col p-0 m-0 rounded-none overflow-hidden z-[60] bg-background">
-          <DialogHeader className="p-6 bg-card border-b flex-row items-center justify-between">
-            <div className="flex flex-col">
-              <DialogTitle className="text-4xl font-black uppercase tracking-tighter">Mesa <span className="text-primary">#{currentOrder?.tableNumber}</span></DialogTitle>
-              <div className="flex gap-4 mt-1">
-                 <span className="text-[10px] font-black uppercase text-muted-foreground flex items-center gap-1"><UserIcon className="h-3 w-3" /> {currentOrder?.waiterName}</span>
-                 <span className="text-[10px] font-black uppercase text-muted-foreground flex items-center gap-1"><Clock className="h-3 w-3" /> {currentOrder?.createdAt ? new Date(currentOrder.createdAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '--:--'}</span>
+      {/* Lista de mesas aguardando pagamento */}
+      <h2 className="text-base font-bold mb-4 md:text-lg uppercase tracking-tight">Mesas Aguardando Pagamento</h2>
+      {(!pendingOrders || pendingOrders.length === 0) ? (
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/50 bg-card/50 py-16 text-center">
+          <CheckCircle2 className="h-10 w-10 text-emerald-500 mb-3" />
+          <p className="font-bold uppercase text-sm">Tudo em dia!</p>
+          <p className="text-xs text-muted-foreground mt-1">Nenhuma mesa aguardando pagamento.</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+          {pendingOrders.map(order => (
+            <Card key={order.id} className="rounded-2xl border-amber-500/20 bg-amber-500/5 transition-all duration-200 hover:shadow-md hover:border-amber-500/40">
+              <CardHeader className="p-4 pb-3 flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle className="text-lg font-black tracking-tight">Mesa #{order.tableNumber}</CardTitle>
+                  <p className="text-[10px] uppercase font-bold text-muted-foreground mt-0.5">Atendente: {order.waiterName}</p>
+                </div>
+                <Badge variant="outline" className="border-amber-500/50 text-amber-500 font-black text-[9px] uppercase">
+                  <Clock className="h-3 w-3 mr-1" /> Aguardando
+                </Badge>
+              </CardHeader>
+              <CardContent className="p-4 pt-0">
+                <ul className="space-y-1.5 mb-4">
+                  {order.items.map(item => (
+                    <li key={item.id} className="flex justify-between text-[11px] font-medium">
+                      <span className="text-muted-foreground uppercase">{item.quantity}x {item.productName}</span>
+                      <span className="font-bold">{fmt(item.price * item.quantity)}</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="flex items-center justify-between border-t border-border/50 pt-3 mb-4">
+                  <span className="text-[10px] font-black uppercase tracking-widest">Total Mesa</span>
+                  <span className="text-xl font-black text-primary">{fmt(order.total)}</span>
+                </div>
+                <Button className="w-full h-12 rounded-xl font-black text-xs uppercase tracking-widest gap-2" onClick={() => openPayment(order)}>
+                  <Receipt className="h-4 w-4" /> Receber Pagamento
+                </Button>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {/* ─── MODAL DE PAGAMENTO ─────────────────────────────────────────────── */}
+      <Dialog open={!!selectedOrder} onOpenChange={closeModal}>
+        <DialogContent className="sm:max-w-md rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden bg-background">
+
+          {/* STEP: Escolha do método */}
+          {modalStep === 'methods' && selectedOrder && (
+            <div className="animate-in fade-in zoom-in-95 duration-300">
+              <DialogHeader className="p-8 pb-4">
+                <DialogTitle className="text-2xl font-black uppercase tracking-tighter">Checkout <span className="text-primary">Mesa #{selectedOrder.tableNumber}</span></DialogTitle>
+                <DialogDescription className="font-medium text-muted-foreground uppercase text-[10px] tracking-widest">Total a receber: <strong className="text-foreground">{fmt(selectedOrder.total)}</strong></DialogDescription>
+              </DialogHeader>
+              <div className="px-8 pb-8 flex flex-col gap-3">
+                <button
+                  className="flex items-center justify-between h-20 rounded-2xl border-2 border-emerald-500/20 bg-emerald-500/5 px-6 transition-all hover:border-emerald-500 hover:bg-emerald-500/10 active:scale-95 group"
+                  onClick={() => setModalStep('pix')}
+                >
+                  <div className="flex items-center gap-4">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/20 text-emerald-500 group-hover:scale-110 transition-transform">
+                      <QrCode className="h-6 w-6" />
+                    </div>
+                    <span className="font-black text-sm uppercase tracking-widest">PIX</span>
+                  </div>
+                  <Badge variant="outline" className="border-emerald-500/30 text-emerald-500 text-[9px] font-black uppercase">Instantâneo</Badge>
+                </button>
+
+                <button
+                  className="flex items-center justify-between h-20 rounded-2xl border-2 border-blue-500/20 bg-blue-500/5 px-6 transition-all hover:border-blue-500 hover:bg-blue-500/10 active:scale-95 group"
+                  onClick={() => setModalStep('card')}
+                >
+                  <div className="flex items-center gap-4">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-500/20 text-blue-500 group-hover:scale-110 transition-transform">
+                      <CreditCard className="h-6 w-6" />
+                    </div>
+                    <span className="font-black text-sm uppercase tracking-widest">CARTÃO</span>
+                  </div>
+                  <Badge variant="outline" className="border-blue-500/30 text-blue-500 text-[9px] font-black uppercase">Terminal Local</Badge>
+                </button>
+
+                <button
+                  className="flex items-center justify-between h-20 rounded-2xl border-2 border-amber-500/20 bg-amber-500/5 px-6 transition-all hover:border-amber-500 hover:bg-amber-500/10 active:scale-95 group"
+                  onClick={() => setModalStep('cash')}
+                >
+                  <div className="flex items-center gap-4">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500/20 text-amber-500 group-hover:scale-110 transition-transform">
+                      <Banknote className="h-6 w-6" />
+                    </div>
+                    <span className="font-black text-sm uppercase tracking-widest">DINHEIRO</span>
+                  </div>
+                  <Badge variant="outline" className="border-amber-500/30 text-amber-500 text-[9px] font-black uppercase">Espécie</Badge>
+                </button>
               </div>
             </div>
-            <Button variant="ghost" size="icon" className="h-12 w-12 rounded-full" onClick={() => setSelectedOrderId(null)}><X className="h-6 w-6" /></Button>
-          </DialogHeader>
+          )}
 
-          <div className="flex-1 flex flex-col md:flex-row gap-0 overflow-hidden">
-            <div className="flex-1 flex flex-col bg-muted/5 p-6 border-r border-border/50">
-               <div className="flex justify-between items-end mb-6">
-                  <h3 className="text-xs font-black uppercase tracking-[0.2em] text-muted-foreground">Consumo Analítico</h3>
-                  <Badge variant="outline" className="font-black text-[10px]">{currentOrder?.items.length} ITENS</Badge>
-               </div>
-               
-               <ScrollArea className="flex-1 pr-4">
-                  <div className="space-y-3">
-                    {currentOrder?.items.map((item, idx) => (
-                      <div key={idx} className="flex justify-between items-start p-4 bg-card rounded-2xl border border-border/50 group hover:border-primary/30 transition-all">
-                        <div className="flex-1">
-                          <span className="font-black text-sm uppercase block">{item.quantity}x {item.productName}</span>
-                          <span className="text-[10px] font-bold text-muted-foreground tracking-wide">R$ {item.price.toFixed(2)} un.</span>
-                        </div>
-                        <div className="flex items-center gap-6">
-                          <span className="font-black text-lg tracking-tight">R$ {(item.quantity * item.price).toFixed(2)}</span>
-                          <Button variant="ghost" size="icon" className="h-10 w-10 text-destructive opacity-0 group-hover:opacity-100 rounded-xl bg-destructive/5" onClick={() => handleRemoveItemFromOrder(item.id)}><Trash2 className="h-4 w-4" /></Button>
-                        </div>
-                      </div>
-                    ))}
+          {/* STEP: PIX */}
+          {modalStep === 'pix' && selectedOrder && (
+            <div className="animate-in slide-in-from-right-8 duration-300">
+              <DialogHeader className="p-8 pb-4">
+                <div className="flex items-center gap-3">
+                  <button onClick={() => setModalStep('methods')} className="text-muted-foreground hover:text-primary transition-colors h-10 w-10 flex items-center justify-center rounded-full bg-muted/50">
+                    <X className="h-5 w-5" />
+                  </button>
+                  <div>
+                    <DialogTitle className="text-xl font-black uppercase tracking-tight">Checkout PIX</DialogTitle>
+                    <DialogDescription className="text-[10px] font-bold uppercase text-muted-foreground tracking-widest">Apresente o código ao cliente</DialogDescription>
                   </div>
-               </ScrollArea>
-            </div>
-
-            <div className="w-full md:w-[450px] flex flex-col bg-card border-l border-border/50 shadow-2xl">
-              <div className="p-6 border-b border-border/30 bg-muted/10">
-                 <h3 className="text-xs font-black uppercase tracking-[0.2em] text-muted-foreground mb-4">Lançamento Extra (Rápido)</h3>
-                 <div className="grid grid-cols-1 gap-2">
-                    {QUICK_MENU.map((item, idx) => (
-                      <Button key={idx} variant="outline" className="h-12 justify-between rounded-xl px-4 border-dashed hover:bg-primary/5 hover:border-primary/50 transition-all group" onClick={() => handleAddItemToOrder(item.name, item.price)}>
-                        <span className="text-[11px] font-black uppercase">{item.name}</span>
-                        <div className="flex items-center gap-2">
-                           <span className="text-primary font-black text-xs">+ R$ {item.price.toFixed(2)}</span>
-                           <Plus className="h-3 w-3 text-muted-foreground group-hover:text-primary" />
-                        </div>
-                      </Button>
-                    ))}
-                 </div>
+                </div>
+              </DialogHeader>
+              <div className="px-8 pb-8 flex flex-col items-center gap-6">
+                <div className="flex h-56 w-56 items-center justify-center rounded-[2.5rem] border-4 border-emerald-500/10 bg-white p-4 shadow-xl">
+                  {company?.settings?.pixQrCode ? (
+                    <img src={company.settings.pixQrCode} className="h-full w-full object-contain" alt="QR Code PIX" />
+                  ) : (
+                    <QrCode className="h-24 w-24 text-emerald-500/20" />
+                  )}
+                </div>
+                <div className="w-full rounded-2xl border border-border/50 bg-muted/30 p-5">
+                  <p className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground mb-2">Chave de Pagamento</p>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="font-mono text-sm font-bold truncate text-primary">{company?.settings?.pixKey || 'Chave não configurada'}</span>
+                    <button onClick={() => copyPix(company?.settings?.pixKey || '')} className="shrink-0 h-10 w-10 flex items-center justify-center bg-primary/10 text-primary rounded-xl hover:bg-primary hover:text-white transition-all">
+                      <Copy className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+                <div className="w-full flex items-center justify-between rounded-2xl bg-primary px-6 py-4 text-primary-foreground shadow-lg shadow-primary/20">
+                  <span className="text-[10px] font-black uppercase tracking-widest">Total a Receber</span>
+                  <span className="text-2xl font-black tracking-tight">{fmt(selectedOrder.total)}</span>
+                </div>
+                <Button
+                  className="w-full h-16 rounded-2xl font-black uppercase tracking-widest text-xs bg-emerald-500 hover:bg-emerald-600 gap-3 shadow-xl shadow-emerald-500/20"
+                  onClick={() => finalizePayment('pix')}
+                  disabled={isProcessing}
+                >
+                  {isProcessing ? <Loader2 className="animate-spin h-5 w-5" /> : <><CheckCircle2 className="h-5 w-5" /> Confirmar Recebimento</>}
+                </Button>
               </div>
+            </div>
+          )}
 
-              <div className="flex-1 p-6 flex flex-col justify-end gap-8 bg-muted/5">
-                {paymentStep === 'details' ? (
-                  <div className="space-y-6">
-                    <div className="flex flex-col gap-1 text-right">
-                       <span className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Subtotal Mesa</span>
-                       <span className="text-5xl font-black tracking-tighter">R$ {currentOrder?.total.toFixed(2)}</span>
-                    </div>
-                    <Button className="w-full h-20 bg-primary hover:bg-primary/90 text-primary-foreground font-black uppercase tracking-[0.2em] text-sm shadow-2xl shadow-primary/40 rounded-3xl active:scale-[0.98] transition-all" onClick={() => setPaymentStep('payment')}>
-                       Confirmar e Liberar Mesa
-                    </Button>
-                    <Button variant="ghost" className="w-full h-12 rounded-xl text-muted-foreground font-bold hover:bg-muted" onClick={() => setSelectedOrderId(null)}>
-                       Fechar sem encerrar
-                    </Button>
+          {/* STEP: CARTÃO */}
+          {modalStep === 'card' && selectedOrder && (
+            <div className="animate-in slide-in-from-right-8 duration-300">
+              <DialogHeader className="p-8 pb-4">
+                <div className="flex items-center gap-3">
+                  <button onClick={() => setModalStep('methods')} className="text-muted-foreground hover:text-primary transition-colors h-10 w-10 flex items-center justify-center rounded-full bg-muted/50">
+                    <X className="h-5 w-5" />
+                  </button>
+                  <div>
+                    <DialogTitle className="text-xl font-black uppercase tracking-tight">Checkout Cartão</DialogTitle>
+                    <DialogDescription className="text-[10px] font-bold uppercase text-muted-foreground tracking-widest">Integração com terminal local</DialogDescription>
                   </div>
-                ) : (
-                  <div className="space-y-4 animate-in slide-in-from-bottom-6 duration-500">
-                    <div className="mb-6 flex items-center justify-between">
-                       <h3 className="text-[11px] font-black uppercase tracking-widest">Método de Recebimento</h3>
-                       <Button variant="ghost" size="sm" className="h-8 text-[10px] font-black uppercase" onClick={() => setPaymentStep('details')}>Voltar</Button>
+                </div>
+              </DialogHeader>
+              <div className="px-8 pb-8 flex flex-col items-center gap-6">
+                <div className="flex flex-col items-center justify-center gap-4 w-full rounded-[2.5rem] border-2 border-dashed border-blue-500/20 bg-blue-500/5 py-12">
+                  <div className="relative flex h-20 w-20 items-center justify-center rounded-3xl bg-blue-500/20 animate-pulse">
+                    <CreditCard className="h-10 w-10 text-blue-500" />
+                    <span className="absolute -top-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-blue-500 text-white shadow-lg">
+                      <Wifi className="h-3 w-3 animate-ping" />
+                    </span>
+                  </div>
+                  <div className="text-center">
+                    <p className="font-black text-blue-600 uppercase tracking-widest text-sm">Aguardando terminal...</p>
+                    <p className="text-[10px] text-muted-foreground font-bold uppercase mt-2 px-8 leading-relaxed">Insira, aproxime ou passe o cartão na maquinha conectada</p>
+                  </div>
+                </div>
+                <div className="w-full flex items-center justify-between rounded-2xl bg-blue-500/10 px-6 py-4">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-blue-600">Valor do Lançamento</span>
+                  <span className="text-2xl font-black tracking-tight text-blue-700">{fmt(selectedOrder.total)}</span>
+                </div>
+                <Button
+                  className="w-full h-16 rounded-2xl font-black uppercase tracking-widest text-xs bg-blue-600 hover:bg-blue-700 gap-3 shadow-xl shadow-blue-500/20"
+                  onClick={() => finalizePayment('card')}
+                  disabled={isProcessing}
+                >
+                  {isProcessing ? <Loader2 className="animate-spin h-5 w-5" /> : <><CheckCircle2 className="h-5 w-5" /> Confirmar Aprovação</>}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* STEP: DINHEIRO */}
+          {modalStep === 'cash' && selectedOrder && (
+            <div className="animate-in slide-in-from-right-8 duration-300">
+              <DialogHeader className="p-8 pb-4">
+                <div className="flex items-center gap-3">
+                  <button onClick={() => setModalStep('methods')} className="text-muted-foreground hover:text-primary transition-colors h-10 w-10 flex items-center justify-center rounded-full bg-muted/50">
+                    <X className="h-5 w-5" />
+                  </button>
+                  <div>
+                    <DialogTitle className="text-xl font-black uppercase tracking-tight">Checkout Espécie</DialogTitle>
+                    <DialogDescription className="text-[10px] font-bold uppercase text-muted-foreground tracking-widest">Controle de caixa e troco</DialogDescription>
+                  </div>
+                </div>
+              </DialogHeader>
+              <div className="px-8 pb-8 flex flex-col gap-6">
+                <div className="flex items-center justify-between rounded-2xl bg-muted/50 px-6 py-4 border">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Valor da Conta</span>
+                  <span className="text-xl font-black">{fmt(selectedOrder.total)}</span>
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground px-2">Valor Recebido</Label>
+                  <div className="relative">
+                    <span className="absolute left-5 top-1/2 -translate-y-1/2 font-black text-xl text-muted-foreground">R$</span>
+                    <Input
+                      type="text"
+                      inputMode="decimal"
+                      placeholder="0,00"
+                      className="h-20 rounded-[1.5rem] pl-16 text-4xl font-black border-2 border-primary/20 focus:border-primary transition-all bg-muted/20"
+                      value={cashReceived}
+                      onChange={e => setCashReceived(e.target.value.replace(/[^0-9,]/g, ''))}
+                      autoFocus
+                    />
+                  </div>
+                </div>
+                {/* Atalhos de valor */}
+                <div className="grid grid-cols-3 gap-3">
+                  {[50, 100, 200].map(v => (
+                    <button
+                      key={v}
+                      className="h-12 rounded-xl border-2 border-border/50 bg-muted/10 text-xs font-black uppercase tracking-widest transition-all hover:border-primary hover:bg-primary/5 active:scale-95"
+                      onClick={() => setCashReceived(String(v))}
+                    >
+                      R$ {v}
+                    </button>
+                  ))}
+                </div>
+                {cashReceivedNum > 0 && (
+                  <div className={cn(
+                    "flex items-center justify-between rounded-2xl px-6 py-5 border-2 transition-all duration-300 scale-in-95 animate-in",
+                    needsChange ? "bg-emerald-500/10 border-emerald-500/30" : "bg-destructive/10 border-destructive/30"
+                  )}>
+                    <div className="flex flex-col">
+                      <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">{needsChange ? 'Troco a devolver' : 'Faltando'}</span>
+                      <span className={cn("text-3xl font-black tracking-tighter", needsChange ? "text-emerald-500" : "text-destructive")}>
+                        {needsChange ? fmt(cashChange) : fmt(selectedOrder.total - cashReceivedNum)}
+                      </span>
                     </div>
-                    <Button className="w-full h-16 rounded-2xl bg-emerald-500/10 border-2 border-emerald-500/20 text-emerald-600 flex justify-between px-6 hover:bg-emerald-500/20 transition-all active:scale-95" onClick={() => setShowPixDialog(true)}>
-                      <div className="flex items-center gap-4"><QrCode className="h-6 w-6" /> <span className="font-black tracking-widest text-sm">PIX</span></div>
-                      <div className="h-8 w-8 rounded-full bg-emerald-500 text-white flex items-center justify-center font-black text-[10px]">R$</div>
-                    </Button>
-                    <Button className="w-full h-16 rounded-2xl bg-blue-500/10 border-2 border-blue-500/20 text-blue-600 flex justify-between px-6 hover:bg-blue-500/20 transition-all active:scale-95" onClick={startMachinePayment}>
-                      <div className="flex items-center gap-4"><CreditCard className="h-6 w-6" /> <span className="font-black tracking-widest text-sm">CARTÃO</span></div>
-                      <SmartphoneNfc className="h-5 w-5 opacity-40" />
-                    </Button>
-                    <Button className="w-full h-16 rounded-2xl bg-amber-500/10 border-2 border-amber-500/20 text-amber-600 flex justify-between px-6 hover:bg-amber-500/20 transition-all active:scale-95" onClick={() => setShowCashDialog(true)}>
-                      <div className="flex items-center gap-4"><Banknote className="h-6 w-6" /> <span className="font-black tracking-widest text-sm">DINHEIRO</span></div>
-                      <Calculator className="h-5 w-5 opacity-40" />
-                    </Button>
+                    <div className={cn("h-12 w-12 rounded-full flex items-center justify-center bg-background shadow-sm", needsChange ? "text-emerald-500" : "text-destructive")}>
+                      <DollarSign className="h-6 w-6" />
+                    </div>
                   </div>
                 )}
-              </div>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* MODAL PIX DETALHADO */}
-      <Dialog open={showPixDialog} onOpenChange={setShowPixDialog}>
-        <DialogContent className="sm:max-w-md rounded-[2.5rem] border-none shadow-2xl p-8">
-          <DialogHeader className="items-center text-center">
-            <div className="h-20 w-20 bg-primary/10 rounded-3xl flex items-center justify-center mb-6 shadow-inner"><QrCode className="h-10 w-10 text-primary" /></div>
-            <DialogTitle className="text-3xl font-black tracking-tight uppercase">Checkout PIX</DialogTitle>
-            <DialogDescription className="font-medium text-muted-foreground">Apresente o QR Code ao cliente para concluir</DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col items-center justify-center py-8 gap-8">
-            <div className="relative h-64 w-64 bg-white p-6 rounded-[2.5rem] shadow-2xl overflow-hidden border-8 border-primary/5">
-              {company?.settings?.pixQrCode ? (
-                <Image src={company.settings.pixQrCode} alt="PIX QR Code" fill className="object-contain p-4" />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center text-muted-foreground text-[11px] text-center uppercase font-black px-8 leading-relaxed">QR Code não configurado no painel administrativo</div>
-              )}
-            </div>
-            <div className="w-full space-y-3">
-              <p className="text-[10px] font-black text-muted-foreground uppercase text-center tracking-[0.3em]">Copia e Cola / Chave</p>
-              <Button variant="secondary" className="w-full h-16 rounded-2xl border-2 border-dashed border-primary/20 bg-muted/30 flex justify-between px-6 group hover:border-primary hover:bg-primary/5 transition-all" onClick={handleCopyPixKey}>
-                <span className="font-mono text-sm font-bold truncate max-w-[220px]">{company?.settings?.pixKey || 'Chave não cadastrada'}</span>
-                {copied ? <Check className="text-emerald-500 h-5 w-5" /> : <Copy className="group-hover:text-primary transition-colors h-5 w-5" />}
-              </Button>
-            </div>
-          </div>
-          <DialogFooter className="sm:justify-center">
-            <Button className="h-16 w-full rounded-2xl font-black text-lg uppercase tracking-widest shadow-xl shadow-primary/20" onClick={() => handleCloseOrder('PIX')}>RECEBIMENTO CONFIRMADO</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* MODAL INTEGRAÇÃO MAQUININHA */}
-      <Dialog open={showMachineDialog} onOpenChange={(open) => !open && machineStatus !== 'processing' && setShowMachineDialog(false)}>
-        <DialogContent className="sm:max-w-md rounded-[2.5rem] border-none shadow-2xl p-8 text-center overflow-hidden">
-          <DialogHeader className="sr-only">
-            <DialogTitle>Integração com Maquininha</DialogTitle>
-            <DialogDescription>Processamento de pagamento via cartão</DialogDescription>
-          </DialogHeader>
-          <div className="relative py-8 flex flex-col items-center gap-8">
-            <div className="relative">
-              <div className={cn(
-                "h-32 w-32 rounded-full border-4 flex items-center justify-center transition-all duration-500",
-                machineStatus === 'approved' ? "bg-emerald-500 border-emerald-500 scale-110 shadow-xl shadow-emerald-500/30" : "bg-blue-500/10 border-blue-500/20 border-t-blue-500 animate-spin"
-              )}>
-                {machineStatus === 'approved' ? <CheckCircle2 className="h-16 w-16 text-white" /> : <SmartphoneNfc className="h-12 w-12 text-blue-500" />}
-              </div>
-            </div>
-            
-            <div className="space-y-3">
-              <h2 className={cn(
-                "text-2xl font-black uppercase tracking-tight",
-                machineStatus === 'approved' ? "text-emerald-500" : "text-blue-600"
-              )}>
-                {machineStatus === 'connecting' && 'Conectando ao terminal...'}
-                {machineStatus === 'waiting_card' && 'Aguardando Aproximação...'}
-                {machineStatus === 'processing' && 'Processando Pagamento...'}
-                {machineStatus === 'approved' && 'Transação Aprovada!'}
-              </h2>
-              <p className="text-sm font-medium text-muted-foreground px-8 leading-relaxed">
-                {machineStatus === 'waiting_card' ? 'Peça ao cliente para aproximar ou inserir o cartão no terminal de pagamento.' : 'O sistema está sincronizando com a máquina de cartão local.'}
-              </p>
-            </div>
-
-            <div className="w-full pt-4 flex flex-col gap-2">
-               <div className="flex justify-between items-center px-4 py-3 bg-muted/50 rounded-xl">
-                  <span className="text-[10px] font-black uppercase text-muted-foreground">Valor da Venda</span>
-                  <span className="font-black text-xl">R$ {currentOrder?.total.toFixed(2)}</span>
-               </div>
-               <div className="flex justify-between items-center px-4 py-3 bg-muted/50 rounded-xl">
-                  <span className="text-[10px] font-black uppercase text-muted-foreground">Terminal</span>
-                  <span className="font-black text-[10px] uppercase">MAQ-04-BALCÃO</span>
-               </div>
-            </div>
-            
-            {machineStatus !== 'processing' && machineStatus !== 'approved' && (
-              <Button variant="ghost" className="mt-4 text-xs font-bold text-muted-foreground" onClick={() => setShowMachineDialog(false)}>
-                Cancelar Operação
-              </Button>
-            )}
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* MODAL DINHEIRO E CALCULADORA DE TROCO */}
-      <Dialog open={showCashDialog} onOpenChange={(open) => !open && setShowCashDialog(false)}>
-        <DialogContent className="sm:max-w-md rounded-[2.5rem] border-none shadow-2xl p-8">
-          <DialogHeader className="items-center text-center">
-            <div className="h-20 w-20 bg-amber-500/10 rounded-3xl flex items-center justify-center mb-6 shadow-inner"><Banknote className="h-10 w-10 text-amber-600" /></div>
-            <DialogTitle className="text-3xl font-black tracking-tight uppercase">Pagamento em Espécie</DialogTitle>
-            <DialogDescription className="font-medium text-muted-foreground">Calcule o troco para o cliente</DialogDescription>
-          </DialogHeader>
-          
-          <div className="py-8 space-y-6">
-            <div className="flex justify-between items-center px-6 py-4 bg-muted/30 rounded-2xl">
-              <span className="text-xs font-black uppercase tracking-widest text-muted-foreground">Valor da Conta</span>
-              <span className="text-2xl font-black">R$ {currentOrder?.total.toFixed(2)}</span>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground px-2">Valor Recebido</label>
-              <div className="relative">
-                <span className="absolute left-6 top-1/2 -translate-y-1/2 font-black text-xl text-muted-foreground">R$</span>
-                <Input 
-                  type="text" 
-                  placeholder="0,00" 
-                  className="h-20 rounded-3xl pl-16 text-3xl font-black border-2 border-primary/20 focus:border-primary transition-all bg-card shadow-inner"
-                  value={receivedAmount}
-                  onChange={(e) => setReceivedAmount(e.target.value.replace(/[^0-9,]/g, ''))}
-                  autoFocus
-                />
-              </div>
-            </div>
-
-            <div className={cn(
-              "p-6 rounded-2xl flex justify-between items-center transition-all",
-              changeValue > 0 ? "bg-emerald-500/10 border-2 border-emerald-500/20" : "bg-muted/50 border-2 border-transparent"
-            )}>
-              <div className="flex flex-col">
-                <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Troco a devolver</span>
-                <span className={cn(
-                  "text-3xl font-black tracking-tighter",
-                  changeValue > 0 ? "text-emerald-600" : "text-muted-foreground"
-                )}>
-                  R$ {changeValue.toFixed(2)}
-                </span>
-              </div>
-              <div className="h-12 w-12 rounded-full bg-background flex items-center justify-center shadow-sm">
-                <Calculator className={cn("h-6 w-6", changeValue > 0 ? "text-emerald-500" : "text-muted-foreground")} />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-4 gap-2">
-              {[10, 20, 50, 100].map(val => (
-                <Button 
-                  key={val} 
-                  variant="outline" 
-                  className="h-12 rounded-xl font-bold border-dashed hover:border-primary hover:bg-primary/5"
-                  onClick={() => setReceivedAmount(val.toString())}
+                <Button
+                  className="w-full h-16 rounded-2xl font-black uppercase tracking-widest text-xs bg-amber-500 hover:bg-amber-600 gap-3 shadow-xl shadow-amber-500/20"
+                  onClick={() => finalizePayment('cash')}
+                  disabled={isProcessing || !needsChange}
                 >
-                  R$ {val}
+                  {isProcessing ? <Loader2 className="animate-spin h-5 w-5" /> : <><CheckCircle2 className="h-5 w-5" /> Finalizar Venda</>}
                 </Button>
-              ))}
+              </div>
             </div>
-          </div>
+          )}
 
-          <DialogFooter className="sm:justify-center">
-            <Button 
-              className="h-20 w-full rounded-3xl font-black text-xl uppercase tracking-widest shadow-2xl shadow-primary/20 bg-primary hover:bg-primary/90 text-primary-foreground"
-              disabled={parseFloat(receivedAmount.replace(',', '.')) < (currentOrder?.total || 0)}
-              onClick={() => handleCloseOrder('Dinheiro')}
-            >
-              Finalizar Venda
-            </Button>
-          </DialogFooter>
+          {/* STEP: COMPROVANTE */}
+          {modalStep === 'receipt' && receiptData && (
+            <div className="animate-in zoom-in-95 duration-500">
+              <DialogHeader className="p-8 pb-4">
+                <div className="flex flex-col items-center gap-4 text-center">
+                  <div className="flex h-20 w-20 items-center justify-center rounded-[2rem] bg-emerald-500 shadow-xl shadow-emerald-500/30 animate-bounce">
+                    <CheckCircle2 className="h-10 w-10 text-white" />
+                  </div>
+                  <div>
+                    <DialogTitle className="text-2xl font-black uppercase tracking-tighter">Venda Realizada!</DialogTitle>
+                    <DialogDescription className="text-[10px] font-bold uppercase text-muted-foreground tracking-widest">O atendimento foi encerrado com sucesso</DialogDescription>
+                  </div>
+                </div>
+              </DialogHeader>
+              <div className="px-8 pb-8">
+                {/* Comprovante imprimível */}
+                <div id="receipt-print" className="rounded-[1.5rem] border-2 border-border/50 bg-muted/10 p-6 font-mono text-[11px] space-y-4 shadow-inner">
+                  <div className="text-center space-y-1.5 pb-4 border-b border-dashed border-border/50">
+                    <p className="font-black text-sm uppercase tracking-[0.2em]">{company?.name || 'MesaDireta'}</p>
+                    <p className="text-[9px] uppercase font-bold text-muted-foreground">Checkout Oficial PDV</p>
+                    <p className="text-[9px] font-bold">{formatDateTime(receiptData.paidAt)}</p>
+                  </div>
+                  <div className="space-y-1.5 pt-2">
+                    <div className="flex justify-between"><span className="uppercase text-muted-foreground font-bold">Mesa</span><span className="font-black">#{receiptData.order.tableNumber}</span></div>
+                    <div className="flex justify-between"><span className="uppercase text-muted-foreground font-bold">Atendente</span><span className="font-black">{receiptData.order.waiterName}</span></div>
+                    <div className="flex justify-between"><span className="uppercase text-muted-foreground font-bold">Pagamento</span>
+                      <span className="font-black uppercase text-primary">
+                        {receiptData.method === 'pix' ? 'PIX' : receiptData.method === 'card' ? 'Cartão' : 'Dinheiro'}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="border-t border-dashed border-border/50 pt-3 space-y-1.5">
+                    <p className="text-[9px] text-muted-foreground uppercase font-black tracking-widest mb-1">Extrato de Consumo</p>
+                    {receiptData.order.items.map(item => (
+                      <div key={item.id} className="flex justify-between leading-none">
+                        <span className="text-muted-foreground font-bold truncate max-w-[150px]">{item.quantity}x {item.productName}</span>
+                        <span className="font-bold">{fmt(item.price * item.quantity)}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="border-t-2 border-dashed border-border pt-4 space-y-2">
+                    <div className="flex justify-between text-lg font-black tracking-tighter">
+                      <span className="uppercase text-xs tracking-widest self-center">TOTAL</span><span>{fmt(receiptData.order.total)}</span>
+                    </div>
+                    {receiptData.method === 'cash' && receiptData.cashReceived != null && (
+                      <div className="bg-background rounded-lg p-2 space-y-1 border">
+                        <div className="flex justify-between text-[9px]"><span className="uppercase font-bold text-muted-foreground">Pago em Espécie</span><span className="font-bold">{fmt(receiptData.cashReceived)}</span></div>
+                        <div className="flex justify-between text-[10px] font-black text-emerald-600"><span>TROCO</span><span>{fmt(receiptData.cashChange ?? 0)}</span></div>
+                      </div>
+                    )}
+                  </div>
+                  <div className="pt-4 text-center border-t border-dashed border-border/50">
+                    <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground leading-relaxed">Obrigado pela preferência!<br/>mesaDireta — gestão inteligente</p>
+                  </div>
+                </div>
+                <div className="flex gap-3 mt-6">
+                  <Button variant="outline" className="flex-1 h-14 rounded-xl gap-2 font-black text-[10px] uppercase tracking-widest border-2" onClick={printReceipt}>
+                    <Printer className="h-4 w-4" /> Imprimir
+                  </Button>
+                  <Button className="flex-1 h-14 rounded-xl font-black text-[10px] uppercase tracking-widest gap-2 shadow-xl shadow-primary/20" onClick={closeModal}>
+                    <CheckCircle2 className="h-4 w-4" /> Concluir
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+
         </DialogContent>
       </Dialog>
+
+      {/* CSS de impressão */}
+      <style jsx global>{`
+        @media print {
+          body * { visibility: hidden !important; }
+          #receipt-print, #receipt-print * { visibility: visible !important; }
+          #receipt-print { position: fixed; top: 0; left: 0; width: 80mm; padding: 10px; font-size: 14px; border: none !important; box-shadow: none !important; background: white !important; }
+        }
+      `}</style>
     </div>
   );
 }

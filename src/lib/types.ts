@@ -123,4 +123,9 @@ export interface Order {
   total: number;
   createdAt: number;
   updatedAt: number;
+  paymentMethod?: 'pix' | 'card' | 'cash';
+  paymentStatus?: 'pending' | 'paid';
+  cashReceived?: number;
+  cashChange?: number;
+  closedAt?: number;
 }
