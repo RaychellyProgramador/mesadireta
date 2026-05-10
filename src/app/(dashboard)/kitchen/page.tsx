@@ -170,10 +170,12 @@ function KitchenContent() {
 
   const handlePrint = (order: Order) => {
     setPrintingOrder(order);
+    // Timeout um pouco maior para garantir que o React renderizou o componente de impressão
     setTimeout(() => {
       window.print();
-      setPrintingOrder(null);
-    }, 150);
+      // Não limpamos o printingOrder imediatamente para evitar que o preview pisque
+      setTimeout(() => setPrintingOrder(null), 500);
+    }, 250);
   };
 
   if (loadingAuth || loadingProfile) return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin text-primary" /></div>;
@@ -358,7 +360,7 @@ function KitchenContent() {
 
       {/* Recibo de Impressão de Cozinha Otimizado */}
       {printingOrder && (
-        <div id="kitchen-receipt-print" className="hidden">
+        <div id="kitchen-receipt-print" className="kitchen-print-container">
            <div className="p-6 font-mono text-black bg-white space-y-6">
               <div className="text-center border-b-4 border-black pb-4">
                 <p className="text-2xl font-black uppercase tracking-widest">COMANDA COZINHA</p>
@@ -400,15 +402,30 @@ function KitchenContent() {
       )}
 
       <style jsx global>{`
+        .kitchen-print-container {
+          display: none;
+        }
+
         @media print {
           @page { margin: 0; size: auto; }
           body { background-color: white !important; margin: 0 !important; padding: 0 !important; color: black !important; }
           body * { visibility: hidden !important; }
-          #kitchen-receipt-print, #kitchen-receipt-print * { visibility: visible !important; }
-          #kitchen-receipt-print { 
-            position: absolute !important; top: 0 !important; left: 0 !important; width: 72mm !important; 
-            margin: 0 !important; padding: 4mm !important; border: none !important; 
-            background: white !important; color: black !important; font-family: 'Courier New', Courier, monospace !important;
+          .kitchen-print-container, .kitchen-print-container * { 
+            visibility: visible !important; 
+            display: block !important;
+          }
+          .kitchen-print-container { 
+            position: fixed !important; 
+            top: 0 !important; 
+            left: 0 !important; 
+            width: 72mm !important; 
+            margin: 0 !important; 
+            padding: 4mm !important; 
+            border: none !important; 
+            background: white !important; 
+            color: black !important; 
+            font-family: 'Courier New', Courier, monospace !important;
+            z-index: 9999 !important;
           }
           .text-7xl { font-size: 64px !important; }
           .text-6xl { font-size: 48px !important; }
