@@ -21,7 +21,8 @@ import {
   Clock,
   SendHorizontal,
   Trash2,
-  CheckCircle2
+  CheckCircle2,
+  HandPlatter
 } from "lucide-react";
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
 import { 
@@ -55,7 +56,6 @@ export default function TableDetailPage({ params }: { params: Promise<{ id: stri
   const { toast } = useToast();
   const [mounted, setMounted] = useState(false);
   
-  // Carrinho local antes de salvar para o caixa
   const [cart, setCart] = useState<LocalItem[]>([]);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -183,6 +183,26 @@ export default function TableDetailPage({ params }: { params: Promise<{ id: stri
       });
   };
 
+  const handleMarkAsDelivered = (itemId: string) => {
+    if (!db || !currentOrder) return;
+    const orderRef = doc(db, 'orders', currentOrder.id);
+    const updatedItems = currentOrder.items.map(item => 
+      item.id === itemId ? { ...item, status: 'delivered' as const } : item
+    );
+
+    updateDoc(orderRef, { items: updatedItems, updatedAt: Date.now() })
+      .then(() => {
+        toast({ title: "Pedido Entregue" });
+      })
+      .catch(e => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: orderRef.path,
+          operation: 'update',
+          requestResourceData: { items: updatedItems }
+        }));
+      });
+  };
+
   if (!mounted) return null;
 
   return (
@@ -268,32 +288,53 @@ export default function TableDetailPage({ params }: { params: Promise<{ id: stri
                 </div>
               ) : (
                 <ul className="space-y-2">
-                  {currentOrder.items.map((item, idx) => (
-                    <li key={idx} className="flex justify-between items-center p-3 bg-card border rounded-lg">
-                      <div className="flex-1">
-                        <div className="font-bold text-sm flex items-center gap-2">
-                          {item.quantity}x {item.productName}
-                          {item.status === 'awaiting_approval' && (
-                            <Clock className="h-3 w-3 text-amber-500 animate-pulse" />
-                          )}
+                  {currentOrder.items.map((item, idx) => {
+                    const isReady = item.status === 'ready';
+                    return (
+                      <li key={idx} className={cn(
+                        "flex flex-col p-3 border rounded-lg gap-3 transition-colors",
+                        isReady ? "bg-emerald-500/10 border-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.1)]" : "bg-card"
+                      )}>
+                        <div className="flex justify-between items-center">
+                          <div className="flex-1">
+                            <div className="font-bold text-sm flex items-center gap-2">
+                              {item.quantity}x {item.productName}
+                              {item.status === 'awaiting_approval' && (
+                                <Clock className="h-3 w-3 text-amber-500 animate-pulse" />
+                              )}
+                            </div>
+                            <div className="text-[10px] font-bold text-muted-foreground">R$ {item.price.toFixed(2)} unid.</div>
+                          </div>
+                          <Badge 
+                            variant={item.status === 'ready' ? 'default' : item.status === 'awaiting_approval' ? 'outline' : 'secondary'} 
+                            className={cn(
+                              "capitalize text-[9px] font-black tracking-tighter px-2 h-5",
+                              item.status === 'awaiting_approval' && "border-amber-500 text-amber-500 bg-amber-500/5",
+                              item.status === 'ready' && "bg-emerald-600",
+                              item.status === 'pending' && "bg-primary/20 text-primary border-primary/20",
+                              item.status === 'delivered' && "bg-muted text-muted-foreground border-none"
+                            )}
+                          >
+                            {item.status === 'awaiting_approval' ? 'No Caixa' : 
+                             item.status === 'pending' ? 'Cozinha' : 
+                             item.status === 'preparing' ? 'No Fogo' : 
+                             item.status === 'delivered' ? 'Entregue' : 'Pronto'}
+                          </Badge>
                         </div>
-                        <div className="text-[10px] font-bold text-muted-foreground">R$ {item.price.toFixed(2)} unid.</div>
-                      </div>
-                      <Badge 
-                        variant={item.status === 'ready' ? 'default' : item.status === 'awaiting_approval' ? 'outline' : 'secondary'} 
-                        className={cn(
-                          "capitalize text-[9px] font-black tracking-tighter px-2 h-5",
-                          item.status === 'awaiting_approval' && "border-amber-500 text-amber-500 bg-amber-500/5",
-                          item.status === 'ready' && "bg-emerald-600",
-                          item.status === 'pending' && "bg-primary/20 text-primary border-primary/20"
+                        
+                        {isReady && (
+                          <Button 
+                            size="sm" 
+                            className="w-full bg-emerald-600 hover:bg-emerald-700 font-black uppercase text-[10px] tracking-widest h-8"
+                            onClick={() => handleMarkAsDelivered(item.id)}
+                          >
+                            <HandPlatter className="h-3 w-3 mr-2" />
+                            Confirmar Entrega
+                          </Button>
                         )}
-                      >
-                        {item.status === 'awaiting_approval' ? 'No Caixa' : 
-                         item.status === 'pending' ? 'Cozinha' : 
-                         item.status === 'preparing' ? 'No Fogo' : 'Pronto'}
-                      </Badge>
-                    </li>
-                  ))}
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </ScrollArea>
