@@ -488,7 +488,7 @@ export default function CashierPage() {
                       <Card 
                         key={p.id} 
                         className={cn("rounded-2xl border-none shadow-sm transition-all active:scale-95", qty > 0 ? "bg-primary/10 ring-2 ring-primary" : "bg-card")}
-                        onClick={() => addToCart(p)}
+                        onClick={() => addToTempCart(p)}
                       >
                         <CardContent className="p-3 space-y-2">
                           <div>
@@ -622,19 +622,19 @@ export default function CashierPage() {
                 </div>
               </DialogHeader>
               <div className="px-8 pb-8">
-                <div id="receipt-print" className="rounded-3xl border-2 border-dashed border-border p-6 font-mono text-[11px] bg-muted/20 space-y-4">
-                  <div className="text-center border-b border-dashed pb-4">
+                <div id="receipt-print" className="rounded-3xl border-2 border-dashed border-border p-6 font-mono text-[11px] bg-white text-black space-y-4 shadow-sm">
+                  <div className="text-center border-b border-dashed border-black pb-4">
                     <p className="font-black text-sm uppercase tracking-widest">{company?.name || 'MesaDireta'}</p>
-                    <p className="text-[9px] uppercase font-bold text-muted-foreground">{formatDateTime(receiptData.paidAt)}</p>
+                    <p className="text-[9px] uppercase font-bold opacity-70">{formatDateTime(receiptData.paidAt)}</p>
                   </div>
                   <div className="space-y-1.5 py-2">
-                    <div className="flex justify-between uppercase"><span className="text-muted-foreground font-bold">Mesa</span><span className="font-black">#{receiptData.order.tableNumber}</span></div>
-                    <div className="flex justify-between uppercase"><span className="text-muted-foreground font-bold">Cliente</span><span className="font-black">{receiptData.order.clientName || 'CONSUMIDOR'}</span></div>
-                    <div className="flex justify-between uppercase"><span className="text-muted-foreground font-bold">Atendente</span><span className="font-black">{receiptData.order.waiterName || '-'}</span></div>
-                    <div className="flex justify-between uppercase"><span className="text-muted-foreground font-bold">Método</span><span className="font-black text-primary uppercase">{receiptData.method}</span></div>
+                    <div className="flex justify-between uppercase"><span className="opacity-70 font-bold">Mesa</span><span className="font-black">#{receiptData.order.tableNumber}</span></div>
+                    <div className="flex justify-between uppercase"><span className="opacity-70 font-bold">Cliente</span><span className="font-black">{receiptData.order.clientName || 'CONSUMIDOR'}</span></div>
+                    <div className="flex justify-between uppercase"><span className="opacity-70 font-bold">Atendente</span><span className="font-black">{receiptData.order.waiterName || '-'}</span></div>
+                    <div className="flex justify-between uppercase"><span className="opacity-70 font-bold">Método</span><span className="font-black uppercase">{receiptData.method}</span></div>
                   </div>
-                  <div className="border-t border-dashed pt-4 space-y-2">
-                    <p className="text-[9px] font-black uppercase text-muted-foreground mb-2">Detalhes do Pedido:</p>
+                  <div className="border-t border-dashed border-black pt-4 space-y-2">
+                    <p className="text-[9px] font-black uppercase opacity-70 mb-2">Detalhes do Pedido:</p>
                     {receiptData.order.items.map(item => (
                       <div key={item.id} className="flex justify-between text-[10px] uppercase font-bold">
                         <span>{item.quantity}x {item.productName}</span>
@@ -642,8 +642,8 @@ export default function CashierPage() {
                       </div>
                     ))}
                   </div>
-                  <div className="border-t-2 border-dashed pt-4 flex justify-between items-center text-xl font-black text-primary">
-                    <span className="text-[10px] uppercase tracking-widest text-foreground">Total Pago</span>
+                  <div className="border-t-2 border-dashed border-black pt-4 flex justify-between items-center text-xl font-black">
+                    <span className="text-[10px] uppercase tracking-widest opacity-70">Total Pago</span>
                     <span>{fmt(receiptData.order.total)}</span>
                   </div>
                   <div className="text-center pt-4 opacity-40">
@@ -666,9 +666,46 @@ export default function CashierPage() {
 
       <style jsx global>{`
         @media print {
-          body * { visibility: hidden !important; }
-          #receipt-print, #receipt-print * { visibility: visible !important; }
-          #receipt-print { position: fixed; top: 0; left: 0; width: 80mm; padding: 10px; font-size: 14px; border: none !important; background: white !important; color: black !important; }
+          @page {
+            margin: 0;
+            size: auto;
+          }
+          body {
+            background-color: white !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            color: black !important;
+          }
+          body * { 
+            visibility: hidden !important; 
+          }
+          #receipt-print, #receipt-print * { 
+            visibility: visible !important; 
+          }
+          #receipt-print { 
+            position: absolute !important; 
+            top: 0 !important; 
+            left: 0 !important; 
+            width: 72mm !important; 
+            margin: 0 !important; 
+            padding: 5mm !important; 
+            border: none !important; 
+            background: white !important; 
+            color: black !important; 
+            font-family: 'Courier New', Courier, monospace !important;
+            font-size: 12px !important;
+            line-height: 1.2 !important;
+            box-shadow: none !important;
+          }
+          .text-primary, .text-foreground, .text-muted-foreground {
+            color: black !important;
+          }
+          .border-border {
+            border-color: black !important;
+          }
+          .bg-muted\/20 {
+            background-color: transparent !important;
+          }
         }
       `}</style>
     </div>
