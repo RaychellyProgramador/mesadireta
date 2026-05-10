@@ -19,7 +19,11 @@ import {
   ShoppingCart,
   Trash2,
   User as UserIcon,
-  Clock
+  Clock,
+  CreditCard,
+  Banknote,
+  ArrowLeft,
+  QrCode
 } from "lucide-react";
 import { User, Order, OrderItem } from '@/lib/types';
 import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
@@ -55,6 +59,7 @@ export default function CashierPage() {
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [isClosing, setIsClosing] = useState(false);
   const [isAddingItem, setIsAddingItem] = useState(false);
+  const [paymentStep, setPaymentStep] = useState<'details' | 'payment'>('details');
 
   const userDocRef = useMemo(() => {
     if (!db || !user) return null;
@@ -216,15 +221,19 @@ export default function CashierPage() {
     });
   };
 
-  const handleCloseOrder = () => {
+  const handleCloseOrder = (method?: string) => {
     if (!db || !currentOrder) return;
     setIsClosing(true);
     
     const orderRef = doc(db, 'orders', currentOrder.id);
     updateDoc(orderRef, { status: 'closed', updatedAt: Date.now() })
       .then(() => {
-        toast({ title: "Conta Encerrada", description: `Mesa #${currentOrder.tableNumber} liberada com sucesso.` });
+        toast({ 
+          title: "Conta Encerrada", 
+          description: `Mesa #${currentOrder.tableNumber} paga via ${method || 'caixa'} e liberada.` 
+        });
         setSelectedOrderId(null);
+        setPaymentStep('details');
       })
       .catch(e => {
         errorEmitter.emit('permission-error', new FirestorePermissionError({
@@ -234,6 +243,11 @@ export default function CashierPage() {
         }));
       })
       .finally(() => setIsClosing(false));
+  };
+
+  const openDialog = (id: string) => {
+    setSelectedOrderId(id);
+    setPaymentStep('details');
   };
 
   if (loadingAuth || loadingProfile) {
@@ -342,7 +356,7 @@ export default function CashierPage() {
                 <div 
                   key={order.id} 
                   className="p-5 rounded-2xl border-2 border-accent/20 flex flex-col gap-4 bg-accent/5 cursor-pointer hover:bg-accent/10 transition-all active:scale-[0.98] animate-in zoom-in-95"
-                  onClick={() => setSelectedOrderId(order.id)}
+                  onClick={() => openDialog(order.id)}
                 >
                   <div className="flex justify-between items-start">
                     <div>
@@ -396,7 +410,7 @@ export default function CashierPage() {
               Mesa #{currentOrder?.tableNumber}
             </DialogTitle>
             <DialogDescription className="font-bold text-accent/60 uppercase text-xs tracking-widest">
-              Extrato Completo e Recebimento
+              {paymentStep === 'details' ? 'Extrato Completo e Conferência' : 'Selecione o Método de Recebimento'}
             </DialogDescription>
           </DialogHeader>
 
@@ -440,6 +454,7 @@ export default function CashierPage() {
                           size="icon" 
                           className="h-10 w-10 text-destructive/40 hover:text-destructive hover:bg-destructive/10 transition-all rounded-full opacity-0 group-hover:opacity-100"
                           onClick={() => handleRemoveItemFromOrder(item.id)}
+                          disabled={paymentStep === 'payment'}
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
@@ -450,34 +465,99 @@ export default function CashierPage() {
               </ScrollArea>
             </div>
 
-            {/* Seção Direita: Lançamentos Rápidos e Total */}
-            <div className="w-full md:w-[400px] flex flex-col gap-6">
+            {/* Seção Direita: Lançamentos Rápidos ou Métodos de Pagamento */}
+            <div className="w-full md:w-[450px] flex flex-col gap-6">
               <Card className="bg-primary/5 border-primary/10 rounded-3xl overflow-hidden flex flex-col h-full">
                 <CardHeader className="py-4 border-b border-primary/10">
                   <CardTitle className="text-xs font-black uppercase text-primary tracking-[0.2em] flex items-center gap-2">
-                    <Plus className="h-4 w-4" /> Lançamento Rápido
+                    {paymentStep === 'details' ? (
+                      <><Plus className="h-4 w-4" /> Lançamento Rápido</>
+                    ) : (
+                      <><Wallet className="h-4 w-4" /> Métodos de Pagamento</>
+                    )}
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="p-4 flex-1">
-                  <ScrollArea className="h-[250px]">
-                    <div className="grid grid-cols-1 gap-2">
-                      {QUICK_MENU.map((item, idx) => (
-                        <Button 
-                          key={idx} 
-                          variant="outline" 
-                          className="h-14 justify-between px-4 text-sm font-black uppercase tracking-widest border-primary/10 hover:bg-primary/10 rounded-2xl transition-all"
-                          disabled={isAddingItem}
-                          onClick={() => handleAddItemToOrder(item.name, item.price)}
-                        >
-                          <div className="flex items-center gap-3">
-                            <Plus className="h-4 w-4 text-primary" />
-                            {item.name}
+                  {paymentStep === 'details' ? (
+                    <ScrollArea className="h-[250px]">
+                      <div className="grid grid-cols-1 gap-2">
+                        {QUICK_MENU.map((item, idx) => (
+                          <Button 
+                            key={idx} 
+                            variant="outline" 
+                            className="h-14 justify-between px-4 text-sm font-black uppercase tracking-widest border-primary/10 hover:bg-primary/10 rounded-2xl transition-all"
+                            disabled={isAddingItem}
+                            onClick={() => handleAddItemToOrder(item.name, item.price)}
+                          >
+                            <div className="flex items-center gap-3">
+                              <Plus className="h-4 w-4 text-primary" />
+                              {item.name}
+                            </div>
+                            <span className="text-primary">R$ {item.price.toFixed(2)}</span>
+                          </Button>
+                        ))}
+                      </div>
+                    </ScrollArea>
+                  ) : (
+                    <div className="space-y-4 animate-in fade-in slide-in-from-right-4 duration-300">
+                      <Button 
+                        variant="outline" 
+                        className="w-full h-20 bg-emerald-500/10 border-emerald-500/30 text-emerald-500 flex justify-between px-8 rounded-3xl hover:bg-emerald-500/20 group transition-all"
+                        onClick={() => handleCloseOrder('PIX')}
+                        disabled={isClosing}
+                      >
+                        <div className="flex items-center gap-6">
+                          <QrCode className="h-10 w-10" />
+                          <div className="text-left">
+                            <div className="font-black uppercase tracking-widest text-sm">PIX</div>
+                            <div className="text-[10px] font-bold opacity-60">Recebimento Instantâneo</div>
                           </div>
-                          <span className="text-primary">R$ {item.price.toFixed(2)}</span>
-                        </Button>
-                      ))}
+                        </div>
+                        <CheckCircle2 className="h-6 w-6 opacity-0 group-hover:opacity-100" />
+                      </Button>
+
+                      <Button 
+                        variant="outline" 
+                        className="w-full h-20 bg-blue-500/10 border-blue-500/30 text-blue-500 flex justify-between px-8 rounded-3xl hover:bg-blue-500/20 group transition-all"
+                        onClick={() => handleCloseOrder('Cartão')}
+                        disabled={isClosing}
+                      >
+                        <div className="flex items-center gap-6">
+                          <CreditCard className="h-10 w-10" />
+                          <div className="text-left">
+                            <div className="font-black uppercase tracking-widest text-sm">Cartão (Débito/Crédito)</div>
+                            <div className="text-[10px] font-bold opacity-60">Maquineta Stone/Cielo</div>
+                          </div>
+                        </div>
+                        <CheckCircle2 className="h-6 w-6 opacity-0 group-hover:opacity-100" />
+                      </Button>
+
+                      <Button 
+                        variant="outline" 
+                        className="w-full h-20 bg-amber-500/10 border-amber-500/30 text-amber-500 flex justify-between px-8 rounded-3xl hover:bg-amber-500/20 group transition-all"
+                        onClick={() => handleCloseOrder('Dinheiro')}
+                        disabled={isClosing}
+                      >
+                        <div className="flex items-center gap-6">
+                          <Banknote className="h-10 w-10" />
+                          <div className="text-left">
+                            <div className="font-black uppercase tracking-widest text-sm">Dinheiro à Vista</div>
+                            <div className="text-[10px] font-bold opacity-60">Lançamento em espécie</div>
+                          </div>
+                        </div>
+                        <CheckCircle2 className="h-6 w-6 opacity-0 group-hover:opacity-100" />
+                      </Button>
+                      
+                      <Button 
+                        variant="ghost" 
+                        className="w-full h-12 text-muted-foreground hover:text-foreground font-black uppercase text-xs tracking-widest gap-2"
+                        onClick={() => setPaymentStep('details')}
+                        disabled={isClosing}
+                      >
+                        <ArrowLeft className="h-4 w-4" /> Voltar ao extrato
+                      </Button>
                     </div>
-                  </ScrollArea>
+                  )}
                 </CardContent>
                 
                 <div className="mt-auto bg-accent/10 p-8 space-y-6 border-t border-accent/20">
@@ -493,27 +573,29 @@ export default function CashierPage() {
                     </span>
                   </div>
                   
-                  <div className="grid gap-3 pt-4">
-                    <Button 
-                      className="w-full h-20 bg-accent hover:bg-accent/90 text-accent-foreground font-black uppercase tracking-[0.2em] text-sm shadow-2xl shadow-accent/40 rounded-3xl active:scale-[0.98] transition-all"
-                      onClick={handleCloseOrder}
-                      disabled={isClosing}
-                    >
-                      {isClosing ? <Loader2 className="animate-spin" /> : (
-                        <>
-                          <Wallet className="mr-4 h-8 w-8" /> Confirmar e Liberar Mesa
-                        </>
-                      )}
-                    </Button>
-                    <Button 
-                      variant="ghost" 
-                      className="w-full text-muted-foreground hover:text-foreground font-black uppercase text-xs h-12 tracking-widest"
-                      onClick={() => setSelectedOrderId(null)}
-                      disabled={isClosing}
-                    >
-                      <X className="mr-2 h-4 w-4" /> Fechar sem encerrar
-                    </Button>
-                  </div>
+                  {paymentStep === 'details' && (
+                    <div className="grid gap-3 pt-4">
+                      <Button 
+                        className="w-full h-20 bg-accent hover:bg-accent/90 text-accent-foreground font-black uppercase tracking-[0.2em] text-sm shadow-2xl shadow-accent/40 rounded-3xl active:scale-[0.98] transition-all"
+                        onClick={() => setPaymentStep('payment')}
+                        disabled={isClosing}
+                      >
+                        {isClosing ? <Loader2 className="animate-spin" /> : (
+                          <>
+                            <Wallet className="mr-4 h-8 w-8" /> Confirmar e Selecionar Pagamento
+                          </>
+                        )}
+                      </Button>
+                      <Button 
+                        variant="ghost" 
+                        className="w-full text-muted-foreground hover:text-foreground font-black uppercase text-xs h-12 tracking-widest"
+                        onClick={() => setSelectedOrderId(null)}
+                        disabled={isClosing}
+                      >
+                        <X className="mr-2 h-4 w-4" /> Fechar sem encerrar
+                      </Button>
+                    </div>
+                  )}
                 </div>
               </Card>
             </div>
