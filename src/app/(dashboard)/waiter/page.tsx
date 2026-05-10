@@ -83,7 +83,7 @@ function WaiterContent() {
 
   const { data: allTables, loading: loadingTables } = useCollection<Table>(tablesQuery);
 
-  // Consulta de Gorjetas (Pedidos Fechados do Garçom)
+  // Consulta de Gorjetas
   const tipsQuery = useMemoFirebase(() => {
     if (!db || !user?.uid || !profile?.companyId) return null;
     return query(
@@ -111,22 +111,36 @@ function WaiterContent() {
     return { total, orders };
   }, [myClosedOrders]);
 
-  // Filtros de Mesas
+  // Filtros de Mesas - AGORA COM GARANTIA DE NÃO REPETIR NÚMERO NA VIEW
   const filteredTables = useMemo(() => {
     if (!allTables) return [];
     const maxTables = company?.settings?.maxTables || 999;
     
-    return allTables
-      .filter(t => t.number <= maxTables)
+    // Usamos um Map para garantir que exibimos apenas uma instância de cada número de mesa (priorizando a correta se houver duplicata no banco)
+    const uniqueTablesMap = new Map<number, Table>();
+    
+    allTables.forEach(t => {
+      if (t.number <= maxTables) {
+        const expectedId = `${profile?.companyId}_table_${t.number}`;
+        const existing = uniqueTablesMap.get(t.number);
+        
+        // Se já existe e a atual não é o ID esperado, mas a existente é, mantemos a existente
+        if (existing && existing.id === expectedId) return;
+        
+        uniqueTablesMap.set(t.number, t);
+      }
+    });
+
+    return Array.from(uniqueTablesMap.values())
       .filter(t => {
         const matchesSearch = t.number.toString().includes(searchTerm);
         const matchesStatus = statusFilter === 'all' || t.status === statusFilter;
         return matchesSearch && matchesStatus;
       })
       .sort((a, b) => a.number - b.number);
-  }, [allTables, company?.settings?.maxTables, searchTerm, statusFilter]);
+  }, [allTables, company?.settings?.maxTables, searchTerm, statusFilter, profile?.companyId]);
 
-  // Notificações para o garçom logado
+  // Notificações
   const waiterNotifsQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId || !user?.uid) return null;
     return query(
@@ -151,10 +165,6 @@ function WaiterContent() {
     } finally {
       setIsLoggingIn(false);
     }
-  };
-
-  const handlePrintReport = () => {
-    window.print();
   };
 
   const markNotifRead = async (notifId: string) => {
@@ -189,12 +199,7 @@ function WaiterContent() {
               <DialogDescription className="text-xs uppercase font-bold text-muted-foreground tracking-widest mt-2">Olá {loginName || 'integrante'}, digite seu código.</DialogDescription>
             </DialogHeader>
             <form onSubmit={handleWaiterLogin} className="space-y-8 py-6">
-              <div className="relative">
-                 <Input type="password" placeholder="••••••" maxLength={6} className="text-center text-5xl h-24 font-mono tracking-[0.3em] bg-muted/50 border-none rounded-3xl shadow-inner focus-visible:ring-primary" value={loginCode} onChange={e => setLoginCode(e.target.value.replace(/\D/g, ''))} required autoFocus />
-                 <div className="absolute inset-x-0 bottom-[-10px] flex justify-center opacity-30">
-                    <div className="h-1 w-20 bg-primary rounded-full" />
-                 </div>
-              </div>
+              <Input type="password" placeholder="••••••" maxLength={6} className="text-center text-5xl h-24 font-mono tracking-[0.3em] bg-muted/50 border-none rounded-3xl shadow-inner focus-visible:ring-primary" value={loginCode} onChange={e => setLoginCode(e.target.value.replace(/\D/g, ''))} required autoFocus />
               <Button type="submit" className="w-full h-20 rounded-3xl font-black text-2xl uppercase tracking-widest shadow-xl shadow-primary/20 transition-all hover:scale-105 active:scale-95" disabled={isLoggingIn}>
                 {isLoggingIn ? <Loader2 className="animate-spin" /> : 'Entrar Agora'}
               </Button>
@@ -207,7 +212,7 @@ function WaiterContent() {
 
   return (
     <div className="p-4 md:p-6 lg:p-10 space-y-8 bg-background min-h-screen">
-      {/* Header Premium */}
+      {/* Header */}
       <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="space-y-1">
           <div className="flex items-center gap-3">
@@ -239,7 +244,7 @@ function WaiterContent() {
         </Card>
       </header>
 
-      {/* Alertas Rápidos (Pedidos Prontos) */}
+      {/* Alertas */}
       {waiterNotifs && waiterNotifs.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 animate-in slide-in-from-top-4 duration-500">
           {waiterNotifs.map(notif => (
@@ -261,7 +266,7 @@ function WaiterContent() {
         </div>
       )}
 
-      {/* Ferramentas de Busca e Filtro */}
+      {/* Ferramentas de Busca */}
       <div className="flex flex-col md:flex-row gap-4 items-center justify-between bg-muted/20 p-4 rounded-[2.5rem] border border-dashed border-muted-foreground/30">
         <div className="relative w-full md:max-w-xs">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
@@ -299,10 +304,7 @@ function WaiterContent() {
       {filteredTables.length === 0 ? (
         <div className="flex h-[40vh] flex-col items-center justify-center text-center p-6 gap-6 border-4 border-dashed rounded-[4rem] bg-muted/5 opacity-40">
           <TableIcon className="h-24 w-24 text-muted-foreground" />
-          <div>
-            <h2 className="text-2xl font-black uppercase font-headline tracking-tighter">Nenhuma mesa encontrada</h2>
-            <p className="text-[10px] font-black uppercase tracking-[0.3em] mt-2">Ajuste os filtros ou o número da busca.</p>
-          </div>
+          <h2 className="text-2xl font-black uppercase font-headline tracking-tighter">Nenhuma mesa encontrada</h2>
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8 gap-5">
@@ -321,27 +323,16 @@ function WaiterContent() {
               >
                 <CardContent className="flex flex-col items-center justify-center gap-3 p-6 text-center">
                   <span className="text-5xl font-black font-headline tracking-tighter group-hover:scale-110 transition-transform">#{table.number}</span>
-                  <div className="space-y-2 flex flex-col items-center">
-                    <Badge 
-                      variant={table.status === 'available' ? 'outline' : 'default'} 
-                      className={cn(
-                        "text-[9px] px-4 py-1 uppercase font-black tracking-widest border-none shadow-sm",
-                        table.status === 'available' ? "bg-muted/80 text-muted-foreground" : 
-                        table.status === 'billing' ? "bg-amber-500 text-white" : "bg-primary text-primary-foreground"
-                      )}
-                    >
-                      {table.status === 'available' ? 'Livre' : table.status === 'billing' ? 'Conta' : 'Ocupada'}
-                    </Badge>
-                    
-                    {table.status !== 'available' && (
-                      <div className="flex flex-col items-center gap-1">
-                        <p className="text-[8px] font-black uppercase text-muted-foreground truncate max-w-[90px]">{table.clientName || 'Consumidor'}</p>
-                        <div className="flex items-center gap-1 text-[8px] font-black text-primary">
-                          <UserIcon className="h-2.5 w-2.5" /> {table.guestsCount}
-                        </div>
-                      </div>
+                  <Badge 
+                    variant={table.status === 'available' ? 'outline' : 'default'} 
+                    className={cn(
+                      "text-[9px] px-4 py-1 uppercase font-black tracking-widest border-none shadow-sm",
+                      table.status === 'available' ? "bg-muted/80 text-muted-foreground" : 
+                      table.status === 'billing' ? "bg-amber-500 text-white" : "bg-primary text-primary-foreground"
                     )}
-                  </div>
+                  >
+                    {table.status === 'available' ? 'Livre' : table.status === 'billing' ? 'Conta' : 'Ocupada'}
+                  </Badge>
                 </CardContent>
                 
                 {isReady && (
@@ -355,7 +346,7 @@ function WaiterContent() {
         </div>
       )}
 
-      {/* Janela de Histórico e Relatórios */}
+      {/* Diálogo de Ganhos */}
       <Dialog open={showTipsDialog} onOpenChange={setShowTipsDialog}>
         <DialogContent className="sm:max-w-2xl rounded-[3rem] p-0 overflow-hidden border-none shadow-2xl bg-background max-h-[90vh] flex flex-col">
           <DialogHeader className="p-10 pb-6 bg-emerald-500/10 border-b-2 border-emerald-500/20">
@@ -363,7 +354,6 @@ function WaiterContent() {
                 <div className="h-16 w-16 rounded-3xl bg-emerald-500 text-white flex items-center justify-center shadow-xl rotate-3"><History className="h-8 w-8 -rotate-3" /></div>
                 <div>
                   <DialogTitle className="text-4xl font-black uppercase font-headline tracking-tighter leading-none">Minha <span className="text-emerald-600">Performance</span></DialogTitle>
-                  <DialogDescription className="text-[10px] font-black uppercase text-muted-foreground tracking-[0.3em] mt-2">Detalhamento de comissões e atendimentos</DialogDescription>
                 </div>
              </div>
           </DialogHeader>
@@ -379,43 +369,12 @@ function WaiterContent() {
                 <span className="text-4xl font-black font-headline leading-none">{fmt(todayTipsData.total)}</span>
               </Card>
             </div>
-
-            <div className="space-y-4">
-              <h3 className="text-xs font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2 px-2">
-                <Clock className="h-4 w-4" /> Atendimentos Concluídos
-              </h3>
-              <div className="space-y-4">
-                {todayTipsData.orders.map(order => (
-                  <div key={order.id} className="group flex items-center justify-between p-6 rounded-[2rem] bg-card border-2 border-border/40 hover:border-emerald-500/40 transition-all hover:shadow-lg">
-                    <div className="flex items-center gap-5">
-                      <div className="h-14 w-14 rounded-2xl bg-muted/50 flex items-center justify-center font-black text-xl transition-transform group-hover:scale-110">#{order.tableNumber}</div>
-                      <div>
-                        <p className="text-[11px] font-black uppercase leading-none mb-1.5">{order.clientName || 'Consumidor'}</p>
-                        <p className="text-[9px] font-bold text-muted-foreground uppercase flex items-center gap-2">
-                           <span className="bg-emerald-500/10 text-emerald-600 px-2 py-0.5 rounded-full">{order.paymentMethod?.toUpperCase()}</span>
-                           • {formatTime(order.closedAt || order.updatedAt)}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-xl font-black text-emerald-600 leading-none mb-1">{fmt(order.serviceChargePaid || 0)}</p>
-                      <p className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest">Sua Comissão</p>
-                    </div>
-                  </div>
-                ))}
-                {todayTipsData.orders.length === 0 && (
-                  <div className="py-20 text-center opacity-30 border-4 border-dashed rounded-[3.5rem] bg-muted/5">
-                    <p className="text-[10px] font-black uppercase tracking-widest italic leading-relaxed">Nenhuma mesa foi fechada<br/>por você ainda hoje.</p>
-                  </div>
-                )}
-              </div>
-            </div>
           </div>
 
           <div className="p-10 border-t bg-muted/10">
              <Button 
-               className="w-full h-20 rounded-[2rem] font-black uppercase tracking-widest text-sm gap-4 shadow-2xl shadow-primary/30 bg-primary hover:bg-primary/90 transition-all hover:scale-[1.02] active:scale-95"
-               onClick={handlePrintReport}
+               className="w-full h-20 rounded-[2rem] font-black uppercase tracking-widest text-sm gap-4 shadow-2xl shadow-primary/30 bg-primary hover:bg-primary/90 transition-all"
+               onClick={() => window.print()}
                disabled={todayTipsData.orders.length === 0}
              >
                 <Printer className="h-6 w-6" /> Gerar PDF de Fechamento
@@ -423,100 +382,6 @@ function WaiterContent() {
           </div>
         </DialogContent>
       </Dialog>
-
-      {/* Relatório Impresso Otimizado */}
-      <div id="waiter-report-print" className="hidden print:block fixed inset-0 bg-white text-black p-10 font-mono text-sm">
-        <div className="text-center border-b-4 border-black pb-8 mb-8">
-          <h1 className="text-4xl font-black uppercase tracking-tighter mb-2">{company?.name || 'MesaDireta'}</h1>
-          <p className="text-base font-bold uppercase tracking-[0.3em] opacity-80">Extrato de Turno • Atendente</p>
-          <div className="mt-8 grid grid-cols-2 gap-8 text-xs font-bold uppercase border-t border-black/10 pt-4">
-             <p className="text-left">Responsável: {profile?.name}</p>
-             <p className="text-right">Data: {formatDate(Date.now())}</p>
-          </div>
-        </div>
-
-        <div className="mb-10 p-8 border-4 border-black bg-gray-50 flex justify-between items-center">
-           <div className="text-center">
-             <p className="text-[9px] font-black uppercase opacity-60 mb-1">Faturamento Bruto</p>
-             <p className="text-3xl font-black">{fmt(todayTipsData.orders.reduce((acc, o) => acc + o.total, 0))}</p>
-           </div>
-           <div className="h-12 w-px bg-black/20" />
-           <div className="text-center">
-             <p className="text-[9px] font-black uppercase opacity-60 mb-1">Mesa Atendidas</p>
-             <p className="text-3xl font-black">{todayTipsData.orders.length}</p>
-           </div>
-           <div className="h-12 w-px bg-black/20" />
-           <div className="text-center">
-             <p className="text-[9px] font-black uppercase opacity-60 mb-1">Total Comissões</p>
-             <p className="text-3xl font-black">{fmt(todayTipsData.total)}</p>
-           </div>
-        </div>
-
-        <table className="w-full text-left mb-10">
-           <thead className="border-b-2 border-black">
-              <tr className="text-[10px] uppercase font-black">
-                 <th className="py-4">Mesa</th>
-                 <th className="py-4">Hora</th>
-                 <th className="py-4">Cliente</th>
-                 <th className="py-4">Pagamento</th>
-                 <th className="py-4 text-right">Comissão</th>
-              </tr>
-           </thead>
-           <tbody className="divide-y divide-black/20">
-              {todayTipsData.orders.map(order => (
-                <tr key={order.id} className="text-[12px] font-bold">
-                  <td className="py-4">#{order.tableNumber}</td>
-                  <td className="py-4">{formatTime(order.closedAt || order.updatedAt)}</td>
-                  <td className="py-4 uppercase truncate max-w-[150px]">{order.clientName || 'Consumidor'}</td>
-                  <td className="py-4 uppercase">{order.paymentMethod}</td>
-                  <td className="py-4 text-right font-black">{fmt(order.serviceChargePaid || 0)}</td>
-                </tr>
-              ))}
-           </tbody>
-        </table>
-
-        <div className="mt-20 border-t-2 border-black pt-10 flex justify-between items-end">
-           <div className="text-[9px] uppercase font-bold opacity-60 leading-relaxed">
-             <p>Relatório Gerado via MesaDireta v2.0</p>
-             <p>Data/Hora: {new Date().toLocaleString('pt-BR')}</p>
-           </div>
-           <div className="text-center space-y-4">
-              <div className="h-px w-64 bg-black"></div>
-              <p className="text-xs font-black uppercase tracking-widest">Assinatura do Atendente</p>
-           </div>
-        </div>
-      </div>
-
-      <style jsx global>{`
-        @keyframes blob {
-          0% { transform: translate(0px, 0px) scale(1); }
-          33% { transform: translate(30px, -50px) scale(1.1); }
-          66% { transform: translate(-20px, 20px) scale(0.9); }
-          100% { transform: translate(0px, 0px) scale(1); }
-        }
-        .animation-delay-2000 { animation-delay: 2s; }
-        .animate-blob { animation: blob 7s infinite; }
-        
-        @media print {
-          @page { margin: 15mm; size: auto; }
-          body * { visibility: hidden !important; }
-          #waiter-report-print, #waiter-report-print * { 
-            visibility: visible !important; 
-            display: block !important;
-          }
-          #waiter-report-print {
-            position: absolute !important;
-            top: 0 !important;
-            left: 0 !important;
-            width: 100% !important;
-            background: white !important;
-            color: black !important;
-          }
-          #waiter-report-print table { display: table !important; }
-          #waiter-report-print table * { display: table-cell !important; }
-          #waiter-report-print tr { display: table-row !important; }
-        }
-      `}</style>
     </div>
   );
 }
@@ -524,4 +389,3 @@ function WaiterContent() {
 export default function WaiterPage() {
   return <Suspense fallback={<div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin text-primary h-12 w-12" /></div>}><WaiterContent /></Suspense>;
 }
-    
