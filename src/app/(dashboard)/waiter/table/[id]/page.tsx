@@ -9,19 +9,19 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import {
   Plus, Minus, ShoppingCart, Send, Loader2, ArrowLeft,
   Users, Utensils, CheckCircle2, UserCircle, BookOpen, Search,
-  Receipt, AlertCircle, ShieldAlert, Trash2, XCircle, X,
+  Receipt, ShieldAlert, Trash2, XCircle, X,
   Clock, Package, FileText, Tag
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Order, OrderItem, Product, Category, User, Table, Notification } from '@/lib/types';
+import { Order, OrderItem, Product, Category, User, Table } from '@/lib/types';
 import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import {
   doc, updateDoc, addDoc, collection, query, where,
-  orderBy, getDoc, writeBatch
+  getDoc, writeBatch
 } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 
@@ -149,6 +149,19 @@ export default function TablePage() {
           total: updatedTotal,
           updatedAt: now,
         });
+
+        // Notificação de Itens Adicionados
+        await addDoc(collection(db, 'notifications'), {
+          companyId: profile.companyId,
+          type: 'new_order',
+          targetRole: 'admin',
+          tableNumber: table.number,
+          tableId: table.id,
+          orderId: currentOrder.id,
+          message: `📦 Mesa ${table.number}: +${newItems.length} itens adicionados ao pedido.`,
+          read: false,
+          createdAt: now,
+        });
       } else {
         const orderRef = await addDoc(collection(db, 'orders'), {
           tableId: table.id,
@@ -175,6 +188,7 @@ export default function TablePage() {
           lastUpdated: now,
         });
 
+        // Notificação de Mesa Ativada
         await addDoc(collection(db, 'notifications'), {
           companyId: profile.companyId,
           type: 'table_activated',
@@ -182,7 +196,7 @@ export default function TablePage() {
           tableNumber: table.number,
           tableId: table.id,
           orderId: orderRef.id,
-          message: `Mesa ${table.number} (${clientName || 'Sem Nome'}) ativada por ${profile.name}.`,
+          message: `✨ Mesa ${table.number} ativada por ${profile.name.split(' ')[0]}.`,
           read: false,
           createdAt: now,
         });
@@ -190,7 +204,7 @@ export default function TablePage() {
 
       setCart([]);
       setShowCart(false);
-      toast({ title: 'Pedido enviado!', description: 'O caixa e a cozinha foram notificados.' });
+      toast({ title: 'Pedido enviado!', description: 'A cozinha e o caixa foram alertados.' });
     } catch (e) {
       toast({ variant: 'destructive', title: 'Erro ao enviar pedido' });
     } finally {
@@ -218,7 +232,7 @@ export default function TablePage() {
         tableNumber: table.number,
         tableId: table.id,
         orderId: currentOrder.id,
-        message: `Mesa ${table.number} solicitou a conta.`,
+        message: `💰 Mesa ${table.number} solicitou a conta no salão.`,
         read: false,
         createdAt: now,
       });
@@ -738,4 +752,3 @@ export default function TablePage() {
     </div>
   );
 }
-
