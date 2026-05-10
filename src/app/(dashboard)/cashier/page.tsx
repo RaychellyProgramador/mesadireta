@@ -16,7 +16,8 @@ import {
   Wallet,
   X,
   Plus,
-  ShoppingCart
+  ShoppingCart,
+  Trash2
 } from "lucide-react";
 import { User, Order, OrderItem } from '@/lib/types';
 import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
@@ -80,7 +81,6 @@ export default function CashierPage() {
     if (!orders) return [];
     return orders
       .filter(order => order.items.some(item => item.status === 'awaiting_approval'))
-      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
   }, [orders]);
 
   const billingOrders = useMemo(() => {
@@ -158,7 +158,7 @@ export default function CashierPage() {
       productName: itemName,
       quantity: 1,
       price: itemPrice,
-      status: 'delivered', // Itens adicionados no caixa são considerados já entregues
+      status: 'delivered', 
       createdAt: Date.now()
     };
 
@@ -182,6 +182,36 @@ export default function CashierPage() {
       }));
     })
     .finally(() => setIsAddingItem(false));
+  };
+
+  const handleRemoveItemFromOrder = (itemId: string) => {
+    if (!db || !currentOrder) return;
+    
+    const itemToRemove = currentOrder.items.find(i => i.id === itemId);
+    if (!itemToRemove) return;
+
+    const updatedItems = currentOrder.items.filter(i => i.id !== itemId);
+    const newTotal = currentOrder.total - (itemToRemove.price * itemToRemove.quantity);
+    
+    const orderRef = doc(db, 'orders', currentOrder.id);
+    updateDoc(orderRef, { 
+      items: updatedItems, 
+      total: Math.max(0, newTotal),
+      updatedAt: Date.now() 
+    })
+    .then(() => {
+      toast({ 
+        title: "Item Removido", 
+        description: `${itemToRemove.productName} retirado da conta.` 
+      });
+    })
+    .catch(e => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: orderRef.path,
+        operation: 'update',
+        requestResourceData: { items: updatedItems, total: newTotal }
+      }));
+    });
   };
 
   const handleCloseOrder = () => {
@@ -354,7 +384,6 @@ export default function CashierPage() {
         </div>
       </div>
 
-      {/* Modal de Detalhamento de Pagamento e Lançamento Extra */}
       <Dialog open={!!currentOrder} onOpenChange={(open) => !open && setSelectedOrderId(null)}>
         <DialogContent className="sm:max-w-[550px] border-accent/20 flex flex-col max-h-[90vh]">
           <DialogHeader className="text-center space-y-1 pb-4">
@@ -379,12 +408,22 @@ export default function CashierPage() {
               <ScrollArea className="flex-1 pr-4 border rounded-xl bg-muted/20">
                 <div className="p-4 space-y-4">
                   {currentOrder?.items.map((item, idx) => (
-                    <div key={idx} className="flex justify-between items-center text-sm animate-in fade-in">
+                    <div key={idx} className="flex justify-between items-center text-sm animate-in fade-in group/item">
                       <div className="flex flex-col">
                         <span className="font-black">{item.quantity}x {item.productName}</span>
                         <span className="text-[10px] text-muted-foreground uppercase font-bold">R$ {item.price.toFixed(2)} /unid.</span>
                       </div>
-                      <span className="font-black">R$ {(item.quantity * item.price).toFixed(2)}</span>
+                      <div className="flex items-center gap-3">
+                        <span className="font-black">R$ {(item.quantity * item.price).toFixed(2)}</span>
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="h-8 w-8 text-destructive opacity-0 group-hover/item:opacity-100 transition-opacity"
+                          onClick={() => handleRemoveItemFromOrder(item.id)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
                     </div>
                   ))}
                 </div>
