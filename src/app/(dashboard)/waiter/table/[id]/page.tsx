@@ -185,105 +185,97 @@ export default function TablePage() {
     }
   };
 
-  if (!table) return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin" /></div>;
+  if (!table) return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin text-primary" /></div>;
 
   return (
     <div className="flex flex-col h-[calc(100vh-4rem)] overflow-hidden bg-background">
-      {/* Header da mesa */}
-      <div className="flex items-center justify-between px-4 py-4 border-b bg-card/50 backdrop-blur-md sticky top-0 z-10">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" className="h-10 w-10 rounded-xl" onClick={() => router.back()}>
+      {/* Header da mesa - Fixo */}
+      <div className="flex items-center justify-between px-4 py-3 border-b bg-card/50 backdrop-blur-md sticky top-0 z-30">
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" size="icon" className="h-9 w-9 rounded-xl" onClick={() => router.back()}>
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <div>
-            <h1 className="text-xl font-black font-headline uppercase tracking-tight">Mesa #{table.number}</h1>
-            <div className="flex items-center gap-2">
-              <Badge 
-                variant={table.status === 'available' ? 'outline' : 'default'} 
-                className={cn(
-                  "text-[10px] font-bold uppercase",
-                  table.status === 'available' ? "border-emerald-500/30 text-emerald-500" : 
-                  table.status === 'billing' ? "bg-amber-500" : "bg-primary"
-                )}
-              >
-                {table.status === 'available' ? 'Livre' : table.status === 'billing' ? 'Conta' : 'Ocupada'}
-              </Badge>
-              {currentOrder && (
-                <span className="text-xs font-bold text-primary">{fmt(currentOrder.total)}</span>
+            <h1 className="text-lg font-black font-headline uppercase tracking-tight leading-none">Mesa #{table.number}</h1>
+            <Badge 
+              variant={table.status === 'available' ? 'outline' : 'default'} 
+              className={cn(
+                "text-[9px] h-4 font-bold uppercase mt-1",
+                table.status === 'available' ? "border-emerald-500/30 text-emerald-500" : 
+                table.status === 'billing' ? "bg-amber-500" : "bg-primary"
               )}
-            </div>
+            >
+              {table.status === 'available' ? 'Livre' : table.status === 'billing' ? 'Conta' : 'Ocupada'}
+            </Badge>
           </div>
         </div>
         <Button 
-          className="relative h-12 rounded-2xl gap-2 font-bold shadow-lg shadow-primary/20 transition-all hover:scale-105 active:scale-95 px-6" 
+          className="relative h-11 rounded-2xl gap-2 font-bold shadow-lg shadow-primary/20 transition-all hover:scale-105 active:scale-95 px-5" 
           onClick={() => setShowCart(true)} 
           disabled={cart.length === 0}
         >
-          <ShoppingCart className="h-5 w-5" />
-          <span className="hidden sm:inline">Ver Pedido</span>
+          <ShoppingCart className="h-4 w-4" />
+          <span className="hidden sm:inline text-xs uppercase">Ver Pedido</span>
           {cartCount > 0 && (
-            <span className="absolute -top-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-destructive text-xs font-black text-white shadow-lg animate-in zoom-in">
+            <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-[10px] font-black text-white shadow-lg animate-in zoom-in">
               {cartCount}
             </span>
           )}
         </Button>
       </div>
 
-      <div className="flex-1 overflow-y-auto">
-        {/* Identificação da Mesa */}
-        <div className="p-4 bg-muted/20 border-b space-y-4">
-          <div className="flex flex-col md:flex-row gap-4">
-            <div className="flex-1 space-y-2">
-              <Label className="text-[10px] font-bold uppercase text-muted-foreground flex items-center gap-1">
-                <UserCircle className="h-3 w-3" /> Responsável pela Mesa
-              </Label>
-              <Input 
-                placeholder="Nome do Cliente" 
-                value={clientName} 
-                onChange={e => setClientName(e.target.value)}
-                className="h-11 rounded-xl"
+      <div className="flex-1 overflow-y-auto scrollbar-none pb-20">
+        {/* Identificação da Mesa - Colapsável ou Compacto */}
+        <div className="p-4 bg-muted/10 border-b grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <Label className="text-[9px] font-black uppercase text-muted-foreground flex items-center gap-1 ml-1">
+              <UserCircle className="h-3 w-3" /> Responsável
+            </Label>
+            <Input 
+              placeholder="Nome do Cliente" 
+              value={clientName} 
+              onChange={e => setClientName(e.target.value)}
+              className="h-10 rounded-xl bg-background/50 border-none shadow-inner"
+              disabled={table.status !== 'available'}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-[9px] font-black uppercase text-muted-foreground flex items-center gap-1 ml-1">
+              <Users className="h-3 w-3" /> Pessoas
+            </Label>
+            <div className="flex items-center gap-2">
+              <Button 
+                variant="outline" 
+                size="icon" 
+                className="h-10 w-10 rounded-xl bg-background border-none shadow-sm" 
+                onClick={() => setGuestsCount(Math.max(1, guestsCount - 1))}
                 disabled={table.status !== 'available'}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label className="text-[10px] font-bold uppercase text-muted-foreground flex items-center gap-1">
-                <Users className="h-3 w-3" /> Quantidade de Pessoas
-              </Label>
-              <div className="flex items-center gap-2">
-                <Button 
-                  variant="outline" 
-                  size="icon" 
-                  className="h-11 w-11 rounded-xl" 
-                  onClick={() => setGuestsCount(Math.max(1, guestsCount - 1))}
-                  disabled={table.status !== 'available'}
-                >
-                  <Minus className="h-4 w-4" />
-                </Button>
-                <div className="h-11 w-11 flex items-center justify-center font-black text-xl bg-background rounded-xl border">
-                  {guestsCount}
-                </div>
-                <Button 
-                  variant="outline" 
-                  size="icon" 
-                  className="h-11 w-11 rounded-xl" 
-                  onClick={() => setGuestsCount(guestsCount + 1)}
-                  disabled={table.status !== 'available'}
-                >
-                  <Plus className="h-4 w-4" />
-                </Button>
+              >
+                <Minus className="h-4 w-4" />
+              </Button>
+              <div className="h-10 w-12 flex items-center justify-center font-black text-lg bg-background/50 rounded-xl shadow-inner">
+                {guestsCount}
               </div>
+              <Button 
+                variant="outline" 
+                size="icon" 
+                className="h-10 w-10 rounded-xl bg-background border-none shadow-sm" 
+                onClick={() => setGuestsCount(guestsCount + 1)}
+                disabled={table.status !== 'available'}
+              >
+                <Plus className="h-4 w-4" />
+              </Button>
             </div>
           </div>
 
           {currentOrder && currentOrder.items.length > 0 && (
-            <div className="pt-2 animate-in slide-in-from-top-2">
-              <Label className="text-[10px] font-bold uppercase text-muted-foreground mb-2 block">Consumo da Mesa</Label>
-              <div className="flex flex-wrap gap-2">
+            <div className="md:col-span-2 pt-1">
+              <div className="flex flex-wrap gap-1.5">
                 {currentOrder.items.map(item => (
-                  <Badge key={item.id} variant="secondary" className="text-[10px] font-bold gap-1.5 py-1 px-3 bg-card border">
+                  <Badge key={item.id} variant="secondary" className="text-[9px] font-bold gap-1.5 py-1 px-2.5 bg-card/80 border-none shadow-sm">
                     {item.quantity}x {item.productName}
                     <div className={cn(
-                      "h-2 w-2 rounded-full animate-pulse",
+                      "h-1.5 w-1.5 rounded-full",
                       item.status === 'ready' ? 'bg-emerald-500' : 
                       item.status === 'preparing' ? 'bg-amber-500' : 'bg-muted-foreground'
                     )} />
@@ -294,23 +286,13 @@ export default function TablePage() {
           )}
         </div>
 
-        {/* Busca e Categorias */}
-        <div className="sticky top-0 bg-background/80 backdrop-blur-sm z-10 px-4 py-4 space-y-4 border-b shadow-sm">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input 
-              className="h-12 rounded-2xl pl-10 bg-muted/30 border-none shadow-inner" 
-              placeholder="Pesquisar produto no cardápio..." 
-              value={searchTerm} 
-              onChange={e => setSearchTerm(e.target.value)} 
-            />
-          </div>
-          
+        {/* Categorias - Navegação Visual Rápida */}
+        <div className="sticky top-0 bg-background/95 backdrop-blur-md z-20 px-4 py-3 space-y-3 border-b shadow-sm">
           <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
             <button
               className={cn(
-                "shrink-0 rounded-2xl px-5 py-2.5 text-xs font-bold uppercase transition-all shadow-sm border",
-                !selectedCategory ? 'bg-primary text-primary-foreground border-primary' : 'bg-card text-muted-foreground border-border/50 hover:bg-muted'
+                "shrink-0 rounded-xl px-5 py-2 text-[10px] font-black uppercase transition-all shadow-sm border-2",
+                !selectedCategory ? 'bg-primary text-primary-foreground border-primary' : 'bg-card text-muted-foreground border-transparent hover:bg-muted'
               )}
               onClick={() => setSelectedCategory(null)}
             >Todos</button>
@@ -318,8 +300,8 @@ export default function TablePage() {
               <button
                 key={cat.id}
                 className={cn(
-                  "shrink-0 rounded-2xl px-5 py-2.5 text-xs font-bold uppercase transition-all shadow-sm border",
-                  selectedCategory === cat.id ? 'bg-primary text-primary-foreground border-primary' : 'bg-card text-muted-foreground border-border/50 hover:bg-muted'
+                  "shrink-0 rounded-xl px-5 py-2 text-[10px] font-black uppercase transition-all shadow-sm border-2",
+                  selectedCategory === cat.id ? 'bg-primary text-primary-foreground border-primary' : 'bg-card text-muted-foreground border-transparent hover:bg-muted'
                 )}
                 onClick={() => setSelectedCategory(cat.id)}
               >{cat.name}</button>
@@ -327,45 +309,45 @@ export default function TablePage() {
           </div>
         </div>
 
-        {/* Grid de produtos */}
-        <div className="px-4 py-6">
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+        {/* Grid de produtos - Focado em Toque */}
+        <div className="px-4 py-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
             {filteredProducts.map(product => {
               const qty = getQty(product.id);
               return (
                 <Card 
                   key={product.id} 
                   className={cn(
-                    "rounded-3xl cursor-pointer transition-all duration-300 active:scale-95 group relative overflow-hidden",
-                    qty > 0 ? 'border-primary shadow-lg shadow-primary/10 bg-primary/5' : 'border-border/50 hover:border-primary/50'
+                    "rounded-2xl cursor-pointer transition-all duration-300 active:scale-95 group relative overflow-hidden border-none shadow-sm",
+                    qty > 0 ? 'bg-primary/10 ring-2 ring-primary' : 'bg-card/60 hover:bg-card'
                   )} 
                   onClick={() => addToCart(product)}
                 >
-                  <CardContent className="p-4 flex flex-col h-full">
-                    <div className="flex-1 space-y-1 mb-4">
-                      <p className="text-sm font-black font-headline uppercase leading-tight line-clamp-2 group-hover:text-primary transition-colors">{product.name}</p>
-                      <p className="text-lg font-black text-primary">{fmt(product.price)}</p>
+                  <CardContent className="p-3 flex flex-col h-full">
+                    <div className="flex-1 mb-3">
+                      <p className="text-xs font-black uppercase leading-tight line-clamp-2 mb-1">{product.name}</p>
+                      <p className="text-sm font-black text-primary">{fmt(product.price)}</p>
                     </div>
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-center">
                       {qty > 0 ? (
-                        <div className="flex items-center justify-between w-full bg-background rounded-2xl p-1 shadow-inner border border-primary/20 animate-in slide-in-from-bottom-1">
+                        <div className="flex items-center justify-between w-full bg-background/50 rounded-xl p-0.5 shadow-inner">
                           <button 
-                            className="flex h-9 w-9 items-center justify-center rounded-xl bg-muted text-muted-foreground transition-colors hover:bg-destructive hover:text-white" 
+                            className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted/50 text-muted-foreground hover:bg-destructive hover:text-white" 
                             onClick={e => { e.stopPropagation(); removeFromCart(product.id); }}
                           >
-                            <Minus className="h-4 w-4" />
+                            <Minus className="h-3 w-3" />
                           </button>
-                          <span className="text-lg font-black text-primary px-2">{qty}</span>
+                          <span className="text-sm font-black text-primary">{qty}</span>
                           <button 
-                            className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm transition-all hover:scale-105 active:scale-90" 
+                            className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground" 
                             onClick={e => { e.stopPropagation(); addToCart(product); }}
                           >
-                            <Plus className="h-4 w-4" />
+                            <Plus className="h-3 w-3" />
                           </button>
                         </div>
                       ) : (
-                        <div className="w-full flex justify-center py-2 opacity-0 group-hover:opacity-100 transition-all">
-                          <Plus className="h-6 w-6 text-primary" />
+                        <div className="h-8 w-8 flex items-center justify-center rounded-full bg-primary/10 text-primary opacity-40 group-hover:opacity-100 transition-opacity">
+                          <Plus className="h-4 w-4" />
                         </div>
                       )}
                     </div>
@@ -375,82 +357,70 @@ export default function TablePage() {
             })}
             
             {filteredProducts.length === 0 && !productsLoading && (
-              <div className="col-span-full flex flex-col items-center justify-center py-20 text-center space-y-6">
-                <div className="h-24 w-24 rounded-full bg-muted/20 flex items-center justify-center">
-                  <Utensils className="h-12 w-12 text-muted-foreground/30" />
-                </div>
-                <div className="space-y-2">
-                  <p className="text-lg font-black uppercase text-muted-foreground">Nenhum produto encontrado</p>
-                  <p className="text-xs text-muted-foreground max-w-[250px] mx-auto leading-relaxed">Verifique se o cardápio foi cadastrado nas configurações do administrador.</p>
-                </div>
-                {profile?.role === 'admin' && (
-                  <Button variant="outline" className="rounded-2xl h-12 px-6 gap-2" onClick={() => router.push('/admin/menu')}>
-                    <BookOpen className="h-4 w-4" /> Gerenciar Cardápio
-                  </Button>
-                )}
+              <div className="col-span-full flex flex-col items-center justify-center py-16 text-center opacity-40">
+                <Utensils className="h-12 w-12 mb-3" />
+                <p className="text-xs font-black uppercase tracking-widest">Nenhum produto encontrado</p>
+                <p className="text-[10px] mt-1">Verifique o cardápio no painel administrativo.</p>
               </div>
             )}
 
             {productsLoading && (
-              <div className="col-span-full py-20 flex flex-col items-center gap-4">
-                <Loader2 className="h-10 w-10 animate-spin text-primary" />
-                <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground animate-pulse">Carregando Cardápio...</p>
+              <div className="col-span-full py-20 flex flex-col items-center gap-2">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                <p className="text-[9px] font-black uppercase text-muted-foreground tracking-widest">Sincronizando Cardápio...</p>
               </div>
             )}
           </div>
         </div>
       </div>
 
-      {/* Modal carrinho */}
+      {/* Modal carrinho - Focado em Finalização */}
       <Dialog open={showCart} onOpenChange={setShowCart}>
-        <DialogContent className="sm:max-w-md rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl">
-          <DialogHeader className="p-8 pb-4 bg-muted/30">
-            <DialogTitle className="text-2xl font-black font-headline uppercase tracking-tight">Finalizar Pedido</DialogTitle>
-            <DialogDescription className="text-xs uppercase font-bold tracking-widest text-muted-foreground">Mesa #{table.number} — {clientName || 'Consumidor'}</DialogDescription>
+        <DialogContent className="sm:max-w-md rounded-[2rem] p-0 overflow-hidden border-none shadow-2xl bg-background">
+          <DialogHeader className="p-6 pb-4 bg-muted/20">
+            <DialogTitle className="text-xl font-black uppercase tracking-tight font-headline">Revisar Pedido</DialogTitle>
+            <DialogDescription className="text-[10px] uppercase font-bold text-muted-foreground">Mesa #{table.number} — {clientName || 'Consumidor'}</DialogDescription>
           </DialogHeader>
-          <div className="px-8 pb-8 pt-4 flex flex-col gap-6 max-h-[70vh] overflow-y-auto">
-            <div className="space-y-4">
+          <div className="px-6 pb-6 pt-2 flex flex-col gap-4 max-h-[70vh] overflow-y-auto">
+            <div className="space-y-3">
               {cart.map(item => (
-                <div key={item.product.id} className="flex items-start justify-between gap-4 p-4 rounded-3xl bg-muted/20 border border-border/50 group">
-                  <div className="flex-1 space-y-3">
-                    <div className="flex flex-col">
-                      <p className="font-black text-sm uppercase leading-none mb-1">{item.product.name}</p>
-                      <p className="text-sm font-black text-primary">{fmt(item.product.price * item.quantity)}</p>
+                <div key={item.product.id} className="flex flex-col gap-2 p-3 rounded-2xl bg-muted/10 border border-border/50">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="font-black text-[11px] uppercase leading-none mb-1">{item.product.name}</p>
+                      <p className="text-xs font-black text-primary">{fmt(item.product.price * item.quantity)}</p>
                     </div>
-                    <Textarea
-                      placeholder="Alguma observação? (ex: Sem cebola, gelo e limão...)"
-                      className="mt-2 h-20 resize-none rounded-2xl text-xs py-3 px-4 bg-background border-none shadow-inner"
-                      value={item.observation}
-                      onChange={e => setCart(prev => prev.map(i => i.product.id === item.product.id ? { ...i, observation: e.target.value } : i))}
-                    />
+                    <div className="flex items-center gap-2">
+                      <Button variant="outline" size="icon" className="h-7 w-7 rounded-lg" onClick={() => removeFromCart(item.product.id)}>
+                        <Minus className="h-3 w-3" />
+                      </Button>
+                      <span className="w-4 text-center text-xs font-black">{item.quantity}</span>
+                      <Button size="icon" className="h-7 w-7 rounded-lg bg-primary" onClick={() => addToCart(item.product)}>
+                        <Plus className="h-3 w-3" />
+                      </Button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-3 shrink-0 self-center">
-                    <Button variant="outline" size="icon" className="h-9 w-9 rounded-xl border-border/50" onClick={() => removeFromCart(item.product.id)}>
-                      <Minus className="h-4 w-4" />
-                    </Button>
-                    <span className="w-6 text-center text-lg font-black">{item.quantity}</span>
-                    <Button size="icon" className="h-9 w-9 rounded-xl bg-primary shadow-sm" onClick={() => addToCart(item.product)}>
-                      <Plus className="h-4 w-4" />
-                    </Button>
-                  </div>
+                  <Textarea
+                    placeholder="Alguma observação? (ex: Sem gelo, bem passado...)"
+                    className="h-14 resize-none rounded-xl text-[10px] py-2 px-3 bg-background/50 border-none shadow-inner"
+                    value={item.observation}
+                    onChange={e => setCart(prev => prev.map(i => i.product.id === item.product.id ? { ...i, observation: e.target.value } : i))}
+                  />
                 </div>
               ))}
             </div>
 
-            <div className="flex items-center justify-between border-t border-dashed pt-6">
-              <div className="flex flex-col">
-                <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Valor Total do Pedido</span>
-                <span className="text-3xl font-black text-primary tracking-tighter">{fmt(cartTotal)}</span>
-              </div>
-              <CheckCircle2 className="h-10 w-10 text-primary/20" />
+            <div className="flex items-center justify-between border-t border-dashed pt-4 mt-2">
+              <span className="text-[9px] font-black uppercase text-muted-foreground">Valor do Pedido</span>
+              <span className="text-2xl font-black text-primary tracking-tighter">{fmt(cartTotal)}</span>
             </div>
 
             <Button 
-              className="w-full h-16 rounded-[1.5rem] font-bold text-lg uppercase tracking-widest gap-3 shadow-xl shadow-primary/20 transition-all hover:scale-[1.02] active:scale-95" 
+              className="w-full h-14 rounded-2xl font-black text-xs uppercase tracking-widest gap-2 shadow-xl shadow-primary/20 mt-2" 
               onClick={handleSubmitOrder} 
               disabled={isSubmitting}
             >
-              {isSubmitting ? <Loader2 className="animate-spin h-6 w-6" /> : <><Send className="h-5 w-5" />{currentOrder ? 'Confirmar Adição' : 'Ativar Mesa e Enviar'}</>}
+              {isSubmitting ? <Loader2 className="animate-spin h-5 w-5" /> : <><Send className="h-4 w-4" />{currentOrder ? 'Adicionar ao Consumo' : 'Abrir Mesa e Enviar'}</>}
             </Button>
           </div>
         </DialogContent>
