@@ -37,7 +37,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Order, User, Company, Notification, Product, Category, OrderItem } from '@/lib/types';
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
-import { doc, updateDoc, query, collection, where, addDoc } from 'firebase/firestore';
+import { doc, updateDoc, query, collection, where, addDoc, writeBatch } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 
 // ─── Tipos locais ────────────────────────────────────────────────────────────
@@ -193,7 +193,7 @@ export default function CashierPage() {
       productName: i.product.name,
       quantity: i.qty,
       price: i.product.price,
-      status: 'ready', // Itens adicionados no caixa já são considerados prontos
+      status: 'ready',
       createdAt: now
     }));
 
@@ -207,7 +207,6 @@ export default function CashierPage() {
         updatedAt: now
       });
       toast({ title: "Itens adicionados com sucesso!" });
-      // Atualiza o estado local para refletir no checkout
       setSelectedOrder({ ...selectedOrder, items: updatedItems, total: newTotal });
       setModalStep('methods');
       setTempCart([]);
@@ -219,11 +218,16 @@ export default function CashierPage() {
   };
 
   const finalizePayment = async (method: PaymentMethod) => {
-    if (!db || !selectedOrder) return;
+    if (!db || !selectedOrder || !profile?.companyId) return;
     setIsProcessing(true);
 
     const paidAt = Date.now();
-    const updateData: any = {
+    const batch = writeBatch(db);
+    
+    const orderRef = doc(db, 'orders', selectedOrder.id);
+    const tableRef = doc(db, 'tables', selectedOrder.tableId);
+
+    const orderUpdate: any = {
       status: 'closed',
       paymentMethod: method,
       paymentStatus: 'paid',
@@ -232,25 +236,28 @@ export default function CashierPage() {
     };
 
     if (method === 'cash') {
-      updateData.cashReceived = cashReceivedNum;
-      updateData.cashChange = cashChange;
+      orderUpdate.cashReceived = cashReceivedNum;
+      orderUpdate.cashChange = cashChange;
     }
 
+    const tableUpdate = {
+      status: 'available',
+      currentOrderId: null,
+      waiterId: null,
+      waiterName: null,
+      clientName: null,
+      guestsCount: 0,
+      lastUpdated: paidAt,
+    };
+
     try {
-      await updateDoc(doc(db, 'orders', selectedOrder.id), updateData);
+      batch.update(orderRef, orderUpdate);
+      batch.update(tableRef, tableUpdate);
       
-      await updateDoc(doc(db, 'tables', selectedOrder.tableId), {
-        status: 'available',
-        currentOrderId: null,
-        waiterId: null,
-        waiterName: null,
-        clientName: null,
-        guestsCount: 0,
-        lastUpdated: paidAt,
-      });
+      await batch.commit();
 
       setReceiptData({
-        order: selectedOrder,
+        order: { ...selectedOrder, ...orderUpdate },
         method,
         cashReceived: method === 'cash' ? cashReceivedNum : undefined,
         cashChange: method === 'cash' ? cashChange : undefined,
@@ -258,7 +265,12 @@ export default function CashierPage() {
       });
       setModalStep('receipt');
     } catch (e) {
-      toast({ variant: 'destructive', title: 'Erro ao finalizar pagamento' });
+      console.error("Erro no checkout:", e);
+      toast({ 
+        variant: 'destructive', 
+        title: 'Erro ao finalizar pagamento', 
+        description: 'Verifique a conexão ou as permissões do sistema.' 
+      });
     } finally {
       setIsProcessing(false);
     }
@@ -476,7 +488,7 @@ export default function CashierPage() {
                       <Card 
                         key={p.id} 
                         className={cn("rounded-2xl border-none shadow-sm transition-all active:scale-95", qty > 0 ? "bg-primary/10 ring-2 ring-primary" : "bg-card")}
-                        onClick={() => addToTempCart(p)}
+                        onClick={() => addToCart(p)}
                       >
                         <CardContent className="p-3 space-y-2">
                           <div>
