@@ -29,6 +29,7 @@ import {
   Cell
 } from 'recharts';
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 
 const fmt = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
