@@ -27,8 +27,9 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     setMounted(true);
   }, []);
 
-  // Unificamos a tela de carregamento para evitar erros de hidratação.
-  // O estado 'mounted' garante que o conteúdo dependente do navegador só apareça após a hidratação completa.
+  // Estado de carregamento unificado. 
+  // Enquanto não estiver montado (no servidor) ou estiver carregando dados essenciais, 
+  // exibimos a tela de splash oficial.
   if (!mounted || loadingAuth || (user && loadingProfile)) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center">
@@ -40,8 +41,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // Se o usuário for staff (waiter/kitchen) e NÃO for um administrador, 
-  // removemos a barra lateral para foco total na operação e segurança.
+  // Lógica de visualização para Staff (Garçom/Cozinha) sem barra lateral
   const isStaffOnly = profile && (profile.role === 'kitchen' || profile.role === 'waiter') && profile.role !== 'admin' && profile.role !== 'master';
 
   if (isStaffOnly) {

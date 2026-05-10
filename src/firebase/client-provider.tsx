@@ -19,9 +19,9 @@ export const FirebaseClientProvider = ({ children }: { children: ReactNode }) =>
     }
   }, []);
 
-  // Fornece os serviços inicializados ou nulls durante a inicialização.
-  // Isso evita erros de hidratação ao permitir que o servidor renderize os filhos 
-  // com um contexto inicial (nulo) que corresponde exatamente ao primeiro render do cliente.
+  // Fornecemos os serviços inicializados ou nulls.
+  // IMPORTANTE: Renderizamos 'children' imediatamente para manter a consistência da árvore de componentes 
+  // entre o servidor e o cliente, evitando erros de hidratação.
   const activeServices = services || { firebaseApp: null, firestore: null, auth: null };
 
   return (
