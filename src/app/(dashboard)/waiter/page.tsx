@@ -68,16 +68,16 @@ function WaiterContent() {
 
   const { data: allTables, loading: loadingTables } = useCollection<Table>(tablesQuery);
 
-  // Consulta de gorjetas do dia para o garçom logado
+  // Consulta de gorjetas em tempo real para o garçom logado
+  // Filtramos apenas por companyId e waiterId para garantir que o onSnapshot pegue tudo
+  // A filtragem por data fazemos no cliente para evitar erros de índice composto
   const tipsQuery = useMemoFirebase(() => {
     if (!db || !user?.uid || !profile?.companyId) return null;
-    const startOfDay = new Date(); startOfDay.setHours(0,0,0,0);
     return query(
       collection(db, 'orders'),
       where('companyId', '==', profile.companyId),
       where('waiterId', '==', user.uid),
-      where('status', '==', 'closed'),
-      where('closedAt', '>=', startOfDay.getTime())
+      where('status', '==', 'closed')
     );
   }, [db, user?.uid, profile?.companyId]);
 
@@ -85,7 +85,13 @@ function WaiterContent() {
 
   const totalTipsToday = useMemo(() => {
     if (!myClosedOrders) return 0;
-    return myClosedOrders.reduce((acc, o) => acc + (o.serviceChargePaid || 0), 0);
+    const startOfDay = new Date(); 
+    startOfDay.setHours(0,0,0,0);
+    const startTs = startOfDay.getTime();
+    
+    return myClosedOrders
+      .filter(o => (o.closedAt || 0) >= startTs)
+      .reduce((acc, o) => acc + (o.serviceChargePaid || 0), 0);
   }, [myClosedOrders]);
 
   // Filtra as mesas para exibir apenas a quantidade configurada no admin e remove duplicatas
@@ -188,7 +194,7 @@ function WaiterContent() {
           <p className="text-sm text-muted-foreground">Monitore a ocupação das mesas em tempo real.</p>
         </div>
         
-        {/* Rendimentos Diários */}
+        {/* Rendimentos Diários Atualizados Automaticamente */}
         <Card className="rounded-2xl bg-emerald-500/10 border-emerald-500/20 px-6 py-3 flex items-center gap-4 shadow-lg shadow-emerald-500/5 transition-all hover:scale-105">
            <div className="h-10 w-10 rounded-full bg-emerald-500 flex items-center justify-center text-white shadow-lg">
              <Coins className="h-5 w-5" />
