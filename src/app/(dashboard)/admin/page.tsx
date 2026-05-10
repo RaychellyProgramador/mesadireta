@@ -16,7 +16,9 @@ import {
   Clock,
   ArrowRight,
   CheckCircle2,
-  BookOpen
+  BookOpen,
+  Receipt,
+  AlertCircle
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
@@ -56,6 +58,7 @@ export default function AdminDashboardPage() {
   const { data: allTables } = useCollection<Table>(tablesQuery);
 
   const activeTables = allTables?.filter(t => t.status !== 'available') || [];
+  const billingTables = allTables?.filter(t => t.status === 'billing') || [];
 
   // Pedidos de Hoje (para receita e KPIs)
   const ordersQuery = useMemoFirebase(() => {
@@ -123,6 +126,34 @@ export default function AdminDashboardPage() {
            </Badge>
         </div>
       </header>
+
+      {/* Alertas Urgentes: Mesas pedindo conta */}
+      {billingTables.length > 0 && (
+        <div className="grid grid-cols-1 gap-4">
+          {billingTables.map(table => (
+            <div 
+              key={table.id} 
+              className="flex items-center justify-between rounded-2xl border border-amber-500/30 bg-amber-500/10 px-6 py-4 animate-in fade-in slide-in-from-top-4 duration-500 shadow-lg shadow-amber-500/5"
+            >
+              <div className="flex items-center gap-4">
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-500 text-white shadow-lg">
+                  <Receipt className="h-6 w-6" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black uppercase tracking-tight">Pagamento Solicitado</h3>
+                  <p className="text-xs text-amber-700 font-medium">A Mesa <strong className="text-amber-900">#{table.number}</strong> está aguardando a conta.</p>
+                </div>
+              </div>
+              <Button 
+                onClick={() => router.push('/cashier')}
+                className="h-10 rounded-xl bg-amber-600 hover:bg-amber-700 font-bold text-xs uppercase tracking-widest px-6"
+              >
+                Ir para o Caixa
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* KPIs Rápidos */}
       <div className="grid grid-cols-2 gap-3 md:gap-6 lg:grid-cols-4">
@@ -205,22 +236,28 @@ export default function AdminDashboardPage() {
           </CardHeader>
           <CardContent className="p-0">
             <div className="space-y-1">
-              {activeTables.slice(0, 6).map((table) => (
+              {activeTables.slice(0, 10).map((table) => (
                 <div key={table.id} className="flex items-center justify-between px-6 py-3 hover:bg-muted/30 transition-colors group">
                   <div className="flex items-center gap-3">
                     <div className={cn(
-                      "flex h-8 w-8 items-center justify-center rounded-lg font-bold text-xs",
-                      table.status === 'billing' ? "bg-amber-500/20 text-amber-500" : "bg-primary/20 text-primary"
+                      "flex h-8 w-8 items-center justify-center rounded-lg font-bold text-xs shadow-inner",
+                      table.status === 'billing' ? "bg-amber-500 text-white animate-pulse" : "bg-primary/20 text-primary"
                     )}>
                       #{table.number}
                     </div>
                     <div>
-                      <p className="text-xs font-bold uppercase">{table.waiterName || 'Sem garçom'}</p>
-                      <p className="text-[10px] text-muted-foreground">{table.guestsCount} pessoas</p>
+                      <p className="text-xs font-bold uppercase line-clamp-1">{table.clientName || 'Consumidor'}</p>
+                      <p className="text-[10px] text-muted-foreground font-medium">{table.waiterName || 'Sem garçom'}</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Badge variant={table.status === 'billing' ? "outline" : "default"} className="text-[9px] font-bold uppercase group-hover:hidden transition-all">
+                    <Badge 
+                      variant={table.status === 'billing' ? "default" : "outline"} 
+                      className={cn(
+                        "text-[9px] font-bold uppercase transition-all",
+                        table.status === 'billing' ? "bg-amber-500 text-white border-none" : "text-muted-foreground"
+                      )}
+                    >
                       {table.status === 'occupied' ? 'Servindo' : 'Conta'}
                     </Badge>
                     <Button 
@@ -237,7 +274,7 @@ export default function AdminDashboardPage() {
               {activeTables.length === 0 && (
                 <div className="py-12 flex flex-col items-center justify-center text-muted-foreground opacity-40">
                   <Users2 className="h-8 w-8 mb-2" />
-                  <p className="text-xs font-bold">Nenhuma mesa ocupada</p>
+                  <p className="text-xs font-bold uppercase tracking-widest">Salão Vazio</p>
                 </div>
               )}
             </div>
