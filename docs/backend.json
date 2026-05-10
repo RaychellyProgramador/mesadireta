@@ -73,42 +73,44 @@
         "status": { "type": "string", "enum": ["open", "billing", "closed"] },
         "total": { "type": "number" },
         "createdAt": { "type": "number" },
-        "updatedAt": { "type": "number" }
+        "updatedAt": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["pix", "card", "cash"] }
       },
       "required": ["tableNumber", "companyId", "status", "items"]
     },
-    "SystemConfig": {
-      "title": "Configuração Global",
-      "description": "Configurações controladas exclusivamente pelo Master Admin.",
+    "Notification": {
+      "title": "Notificação",
+      "description": "Alertas em tempo real entre colaboradores.",
       "type": "object",
       "properties": {
-        "maintenanceMode": { "type": "boolean" },
-        "announcement": { "type": "string" },
-        "supportEmail": { "type": "string", "format": "email" },
-        "paymentSettings": {
-          "type": "object",
-          "properties": {
-            "stripePublicKey": { "type": "string" },
-            "stripeSecretKey": { "type": "string" },
-            "webhookSecret": { "type": "string" }
-          }
-        },
-        "backupSettings": {
-          "type": "object",
-          "properties": {
-            "autoBackup": { "type": "boolean" },
-            "backupFrequency": { "type": "string", "enum": ["daily", "weekly", "monthly"] },
-            "lastBackupAt": { "type": "number" }
-          }
-        },
-        "plans": {
-          "type": "object",
-          "properties": {
-            "basic": { "type": "object", "properties": { "monthly": { "type": "number" }, "daily": { "type": "number" } } }
-          }
-        }
-      },
-      "required": ["maintenanceMode", "supportEmail"]
+        "companyId": { "type": "string" },
+        "type": { "type": "string", "enum": ["table_activated", "order_ready", "payment_requested"] },
+        "targetRole": { "type": "string", "enum": ["cashier", "waiter", "kitchen"] },
+        "message": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "number" }
+      }
+    },
+    "Product": {
+      "title": "Produto",
+      "description": "Item do cardápio.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "price": { "type": "number" },
+        "categoryId": { "type": "string" },
+        "companyId": { "type": "string" },
+        "available": { "type": "boolean" }
+      }
+    },
+    "Category": {
+      "title": "Categoria",
+      "description": "Agrupamento de produtos.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "companyId": { "type": "string" }
+      }
     }
   },
   "auth": {
@@ -121,15 +123,23 @@
     },
     "/users/{userId}": {
       "schema": "User",
-      "description": "Usuários do sistema (Master, Admin e Staff)."
+      "description": "Usuários do sistema."
     },
     "/orders/{orderId}": {
       "schema": "Order",
-      "description": "Pedidos realizados nas mesas."
+      "description": "Pedidos realizados."
     },
-    "/system/config": {
-      "schema": "SystemConfig",
-      "description": "Configurações globais."
+    "/notifications/{notifId}": {
+      "schema": "Notification",
+      "description": "Alertas do sistema."
+    },
+    "/products/{prodId}": {
+      "schema": "Product",
+      "description": "Cardápio."
+    },
+    "/categories/{catId}": {
+      "schema": "Category",
+      "description": "Categorias de produtos."
     }
   }
 }

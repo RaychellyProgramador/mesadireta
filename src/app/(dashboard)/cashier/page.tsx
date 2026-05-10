@@ -199,7 +199,7 @@ export default function CashierPage() {
     <div className="p-4 md:p-6 lg:p-8">
       {/* Header */}
       <header className="mb-6 md:mb-8">
-        <h1 className="text-2xl font-bold md:text-3xl text-primary">Frente de Caixa</h1>
+        <h1 className="text-2xl font-bold md:text-3xl text-primary font-headline">Frente de Caixa</h1>
         <p className="text-sm text-muted-foreground mt-1">Gerencie os pagamentos das mesas.</p>
       </header>
 
@@ -225,18 +225,18 @@ export default function CashierPage() {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-6 mb-6 md:mb-8">
         <Card className="rounded-2xl bg-primary/5 border-none shadow-sm">
           <CardHeader className="pb-2 p-4">
-            <CardTitle className="text-[10px] uppercase font-black tracking-widest text-muted-foreground">Vendas Hoje</CardTitle>
+            <CardTitle className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Vendas Hoje</CardTitle>
           </CardHeader>
           <CardContent className="p-4 pt-0">
-            <div className="text-xl font-black md:text-2xl">{fmt(totalHoje)}</div>
+            <div className="text-xl font-bold md:text-2xl">{fmt(totalHoje)}</div>
           </CardContent>
         </Card>
         <Card className="rounded-2xl border-none shadow-sm bg-accent/5">
           <CardHeader className="pb-2 p-4">
-            <CardTitle className="text-[10px] uppercase font-black tracking-widest text-muted-foreground">Aguardando</CardTitle>
+            <CardTitle className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Aguardando</CardTitle>
           </CardHeader>
           <CardContent className="p-4 pt-0">
-            <div className="text-xl font-black md:text-2xl">{pendingOrders?.length ?? 0}</div>
+            <div className="text-xl font-bold md:text-2xl">{pendingOrders?.length ?? 0}</div>
           </CardContent>
         </Card>
       </div>
@@ -246,7 +246,7 @@ export default function CashierPage() {
       {(!pendingOrders || pendingOrders.length === 0) ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/50 bg-card/50 py-16 text-center">
           <CheckCircle2 className="h-10 w-10 text-emerald-500 mb-3" />
-          <p className="font-bold uppercase text-sm">Tudo em dia!</p>
+          <p className="font-bold text-sm uppercase">Tudo em dia!</p>
           <p className="text-xs text-muted-foreground mt-1">Nenhuma mesa aguardando pagamento.</p>
         </div>
       ) : (
@@ -255,10 +255,10 @@ export default function CashierPage() {
             <Card key={order.id} className="rounded-2xl border-amber-500/20 bg-amber-500/5 transition-all duration-200 hover:shadow-md hover:border-amber-500/40">
               <CardHeader className="p-4 pb-3 flex flex-row items-center justify-between">
                 <div>
-                  <CardTitle className="text-lg font-black tracking-tight">Mesa #{order.tableNumber}</CardTitle>
+                  <CardTitle className="text-lg font-bold font-headline">Mesa #{order.tableNumber}</CardTitle>
                   <p className="text-[10px] uppercase font-bold text-muted-foreground mt-0.5">Atendente: {order.waiterName}</p>
                 </div>
-                <Badge variant="outline" className="border-amber-500/50 text-amber-500 font-black text-[9px] uppercase">
+                <Badge variant="outline" className="border-amber-500/50 text-amber-500 font-bold text-[9px] uppercase">
                   <Clock className="h-3 w-3 mr-1" /> Aguardando
                 </Badge>
               </CardHeader>
@@ -272,10 +272,10 @@ export default function CashierPage() {
                   ))}
                 </ul>
                 <div className="flex items-center justify-between border-t border-border/50 pt-3 mb-4">
-                  <span className="text-[10px] font-black uppercase tracking-widest">Total Mesa</span>
-                  <span className="text-xl font-black text-primary">{fmt(order.total)}</span>
+                  <span className="text-[10px] font-bold uppercase tracking-widest">Total Mesa</span>
+                  <span className="text-xl font-bold text-primary">{fmt(order.total)}</span>
                 </div>
-                <Button className="w-full h-12 rounded-xl font-black text-xs uppercase tracking-widest gap-2" onClick={() => openPayment(order)}>
+                <Button className="w-full h-12 rounded-xl font-bold text-xs uppercase tracking-widest gap-2" onClick={() => openPayment(order)}>
                   <Receipt className="h-4 w-4" /> Receber Pagamento
                 </Button>
               </CardContent>
@@ -286,12 +286,12 @@ export default function CashierPage() {
 
       {/* ─── MODAL DE PAGAMENTO ─────────────────────────────────────────────── */}
       <Dialog open={!!selectedOrder} onOpenChange={closeModal}>
-        <DialogContent className="sm:max-w-md rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden bg-background">
+        <DialogContent className="sm:max-w-md rounded-2xl border-none shadow-2xl p-0 overflow-hidden bg-background">
           {/* STEP: Escolha do método */}
           {modalStep === 'methods' && selectedOrder && (
             <div className="animate-in fade-in zoom-in-95 duration-300">
               <DialogHeader className="p-8 pb-4">
-                <DialogTitle className="text-2xl font-black uppercase tracking-tighter">Checkout <span className="text-primary">Mesa #{selectedOrder.tableNumber}</span></DialogTitle>
+                <DialogTitle className="text-2xl font-bold uppercase tracking-tighter font-headline">Checkout <span className="text-primary">Mesa #{selectedOrder.tableNumber}</span></DialogTitle>
                 <DialogDescription className="font-medium text-muted-foreground uppercase text-[10px] tracking-widest">Total a receber: <strong className="text-foreground">{fmt(selectedOrder.total)}</strong></DialogDescription>
               </DialogHeader>
               <div className="px-8 pb-8 flex flex-col gap-3">
@@ -303,9 +303,9 @@ export default function CashierPage() {
                     <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/20 text-emerald-500 group-hover:scale-110 transition-transform">
                       <QrCode className="h-6 w-6" />
                     </div>
-                    <span className="font-black text-sm uppercase tracking-widest">PIX</span>
+                    <span className="font-bold text-sm uppercase tracking-widest">PIX</span>
                   </div>
-                  <Badge variant="outline" className="border-emerald-500/30 text-emerald-500 text-[9px] font-black uppercase">Instantâneo</Badge>
+                  <Badge variant="outline" className="border-emerald-500/30 text-emerald-500 text-[9px] font-bold uppercase">Instantâneo</Badge>
                 </button>
 
                 <button
@@ -316,9 +316,9 @@ export default function CashierPage() {
                     <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-500/20 text-blue-500 group-hover:scale-110 transition-transform">
                       <CreditCard className="h-6 w-6" />
                     </div>
-                    <span className="font-black text-sm uppercase tracking-widest">CARTÃO</span>
+                    <span className="font-bold text-sm uppercase tracking-widest">CARTÃO</span>
                   </div>
-                  <Badge variant="outline" className="border-blue-500/30 text-blue-500 text-[9px] font-black uppercase">Terminal Local</Badge>
+                  <Badge variant="outline" className="border-blue-500/30 text-blue-500 text-[9px] font-bold uppercase">Terminal Local</Badge>
                 </button>
 
                 <button
@@ -329,9 +329,9 @@ export default function CashierPage() {
                     <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500/20 text-amber-500 group-hover:scale-110 transition-transform">
                       <Banknote className="h-6 w-6" />
                     </div>
-                    <span className="font-black text-sm uppercase tracking-widest">DINHEIRO</span>
+                    <span className="font-bold text-sm uppercase tracking-widest">DINHEIRO</span>
                   </div>
-                  <Badge variant="outline" className="border-amber-500/30 text-amber-500 text-[9px] font-black uppercase">Espécie</Badge>
+                  <Badge variant="outline" className="border-amber-500/30 text-amber-500 text-[9px] font-bold uppercase">Espécie</Badge>
                 </button>
               </div>
             </div>
@@ -346,7 +346,7 @@ export default function CashierPage() {
                     <X className="h-5 w-5" />
                   </button>
                   <div>
-                    <DialogTitle className="text-xl font-black uppercase tracking-tight">Checkout PIX</DialogTitle>
+                    <DialogTitle className="text-xl font-bold uppercase tracking-tight font-headline">Checkout PIX</DialogTitle>
                     <DialogDescription className="text-[10px] font-bold uppercase text-muted-foreground tracking-widest">Apresente o código ao cliente</DialogDescription>
                   </div>
                 </div>
@@ -360,7 +360,7 @@ export default function CashierPage() {
                   )}
                 </div>
                 <div className="w-full rounded-2xl border border-border/50 bg-muted/30 p-5">
-                  <p className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground mb-2">Chave de Pagamento</p>
+                  <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-muted-foreground mb-2">Chave de Pagamento</p>
                   <div className="flex items-center justify-between gap-3">
                     <span className="font-mono text-sm font-bold truncate text-primary">{company?.settings?.pixKey || 'Chave não configurada'}</span>
                     <button onClick={() => copyPix(company?.settings?.pixKey || '')} className="shrink-0 h-10 w-10 flex items-center justify-center bg-primary/10 text-primary rounded-xl hover:bg-primary hover:text-white transition-all">
@@ -369,11 +369,11 @@ export default function CashierPage() {
                   </div>
                 </div>
                 <div className="w-full flex items-center justify-between rounded-2xl bg-primary px-6 py-4 text-primary-foreground shadow-lg shadow-primary/20">
-                  <span className="text-[10px] font-black uppercase tracking-widest">Total a Receber</span>
-                  <span className="text-2xl font-black tracking-tight">{fmt(selectedOrder.total)}</span>
+                  <span className="text-[10px] font-bold uppercase tracking-widest">Total a Receber</span>
+                  <span className="text-2xl font-bold tracking-tight">{fmt(selectedOrder.total)}</span>
                 </div>
                 <Button
-                  className="w-full h-16 rounded-2xl font-black uppercase tracking-widest text-xs bg-emerald-500 hover:bg-emerald-600 gap-3 shadow-xl shadow-emerald-500/20"
+                  className="w-full h-16 rounded-2xl font-bold uppercase tracking-widest text-xs bg-emerald-500 hover:bg-emerald-600 gap-3 shadow-xl shadow-emerald-500/20"
                   onClick={() => finalizePayment('pix')}
                   disabled={isProcessing}
                 >
@@ -392,7 +392,7 @@ export default function CashierPage() {
                     <X className="h-5 w-5" />
                   </button>
                   <div>
-                    <DialogTitle className="text-xl font-black uppercase tracking-tight">Checkout Cartão</DialogTitle>
+                    <DialogTitle className="text-xl font-bold uppercase tracking-tight font-headline">Checkout Cartão</DialogTitle>
                     <DialogDescription className="text-[10px] font-bold uppercase text-muted-foreground tracking-widest">Integração com terminal local</DialogDescription>
                   </div>
                 </div>
@@ -406,16 +406,16 @@ export default function CashierPage() {
                     </span>
                   </div>
                   <div className="text-center">
-                    <p className="font-black text-blue-600 uppercase tracking-widest text-sm">Aguardando terminal...</p>
+                    <p className="font-bold text-blue-600 uppercase tracking-widest text-sm">Aguardando terminal...</p>
                     <p className="text-[10px] text-muted-foreground font-bold uppercase mt-2 px-8 leading-relaxed">Insira, aproxime ou passe o card na maquinha conectada</p>
                   </div>
                 </div>
                 <div className="w-full flex items-center justify-between rounded-2xl bg-blue-500/10 px-6 py-4">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-blue-600">Valor do Lançamento</span>
-                  <span className="text-2xl font-black tracking-tight text-blue-700">{fmt(selectedOrder.total)}</span>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-blue-600">Valor do Lançamento</span>
+                  <span className="text-2xl font-bold tracking-tight text-blue-700">{fmt(selectedOrder.total)}</span>
                 </div>
                 <Button
-                  className="w-full h-16 rounded-2xl font-black uppercase tracking-widest text-xs bg-blue-600 hover:bg-blue-700 gap-3 shadow-xl shadow-blue-500/20"
+                  className="w-full h-16 rounded-2xl font-bold uppercase tracking-widest text-xs bg-blue-600 hover:bg-blue-700 gap-3 shadow-xl shadow-blue-500/20"
                   onClick={() => finalizePayment('card')}
                   disabled={isProcessing}
                 >
@@ -434,25 +434,25 @@ export default function CashierPage() {
                     <X className="h-5 w-5" />
                   </button>
                   <div>
-                    <DialogTitle className="text-xl font-black uppercase tracking-tight">Checkout Espécie</DialogTitle>
+                    <DialogTitle className="text-xl font-bold uppercase tracking-tight font-headline">Checkout Espécie</DialogTitle>
                     <DialogDescription className="text-[10px] font-bold uppercase text-muted-foreground tracking-widest">Controle de caixa e troco</DialogDescription>
                   </div>
                 </div>
               </DialogHeader>
               <div className="px-8 pb-8 flex flex-col gap-6">
                 <div className="flex items-center justify-between rounded-2xl bg-muted/50 px-6 py-4 border">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Valor da Conta</span>
-                  <span className="text-xl font-black">{fmt(selectedOrder.total)}</span>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Valor da Conta</span>
+                  <span className="text-xl font-bold">{fmt(selectedOrder.total)}</span>
                 </div>
                 <div className="flex flex-col gap-2">
-                  <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground px-2">Valor Recebido</Label>
+                  <Label className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground px-2">Valor Recebido</Label>
                   <div className="relative">
-                    <span className="absolute left-5 top-1/2 -translate-y-1/2 font-black text-xl text-muted-foreground">R$</span>
+                    <span className="absolute left-5 top-1/2 -translate-y-1/2 font-bold text-xl text-muted-foreground">R$</span>
                     <input
                       type="text"
                       inputMode="decimal"
                       placeholder="0,00"
-                      className="flex h-20 w-full rounded-[1.5rem] pl-16 text-4xl font-black border-2 border-primary/20 focus:border-primary transition-all bg-muted/20 outline-none px-3"
+                      className="flex h-20 w-full rounded-[1.5rem] pl-16 text-4xl font-bold border-2 border-primary/20 focus:border-primary transition-all bg-muted/20 outline-none px-3"
                       value={cashReceived}
                       onChange={e => setCashReceived(e.target.value.replace(/[^0-9,]/g, ''))}
                       autoFocus
@@ -463,7 +463,7 @@ export default function CashierPage() {
                   {[50, 100, 200].map(v => (
                     <button
                       key={v}
-                      className="h-12 rounded-xl border-2 border-border/50 bg-muted/10 text-xs font-black uppercase tracking-widest transition-all hover:border-primary hover:bg-primary/5 active:scale-95"
+                      className="h-12 rounded-xl border-2 border-border/50 bg-muted/10 text-xs font-bold uppercase tracking-widest transition-all hover:border-primary hover:bg-primary/5 active:scale-95"
                       onClick={() => setCashReceived(String(v))}
                     >
                       R$ {v}
@@ -476,8 +476,8 @@ export default function CashierPage() {
                     needsChange ? "bg-emerald-500/10 border-emerald-500/30" : "bg-destructive/10 border-destructive/30"
                   )}>
                     <div className="flex flex-col">
-                      <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">{needsChange ? 'Troco a devolver' : 'Faltando'}</span>
-                      <span className={cn("text-3xl font-black tracking-tighter", needsChange ? "text-emerald-500" : "text-destructive")}>
+                      <span className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">{needsChange ? 'Troco a devolver' : 'Faltando'}</span>
+                      <span className={cn("text-3xl font-bold tracking-tighter", needsChange ? "text-emerald-500" : "text-destructive")}>
                         {needsChange ? fmt(cashChange) : fmt(selectedOrder.total - cashReceivedNum)}
                       </span>
                     </div>
@@ -487,7 +487,7 @@ export default function CashierPage() {
                   </div>
                 )}
                 <Button
-                  className="w-full h-16 rounded-2xl font-black uppercase tracking-widest text-xs bg-amber-500 hover:bg-amber-600 gap-3 shadow-xl shadow-amber-500/20"
+                  className="w-full h-16 rounded-2xl font-bold uppercase tracking-widest text-xs bg-amber-500 hover:bg-amber-600 gap-3 shadow-xl shadow-amber-500/20"
                   onClick={() => finalizePayment('cash')}
                   disabled={isProcessing || !needsChange}
                 >
@@ -506,7 +506,7 @@ export default function CashierPage() {
                     <CheckCircle2 className="h-10 w-10 text-white" />
                   </div>
                   <div>
-                    <DialogTitle className="text-2xl font-black uppercase tracking-tighter">Venda Realizada!</DialogTitle>
+                    <DialogTitle className="text-2xl font-bold uppercase tracking-tighter font-headline">Venda Realizada!</DialogTitle>
                     <DialogDescription className="text-[10px] font-bold uppercase text-muted-foreground tracking-widest">O atendimento foi encerrado com sucesso</DialogDescription>
                   </div>
                 </div>
@@ -514,21 +514,21 @@ export default function CashierPage() {
               <div className="px-8 pb-8">
                 <div id="receipt-print" className="rounded-[1.5rem] border-2 border-border/50 bg-muted/10 p-6 font-mono text-[11px] space-y-4 shadow-inner">
                   <div className="text-center space-y-1.5 pb-4 border-b border-dashed border-border/50">
-                    <p className="font-black text-sm uppercase tracking-[0.2em]">{company?.name || 'MesaDireta'}</p>
+                    <p className="font-bold text-sm uppercase tracking-[0.2em]">{company?.name || 'MesaDireta'}</p>
                     <p className="text-[9px] uppercase font-bold text-muted-foreground">Checkout Oficial PDV</p>
                     <p className="text-[9px] font-bold">{formatDateTime(receiptData.paidAt)}</p>
                   </div>
                   <div className="space-y-1.5 pt-2">
-                    <div className="flex justify-between"><span className="uppercase text-muted-foreground font-bold">Mesa</span><span className="font-black">#{receiptData.order.tableNumber}</span></div>
-                    <div className="flex justify-between"><span className="uppercase text-muted-foreground font-bold">Atendente</span><span className="font-black">{receiptData.order.waiterName}</span></div>
+                    <div className="flex justify-between"><span className="uppercase text-muted-foreground font-bold">Mesa</span><span className="font-bold">#{receiptData.order.tableNumber}</span></div>
+                    <div className="flex justify-between"><span className="uppercase text-muted-foreground font-bold">Atendente</span><span className="font-bold">{receiptData.order.waiterName}</span></div>
                     <div className="flex justify-between"><span className="uppercase text-muted-foreground font-bold">Pagamento</span>
-                      <span className="font-black uppercase text-primary">
+                      <span className="font-bold uppercase text-primary">
                         {receiptData.method === 'pix' ? 'PIX' : receiptData.method === 'card' ? 'Cartão' : 'Dinheiro'}
                       </span>
                     </div>
                   </div>
                   <div className="border-t border-dashed border-border/50 pt-3 space-y-1.5">
-                    <p className="text-[9px] text-muted-foreground uppercase font-black tracking-widest mb-1">Extrato de Consumo</p>
+                    <p className="text-[9px] text-muted-foreground uppercase font-bold tracking-widest mb-1">Extrato de Consumo</p>
                     {receiptData.order.items.map(item => (
                       <div key={item.id} className="flex justify-between leading-none">
                         <span className="text-muted-foreground font-bold truncate max-w-[150px]">{item.quantity}x {item.productName}</span>
@@ -537,25 +537,25 @@ export default function CashierPage() {
                     ))}
                   </div>
                   <div className="border-t-2 border-dashed border-border pt-4 space-y-2">
-                    <div className="flex justify-between text-lg font-black tracking-tighter">
+                    <div className="flex justify-between text-lg font-bold tracking-tighter">
                       <span className="uppercase text-xs tracking-widest self-center">TOTAL</span><span>{fmt(receiptData.order.total)}</span>
                     </div>
                     {receiptData.method === 'cash' && receiptData.cashReceived != null && (
                       <div className="bg-background rounded-lg p-2 space-y-1 border">
                         <div className="flex justify-between text-[9px]"><span className="uppercase font-bold text-muted-foreground">Pago em Espécie</span><span className="font-bold">{fmt(receiptData.cashReceived)}</span></div>
-                        <div className="flex justify-between text-[10px] font-black text-emerald-600"><span>TROCO</span><span>{fmt(receiptData.cashChange ?? 0)}</span></div>
+                        <div className="flex justify-between text-[10px] font-bold text-emerald-600"><span>TROCO</span><span>{fmt(receiptData.cashChange ?? 0)}</span></div>
                       </div>
                     )}
                   </div>
                   <div className="pt-4 text-center border-t border-dashed border-border/50">
-                    <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground leading-relaxed">Obrigado pela preferência!<br/>mesaDireta — gestão inteligente</p>
+                    <p className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground leading-relaxed">Obrigado pela preferência!<br/>mesaDireta — gestão inteligente</p>
                   </div>
                 </div>
                 <div className="flex gap-3 mt-6">
-                  <Button variant="outline" className="flex-1 h-14 rounded-xl gap-2 font-black text-[10px] uppercase tracking-widest border-2" onClick={printReceipt}>
+                  <Button variant="outline" className="flex-1 h-14 rounded-xl gap-2 font-bold text-[10px] uppercase tracking-widest border-2" onClick={printReceipt}>
                     <Printer className="h-4 w-4" /> Imprimir
                   </Button>
-                  <Button className="flex-1 h-14 rounded-xl font-black text-[10px] uppercase tracking-widest gap-2 shadow-xl shadow-primary/20" onClick={closeModal}>
+                  <Button className="flex-1 h-14 rounded-xl font-bold text-[10px] uppercase tracking-widest gap-2 shadow-xl shadow-primary/20" onClick={closeModal}>
                     <CheckCircle2 className="h-4 w-4" /> Concluir
                   </Button>
                 </div>
