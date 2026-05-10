@@ -1,11 +1,12 @@
 
 "use client"
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -24,21 +25,24 @@ import {
   Copy,
   Printer,
   X,
-  Clock,
   Bell,
-  Search,
   Eye,
-  ArrowRight
+  ArrowRight,
+  Plus,
+  Minus,
+  Search,
+  ShoppingCart,
+  Tag
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Order, User, Company, Notification } from '@/lib/types';
+import { Order, User, Company, Notification, Product, Category, OrderItem } from '@/lib/types';
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
-import { doc, updateDoc, query, collection, where } from 'firebase/firestore';
+import { doc, updateDoc, query, collection, where, addDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 
 // ─── Tipos locais ────────────────────────────────────────────────────────────
 type PaymentMethod = 'pix' | 'card' | 'cash';
-type ModalStep = 'methods' | 'pix' | 'card' | 'cash' | 'receipt';
+type ModalStep = 'methods' | 'pix' | 'card' | 'cash' | 'receipt' | 'add-items';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 const fmt = (v: number) =>
@@ -62,6 +66,19 @@ export default function CashierPage() {
   // Dados da empresa para PIX
   const companyRef = useMemo(() => db && profile?.companyId ? doc(db, 'companies', profile.companyId) : null, [db, profile?.companyId]);
   const { data: company } = useDoc<Company>(companyRef);
+
+  // Produtos e Categorias para adição rápida
+  const productsQuery = useMemoFirebase(() => {
+    if (!db || !profile?.companyId) return null;
+    return query(collection(db, 'products'), where('companyId', '==', profile.companyId), where('available', '==', true));
+  }, [db, profile?.companyId]);
+  const { data: allProducts } = useCollection<Product>(productsQuery);
+
+  const categoriesQuery = useMemoFirebase(() => {
+    if (!db || !profile?.companyId) return null;
+    return query(collection(db, 'categories'), where('companyId', '==', profile.companyId));
+  }, [db, profile?.companyId]);
+  const { data: allCategories } = useCollection<Category>(categoriesQuery);
 
   // Pedidos em status "billing" (aguardando pagamento)
   const billingQueryRaw = useMemoFirebase(() => {
@@ -117,6 +134,19 @@ export default function CashierPage() {
     order: Order; method: PaymentMethod; cashReceived?: number; cashChange?: number; paidAt: number;
   } | null>(null);
 
+  // Estados para Adição de Itens
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedCat, setSelectedCat] = useState<string | null>(null);
+  const [tempCart, setTempCart] = useState<{ product: Product; qty: number }[]>([]);
+
+  const filteredProducts = useMemo(() => {
+    if (!allProducts) return [];
+    return allProducts.filter(p => 
+      (!selectedCat || p.categoryId === selectedCat) &&
+      (!searchTerm || p.name.toLowerCase().includes(searchTerm.toLowerCase()))
+    );
+  }, [allProducts, selectedCat, searchTerm]);
+
   const cashReceivedNum = parseFloat(cashReceived.replace(',', '.')) || 0;
   const cashChange = Math.max(0, cashReceivedNum - (selectedOrder?.total ?? 0));
   const needsChange = cashReceivedNum >= (selectedOrder?.total ?? 0);
@@ -132,6 +162,60 @@ export default function CashierPage() {
     setSelectedOrder(null);
     setReceiptData(null);
     setModalStep('methods');
+    setTempCart([]);
+  };
+
+  const addToTempCart = (p: Product) => {
+    setTempCart(prev => {
+      const ex = prev.find(i => i.product.id === p.id);
+      if (ex) return prev.map(i => i.product.id === p.id ? { ...i, qty: i.qty + 1 } : i);
+      return [...prev, { product: p, qty: 1 }];
+    });
+  };
+
+  const removeFromTempCart = (pId: string) => {
+    setTempCart(prev => {
+      const ex = prev.find(i => i.product.id === pId);
+      if (!ex) return prev;
+      if (ex.qty === 1) return prev.filter(i => i.product.id !== pId);
+      return prev.map(i => i.product.id === pId ? { ...i, qty: i.qty - 1 } : i);
+    });
+  };
+
+  const saveAddedItems = async () => {
+    if (!db || !selectedOrder || tempCart.length === 0) return;
+    setIsProcessing(true);
+
+    const now = Date.now();
+    const newOrderItems: OrderItem[] = tempCart.map(i => ({
+      id: `${i.product.id}-${now}-${Math.random().toString(36).slice(2)}`,
+      productId: i.product.id,
+      productName: i.product.name,
+      quantity: i.qty,
+      price: i.product.price,
+      status: 'ready', // Itens adicionados no caixa já são considerados prontos
+      createdAt: now
+    }));
+
+    const updatedItems = [...selectedOrder.items, ...newOrderItems];
+    const newTotal = updatedItems.reduce((acc, i) => acc + (i.price * i.quantity), 0);
+
+    try {
+      await updateDoc(doc(db, 'orders', selectedOrder.id), {
+        items: updatedItems,
+        total: newTotal,
+        updatedAt: now
+      });
+      toast({ title: "Itens adicionados com sucesso!" });
+      // Atualiza o estado local para refletir no checkout
+      setSelectedOrder({ ...selectedOrder, items: updatedItems, total: newTotal });
+      setModalStep('methods');
+      setTempCart([]);
+    } catch (e) {
+      toast({ variant: 'destructive', title: 'Erro ao atualizar pedido' });
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   const finalizePayment = async (method: PaymentMethod) => {
@@ -312,9 +396,18 @@ export default function CashierPage() {
                    </div>
                 </ScrollArea>
                 
-                <div className="flex justify-between items-center bg-primary p-6 rounded-3xl shadow-xl shadow-primary/20">
-                   <span className="text-[10px] font-black uppercase text-primary-foreground tracking-widest">Total Geral</span>
-                   <span className="text-3xl font-black text-primary-foreground tracking-tighter">{fmt(selectedOrder.total)}</span>
+                <div className="flex flex-col gap-3">
+                  <div className="flex justify-between items-center bg-primary p-6 rounded-3xl shadow-xl shadow-primary/20">
+                    <span className="text-[10px] font-black uppercase text-primary-foreground tracking-widest">Total Geral</span>
+                    <span className="text-3xl font-black text-primary-foreground tracking-tighter">{fmt(selectedOrder.total)}</span>
+                  </div>
+                  <Button 
+                    variant="outline" 
+                    className="h-12 rounded-2xl border-primary/30 text-primary font-bold uppercase text-[10px] tracking-widest gap-2 bg-primary/5 hover:bg-primary/10"
+                    onClick={() => setModalStep('add-items')}
+                  >
+                    <Plus className="h-4 w-4" /> Adicionar mais itens
+                  </Button>
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 pt-2">
@@ -331,6 +424,91 @@ export default function CashierPage() {
                     <div className="text-left"><p className="font-black text-sm uppercase">Dinheiro</p><p className="text-[9px] font-bold text-muted-foreground uppercase">Recebimento em Espécie</p></div>
                   </button>
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* PASSO ADICIONAR ITENS */}
+          {modalStep === 'add-items' && selectedOrder && (
+            <div className="animate-in slide-in-from-right-8 duration-300 h-[90vh] flex flex-col">
+              <DialogHeader className="p-8 pb-4 flex flex-row items-center gap-4 border-b">
+                <button onClick={() => setModalStep('methods')} className="h-10 w-10 rounded-full bg-muted flex items-center justify-center shrink-0"><X className="h-5 w-5" /></button>
+                <div className="min-w-0">
+                  <DialogTitle className="text-xl font-black uppercase tracking-tighter font-headline truncate">Adicionar ao Pedido</DialogTitle>
+                  <DialogDescription className="text-[9px] font-bold uppercase tracking-widest truncate">Mesa #{selectedOrder.tableNumber}</DialogDescription>
+                </div>
+              </DialogHeader>
+              
+              <div className="p-4 bg-muted/20 border-b space-y-3">
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input 
+                    placeholder="Buscar produto..." 
+                    className="pl-10 h-10 rounded-xl bg-background border-none shadow-inner"
+                    value={searchTerm}
+                    onChange={e => setSearchTerm(e.target.value)}
+                  />
+                </div>
+                <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
+                  <button 
+                    className={cn("px-4 py-2 rounded-xl text-[9px] font-black uppercase whitespace-nowrap border-2 transition-all", !selectedCat ? "bg-primary text-white border-primary" : "bg-card border-transparent")}
+                    onClick={() => setSelectedCat(null)}
+                  >
+                    Todos
+                  </button>
+                  {allCategories?.map(c => (
+                    <button 
+                      key={c.id}
+                      className={cn("px-4 py-2 rounded-xl text-[9px] font-black uppercase whitespace-nowrap border-2 transition-all", selectedCat === c.id ? "bg-primary text-white border-primary" : "bg-card border-transparent")}
+                      onClick={() => setSelectedCat(c.id)}
+                    >
+                      {c.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <ScrollArea className="flex-1 p-4">
+                <div className="grid grid-cols-2 gap-3 pb-4">
+                  {filteredProducts.map(p => {
+                    const qty = tempCart.find(i => i.product.id === p.id)?.qty || 0;
+                    return (
+                      <Card 
+                        key={p.id} 
+                        className={cn("rounded-2xl border-none shadow-sm transition-all active:scale-95", qty > 0 ? "bg-primary/10 ring-2 ring-primary" : "bg-card")}
+                        onClick={() => addToTempCart(p)}
+                      >
+                        <CardContent className="p-3 space-y-2">
+                          <div>
+                            <p className="text-[10px] font-black uppercase leading-tight line-clamp-2">{p.name}</p>
+                            <p className="text-xs font-black text-primary mt-1">{fmt(p.price)}</p>
+                          </div>
+                          {qty > 0 && (
+                            <div className="flex items-center justify-between bg-background/50 rounded-lg p-1">
+                              <button onClick={(e) => { e.stopPropagation(); removeFromTempCart(p.id); }} className="h-6 w-6 rounded-md bg-muted flex items-center justify-center"><Minus className="h-3 w-3" /></button>
+                              <span className="text-xs font-black">{qty}</span>
+                              <button onClick={(e) => { e.stopPropagation(); addToTempCart(p); }} className="h-6 w-6 rounded-md bg-primary text-white flex items-center justify-center"><Plus className="h-3 w-3" /></button>
+                            </div>
+                          )}
+                        </CardContent>
+                      </Card>
+                    )
+                  })}
+                </div>
+              </ScrollArea>
+
+              <div className="p-8 border-t bg-card">
+                <div className="flex justify-between items-center mb-6">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Itens para Adicionar</span>
+                  <span className="text-xl font-black text-primary">{fmt(tempCart.reduce((acc, i) => acc + (i.product.price * i.qty), 0))}</span>
+                </div>
+                <Button 
+                  className="w-full h-16 rounded-2xl font-black uppercase tracking-widest text-xs gap-3 shadow-xl shadow-primary/20"
+                  onClick={saveAddedItems}
+                  disabled={isProcessing || tempCart.length === 0}
+                >
+                  {isProcessing ? <Loader2 className="animate-spin" /> : <><CheckCircle2 /> Confirmar e Voltar</>}
+                </Button>
               </div>
             </div>
           )}
