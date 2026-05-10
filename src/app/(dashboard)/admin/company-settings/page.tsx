@@ -10,17 +10,9 @@ import { useUser, useDoc, useFirestore } from '@/firebase';
 import { doc, updateDoc } from 'firebase/firestore';
 import { Company, User } from '@/lib/types';
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Save, CreditCard, DollarSign, QrCode, Key, Cpu } from "lucide-react";
+import { Loader2, Save } from "lucide-react";
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
-import { cn } from '@/lib/utils';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 
 export default function CompanySettingsPage() {
   const { user } = useUser();
@@ -36,7 +28,6 @@ export default function CompanySettingsPage() {
 
   const [methods, setMethods] = useState({ pix: true, card: true, cash: true });
   const [pixDetails, setPixDetails] = useState({ key: '', qrCode: '' });
-  const [cardDetails, setCardDetails] = useState({ provider: 'stone', terminalId: '', apiKey: '' });
 
   useEffect(() => {
     if (company?.settings?.paymentMethods) setMethods(company.settings.paymentMethods);
@@ -45,13 +36,6 @@ export default function CompanySettingsPage() {
         key: company.settings.pixKey || '',
         qrCode: company.settings.pixQrCode || ''
       });
-      if (company.settings.cardMachine) {
-        setCardDetails({
-          provider: company.settings.cardMachine.provider || 'stone',
-          terminalId: company.settings.cardMachine.terminalId || '',
-          apiKey: company.settings.cardMachine.apiKey || ''
-        });
-      }
     }
   }, [company]);
 
@@ -61,19 +45,13 @@ export default function CompanySettingsPage() {
     const updateData = {
       'settings.paymentMethods': methods,
       'settings.pixKey': pixDetails.key,
-      'settings.pixQrCode': pixDetails.qrCode,
-      'settings.cardMachine': cardDetails
+      'settings.pixQrCode': pixDetails.qrCode
     };
-
     updateDoc(companyRef, updateData)
-      .then(() => {
-        toast({ title: "Configurações Salvas" });
-      })
+      .then(() => toast({ title: "Configurações Salvas" }))
       .catch((e) => {
         errorEmitter.emit('permission-error', new FirestorePermissionError({
-          path: companyRef.path,
-          operation: 'update',
-          requestResourceData: updateData
+          path: companyRef.path, operation: 'update', requestResourceData: updateData
         }));
       })
       .finally(() => setIsSaving(false));
@@ -82,30 +60,32 @@ export default function CompanySettingsPage() {
   if (loading) return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin" /></div>;
 
   return (
-    <div className="container mx-auto max-w-2xl p-4 md:p-8">
-      <header className="mb-8">
-        <h1 className="text-3xl font-bold text-primary">Configurações do Local</h1>
-        <p className="text-muted-foreground">Gerencie pagamentos e integrações.</p>
+    <div className="p-4 md:p-6 lg:p-8">
+      <header className="mb-6 md:mb-8 text-center md:text-left">
+        <h1 className="text-2xl font-bold md:text-3xl text-primary">Configurações do Local</h1>
+        <p className="text-sm text-muted-foreground mt-1">Gerencie pagamentos e integrações.</p>
       </header>
-      <Card>
-        <CardContent className="pt-6 space-y-6">
-          <div className="space-y-4">
-            <div className="flex items-center justify-between p-4 border rounded-lg">
-              <Label>PIX Ativo</Label>
-              <Switch checked={methods.pix} onCheckedChange={v => setMethods({...methods, pix: v})} />
-            </div>
-            {methods.pix && (
-              <div className="p-4 bg-muted/30 rounded-lg space-y-4">
-                <Input placeholder="Chave PIX" value={pixDetails.key} onChange={e => setPixDetails({...pixDetails, key: e.target.value})} />
+      <div className="mx-auto max-w-2xl">
+        <Card className="rounded-2xl">
+          <CardContent className="pt-6 space-y-6">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between p-4 border rounded-xl">
+                <Label>PIX Ativo</Label>
+                <Switch checked={methods.pix} onCheckedChange={v => setMethods({...methods, pix: v})} />
               </div>
-            )}
-          </div>
-          <Button className="w-full" onClick={handleSave} disabled={isSaving}>
-            {isSaving ? <Loader2 className="animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-            Salvar
-          </Button>
-        </CardContent>
-      </Card>
+              {methods.pix && (
+                <div className="p-4 bg-muted/30 rounded-xl space-y-4">
+                  <Input placeholder="Chave PIX" value={pixDetails.key} onChange={e => setPixDetails({...pixDetails, key: e.target.value})} />
+                </div>
+              )}
+            </div>
+            <Button className="h-12 w-full rounded-xl" onClick={handleSave} disabled={isSaving}>
+              {isSaving ? <Loader2 className="animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+              Salvar
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

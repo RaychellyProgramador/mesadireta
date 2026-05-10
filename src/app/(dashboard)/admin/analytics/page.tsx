@@ -33,14 +33,14 @@ const PLAN_DISTRIBUTION = [
 
 export default function AnalyticsPage() {
   return (
-    <div className="container mx-auto p-4 md:p-8">
-      <header className="mb-8">
-        <h1 className="font-headline text-3xl font-bold text-primary">Relatórios do Sistema</h1>
-        <p className="text-muted-foreground">Visão geral de crescimento e movimentação financeira.</p>
+    <div className="p-4 md:p-6 lg:p-8">
+      <header className="mb-6 md:mb-8">
+        <h1 className="text-2xl font-bold md:text-3xl text-primary">Relatórios do Sistema</h1>
+        <p className="text-sm text-muted-foreground mt-1">Visão geral de crescimento e movimentação financeira.</p>
       </header>
 
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-        <Card className="border-primary/20 bg-primary/5">
+      <div className="grid grid-cols-2 gap-3 md:gap-6 lg:grid-cols-4">
+        <Card className="rounded-2xl border-primary/20 bg-primary/5">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium">Receita Estimada</CardTitle>
             <Wallet className="h-4 w-4 text-primary" />
@@ -53,7 +53,7 @@ export default function AnalyticsPage() {
           </CardContent>
         </Card>
         
-        <Card>
+        <Card className="rounded-2xl">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium">Novas Empresas</CardTitle>
             <Building2 className="h-4 w-4 text-accent" />
@@ -66,7 +66,7 @@ export default function AnalyticsPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="rounded-2xl">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium">Usuários Ativos</CardTitle>
             <Users className="h-4 w-4 text-primary" />
@@ -77,7 +77,7 @@ export default function AnalyticsPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="rounded-2xl">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium">Taxa de Churn</CardTitle>
             <TrendingUp className="h-4 w-4 text-destructive" />
@@ -91,13 +91,13 @@ export default function AnalyticsPage() {
         </Card>
       </div>
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-2">
-        <Card className="border-border/50 bg-card/40">
+      <div className="mt-6 md:mt-8 grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-2">
+        <Card className="rounded-2xl border-border/50 bg-card/40">
           <CardHeader>
             <CardTitle>Crescimento de Receita</CardTitle>
             <CardDescription>Faturamento mensal consolidado.</CardDescription>
           </CardHeader>
-          <CardContent className="h-[300px]">
+          <CardContent className="h-[220px] md:h-[300px]">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={REVENUE_DATA}>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--muted)/0.2)" vertical={false} />
@@ -110,12 +110,12 @@ export default function AnalyticsPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-border/50 bg-card/40">
+        <Card className="rounded-2xl border-border/50 bg-card/40">
           <CardHeader>
             <CardTitle>Ciclos de Cobrança</CardTitle>
             <CardDescription>Distribuição de planos ativos.</CardDescription>
           </CardHeader>
-          <CardContent className="flex h-[300px] items-center justify-center">
+          <CardContent className="flex h-[220px] md:h-[300px] items-center justify-center">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie data={PLAN_DISTRIBUTION} cx="50%" cy="50%" innerRadius={60} outerRadius={80} dataKey="value">

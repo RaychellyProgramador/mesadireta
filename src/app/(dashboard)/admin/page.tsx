@@ -15,29 +15,22 @@ export default function AdminDashboardPage() {
   ];
 
   return (
-    <div className="container mx-auto p-4 md:p-8">
-      <header className="mb-8">
-        <h1 className="text-3xl font-bold text-primary">Painel Administrativo</h1>
-        <p className="text-muted-foreground">Bem-vindo ao centro de controle do MesaDireta.</p>
+    <div className="p-4 md:p-6 lg:p-8">
+      <header className="mb-6 md:mb-8">
+        <h1 className="text-2xl font-bold md:text-3xl text-primary">Painel Administrativo</h1>
+        <p className="text-sm text-muted-foreground mt-1">Centro de controle do MesaDireta.</p>
       </header>
-
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:gap-6 lg:grid-cols-4">
         {menu.map((item) => (
-          <Card 
-            key={item.path} 
-            className="cursor-pointer hover:border-primary transition-all hover:shadow-lg"
-            onClick={() => router.push(item.path)}
-          >
-            <CardHeader className="flex flex-row items-center gap-4">
-              <div className="rounded-lg bg-primary/10 p-2 text-primary">
-                <item.icon className="h-6 w-6" />
-              </div>
-              <CardTitle className="text-xl">{item.title}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground">{item.description}</p>
-            </CardContent>
-          </Card>
+          <div key={item.path} className="group flex cursor-pointer flex-col gap-3 rounded-2xl border border-border/50 bg-card p-4 md:p-6 shadow-sm transition-all duration-200 hover:border-primary/50 hover:shadow-md active:scale-95" onClick={() => router.push(item.path)}>
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+              <item.icon className="h-5 w-5 md:h-6 md:w-6" />
+            </div>
+            <div>
+              <p className="font-semibold text-sm md:text-base">{item.title}</p>
+              <p className="text-xs text-muted-foreground mt-0.5 hidden md:block">{item.description}</p>
+            </div>
+          </div>
         ))}
       </div>
     </div>
