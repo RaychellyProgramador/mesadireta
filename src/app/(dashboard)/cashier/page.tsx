@@ -1,4 +1,3 @@
-
 "use client"
 
 import { useState, useMemo, useEffect } from 'react';
@@ -7,6 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
@@ -102,7 +103,7 @@ export default function CashierPage() {
     return [...pendingOrdersRaw].sort((a, b) => b.updatedAt - a.updatedAt);
   }, [pendingOrdersRaw]);
 
-  // Pedidos fechados (simplificado para evitar erro de índice e filtrado no cliente)
+  // Pedidos fechados
   const closedQueryRaw = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
     return query(
@@ -144,6 +145,7 @@ export default function CashierPage() {
   const [modalStep, setModalStep] = useState<ModalStep>('methods');
   const [cashReceived, setCashReceived] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
+  const [includeServiceCharge, setIncludeServiceCharge] = useState(true);
   const [receiptData, setReceiptData] = useState<{
     order: Order; method: PaymentMethod; cashReceived?: number; cashChange?: number; paidAt: number;
     totalItems: number; serviceCharge: number;
@@ -154,11 +156,12 @@ export default function CashierPage() {
   const [selectedCat, setSelectedCat] = useState<string | null>(null);
   const [tempCart, setTempCart] = useState<{ product: Product; qty: number }[]>([]);
 
-  // Cálculos de Gorjeta para o Pedido Selecionado
+  // Cálculos de Gorjeta
   const serviceChargePercent = company?.settings?.serviceCharge ?? 0;
   const itemsTotal = selectedOrder?.total ?? 0;
   const serviceChargeValue = (itemsTotal * serviceChargePercent) / 100;
-  const grandTotal = itemsTotal + serviceChargeValue;
+  const finalServiceCharge = includeServiceCharge ? serviceChargeValue : 0;
+  const grandTotal = itemsTotal + finalServiceCharge;
 
   const filteredProducts = useMemo(() => {
     if (!allProducts) return [];
@@ -177,6 +180,7 @@ export default function CashierPage() {
     setModalStep('methods');
     setCashReceived('');
     setIsProcessing(false);
+    setIncludeServiceCharge(true);
   };
 
   const closeModal = () => {
@@ -255,8 +259,8 @@ export default function CashierPage() {
       closedAt: paidAt,
       updatedAt: paidAt,
       totalItems: itemsTotal,
-      serviceChargePaid: serviceChargeValue,
-      total: grandTotal, // Atualiza o total final com a taxa inclusa
+      serviceChargePaid: finalServiceCharge,
+      total: grandTotal,
     };
 
     if (method === 'cash') {
@@ -287,7 +291,7 @@ export default function CashierPage() {
         cashChange: method === 'cash' ? cashChange : undefined,
         paidAt,
         totalItems: itemsTotal,
-        serviceCharge: serviceChargeValue
+        serviceCharge: finalServiceCharge
       });
       setModalStep('receipt');
     } catch (e) {
@@ -323,7 +327,6 @@ export default function CashierPage() {
         </Card>
       </header>
 
-      {/* Alertas */}
       {cashierNotifs && cashierNotifs.length > 0 && (
         <div className="space-y-2">
           {cashierNotifs.map((notif) => (
@@ -348,7 +351,6 @@ export default function CashierPage() {
         </div>
       )}
 
-      {/* Lista de Contas */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-black uppercase tracking-tighter font-headline">Contas Pendentes</h2>
@@ -399,7 +401,7 @@ export default function CashierPage() {
                     <span className="text-xs font-black">{fmt((order.total * serviceChargePercent) / 100)}</span>
                   </div>
                   <div className="border-t border-dashed border-primary/20 pt-2 flex justify-between items-center">
-                    <span className="text-xs font-black uppercase tracking-widest text-primary/60">Total Geral</span>
+                    <span className="text-xs font-black uppercase tracking-widest text-primary/60">Total Estimado</span>
                     <span className="text-2xl font-black text-primary tracking-tighter">{fmt(order.total * (1 + serviceChargePercent / 100))}</span>
                   </div>
                 </div>
@@ -425,7 +427,6 @@ export default function CashierPage() {
         </div>
       </div>
 
-      {/* Histórico de Vendas Pagas */}
       <div className="space-y-4 pt-8 border-t border-border/50">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-black uppercase tracking-tighter font-headline flex items-center gap-2">
@@ -481,7 +482,6 @@ export default function CashierPage() {
         </div>
       </div>
 
-      {/* MODAL DE CHECKOUT */}
       <Dialog open={!!selectedOrder} onOpenChange={closeModal}>
         <DialogContent className="sm:max-w-md rounded-[3rem] p-0 border-none shadow-2xl overflow-hidden bg-background">
           {modalStep === 'methods' && selectedOrder && (
@@ -500,19 +500,26 @@ export default function CashierPage() {
                         </div>
                       ))}
                       
-                      {/* Resumo de Taxas no Modal */}
                       <div className="pt-4 space-y-1">
                         <div className="flex justify-between text-[10px] font-bold uppercase opacity-60">
                           <span>Subtotal Itens</span>
                           <span>{fmt(itemsTotal)}</span>
                         </div>
-                        <div className="flex justify-between text-[10px] font-bold uppercase text-primary/80">
+                        <div className={cn("flex justify-between text-[10px] font-bold uppercase transition-all", includeServiceCharge ? "text-primary/80" : "text-muted-foreground line-through")}>
                           <span>Taxa de Serviço ({serviceChargePercent}%)</span>
                           <span>{fmt(serviceChargeValue)}</span>
                         </div>
                       </div>
                    </div>
                 </ScrollArea>
+
+                <div className="flex items-center justify-between p-4 bg-muted/20 rounded-2xl border border-dashed">
+                  <div className="space-y-0.5">
+                    <Label className="text-[10px] font-black uppercase">Aceitar Taxa de Serviço</Label>
+                    <p className="text-[8px] text-muted-foreground uppercase">Opcional conforme preferência do cliente</p>
+                  </div>
+                  <Switch checked={includeServiceCharge} onCheckedChange={setIncludeServiceCharge} />
+                </div>
                 
                 <div className="flex flex-col gap-3">
                   <div className="flex justify-between items-center bg-primary p-6 rounded-3xl shadow-xl shadow-primary/20">
@@ -546,7 +553,6 @@ export default function CashierPage() {
             </div>
           )}
 
-          {/* PASSO ADICIONAR ITENS */}
           {modalStep === 'add-items' && selectedOrder && (
             <div className="animate-in slide-in-from-right-8 duration-300 h-[90vh] flex flex-col">
               <DialogHeader className="p-8 pb-4 flex flex-row items-center gap-4 border-b">
@@ -631,7 +637,6 @@ export default function CashierPage() {
             </div>
           )}
 
-          {/* PASSO PIX */}
           {modalStep === 'pix' && selectedOrder && (
             <div className="animate-in slide-in-from-right-8 duration-300">
               <DialogHeader className="p-8 pb-4 flex flex-row items-center gap-4">
@@ -663,7 +668,6 @@ export default function CashierPage() {
             </div>
           )}
 
-          {/* PASSO DINHEIRO */}
           {modalStep === 'cash' && selectedOrder && (
             <div className="animate-in slide-in-from-right-8 duration-300">
               <DialogHeader className="p-8 pb-4 flex flex-row items-center gap-4">
@@ -715,7 +719,6 @@ export default function CashierPage() {
             </div>
           )}
 
-          {/* PASSO COMPROVANTE */}
           {modalStep === 'receipt' && receiptData && (
             <div className="animate-in zoom-in-95 duration-500">
               <DialogHeader className="p-8 pb-4 flex flex-col items-center text-center gap-4">
@@ -748,7 +751,6 @@ export default function CashierPage() {
                       </div>
                     ))}
                     
-                    {/* Detalhamento de Taxas no Cupom */}
                     <div className="pt-2 mt-2 border-t border-dashed border-black/20 space-y-1">
                       <div className="flex justify-between text-[9px] uppercase font-bold opacity-60">
                         <span>Total Itens</span>
