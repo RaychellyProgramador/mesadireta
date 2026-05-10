@@ -14,7 +14,8 @@ import {
   Table as TableIcon,
   Clock,
   ArrowRight,
-  CheckCircle2
+  CheckCircle2,
+  BookOpen
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
@@ -102,9 +103,9 @@ export default function AdminDashboardPage() {
 
   const menu = [
     { title: "Relatórios", icon: BarChart3, path: "/admin/analytics", color: "text-blue-500", bg: "bg-blue-500/10" },
+    { title: "Cardápio", icon: BookOpen, path: "/admin/menu", color: "text-emerald-500", bg: "bg-emerald-500/10" },
     { title: "Equipe", icon: Users, path: "/admin/staff", color: "text-purple-500", bg: "bg-purple-500/10" },
     { title: "Empresa", icon: Settings, path: "/admin/company-settings", color: "text-amber-500", bg: "bg-amber-500/10" },
-    { title: "Global", icon: Building2, path: "/admin/settings", color: "text-emerald-500", bg: "bg-emerald-500/10" },
   ];
 
   return (
@@ -239,13 +240,6 @@ export default function AdminDashboardPage() {
                 </div>
               )}
             </div>
-            {activeTables.length > 6 && (
-              <div className="p-4 text-center border-t border-dashed">
-                <button className="text-[10px] font-bold uppercase text-primary hover:underline" onClick={() => router.push('/admin/company-settings')}>
-                  Gerenciar todas as mesas
-                </button>
-              </div>
-            )}
           </CardContent>
         </Card>
       </div>
@@ -268,63 +262,6 @@ export default function AdminDashboardPage() {
           </button>
         ))}
       </div>
-
-      {/* Ultimos Pedidos */}
-      <Card className="rounded-2xl border-border/50 shadow-sm overflow-hidden">
-        <CardHeader>
-          <CardTitle className="text-base uppercase tracking-wider font-bold">Atividade Recente</CardTitle>
-          <CardDescription>Últimos pedidos realizados hoje</CardDescription>
-        </CardHeader>
-        <CardContent className="p-0 overflow-x-auto">
-          <table className="w-full">
-            <thead className="bg-muted/20 border-y border-border/50">
-              <tr className="text-[10px] uppercase font-black text-muted-foreground tracking-widest text-left">
-                <th className="px-6 py-4">Mesa</th>
-                <th className="px-6 py-4">Itens</th>
-                <th className="px-6 py-4">Valor</th>
-                <th className="px-6 py-4">Status</th>
-                <th className="px-6 py-4">Horário</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/50">
-              {todayOrders?.slice(0, 5).map((order) => (
-                <tr key={order.id} className="hover:bg-muted/10 transition-colors">
-                  <td className="px-6 py-4 font-black text-sm">#{order.tableNumber}</td>
-                  <td className="px-6 py-4">
-                    <div className="flex flex-wrap gap-1">
-                      {order.items.slice(0, 2).map((item, idx) => (
-                        <Badge key={idx} variant="secondary" className="text-[10px] font-bold px-1.5 py-0 bg-muted/50">
-                          {item.quantity}x {item.productName}
-                        </Badge>
-                      ))}
-                      {order.items.length > 2 && <span className="text-[10px] text-muted-foreground font-bold">+{order.items.length - 2}</span>}
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 font-bold text-sm text-primary">{fmt(order.total)}</td>
-                  <td className="px-6 py-4">
-                    <Badge variant={order.status === 'closed' ? "outline" : "default"} className={cn(
-                      "text-[9px] font-bold uppercase",
-                      order.status === 'closed' ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20" : "bg-amber-500/10 text-amber-500 border-amber-500/20"
-                    )}>
-                      {order.status === 'closed' ? 'Finalizado' : 'Aberto'}
-                    </Badge>
-                  </td>
-                  <td className="px-6 py-4 text-xs font-bold text-muted-foreground">
-                    {new Date(order.createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
-                  </td>
-                </tr>
-              ))}
-              {(!todayOrders || todayOrders.length === 0) && (
-                <tr>
-                  <td colSpan={5} className="px-6 py-12 text-center text-muted-foreground opacity-50 italic text-xs">
-                    Nenhum pedido registrado hoje até o momento.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </CardContent>
-      </Card>
     </div>
   );
 }

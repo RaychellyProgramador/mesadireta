@@ -30,7 +30,8 @@ import {
   BookOpen, 
   Edit3,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  PackageSearch
 } from "lucide-react";
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, doc, addDoc, deleteDoc, updateDoc, query, where, orderBy } from 'firebase/firestore';
@@ -96,7 +97,7 @@ export default function MenuManagementPage() {
     try {
       await addDoc(collection(db, 'products'), {
         name: newProdName,
-        price: parseFloat(newProdPrice),
+        price: parseFloat(newProdPrice.replace(',', '.')),
         categoryId: newProdCatId,
         companyId: profile.companyId,
         available: true,
@@ -114,7 +115,7 @@ export default function MenuManagementPage() {
   };
 
   const handleDeleteCategory = async (id: string) => {
-    if (!db || !confirm("Deseja excluir esta categoria?")) return;
+    if (!db || !confirm("Deseja excluir esta categoria? Os produtos vinculados não serão excluídos, mas ficarão sem categoria.")) return;
     try {
       await deleteDoc(doc(db, 'categories', id));
       toast({ title: "Categoria excluída." });
@@ -146,15 +147,15 @@ export default function MenuManagementPage() {
 
   return (
     <div className="p-4 md:p-6 lg:p-8 space-y-8">
-      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-6">
         <div>
           <h1 className="text-2xl font-bold md:text-3xl text-primary uppercase font-headline">Gestão de Cardápio</h1>
-          <p className="text-sm text-muted-foreground mt-1">Organize categorias e produtos do seu restaurante.</p>
+          <p className="text-sm text-muted-foreground mt-1">Organize as categorias e produtos que aparecem para os garçons.</p>
         </div>
         <div className="flex gap-2">
           <Dialog open={isCatDialogOpen} onOpenChange={setIsCatDialogOpen}>
             <DialogTrigger asChild>
-              <Button variant="outline" className="h-12 rounded-xl gap-2">
+              <Button variant="outline" className="h-12 rounded-xl gap-2 font-bold">
                 <Tag className="h-4 w-4" /> Nova Categoria
               </Button>
             </DialogTrigger>
@@ -182,7 +183,7 @@ export default function MenuManagementPage() {
 
           <Dialog open={isProdDialogOpen} onOpenChange={setIsProdDialogOpen}>
             <DialogTrigger asChild>
-              <Button className="h-12 rounded-xl gap-2 shadow-lg shadow-primary/20">
+              <Button className="h-12 rounded-xl gap-2 shadow-lg shadow-primary/20 font-bold">
                 <Plus className="h-4 w-4" /> Novo Produto
               </Button>
             </DialogTrigger>
@@ -205,9 +206,8 @@ export default function MenuManagementPage() {
                   <div className="space-y-2">
                     <Label>Preço (R$)</Label>
                     <Input 
-                      type="number" 
-                      step="0.01" 
-                      placeholder="0.00" 
+                      type="text" 
+                      placeholder="0,00" 
                       value={newProdPrice} 
                       onChange={e => setNewProdPrice(e.target.value)} 
                       required 
@@ -241,83 +241,82 @@ export default function MenuManagementPage() {
       </header>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        {/* Categorias */}
+        {/* Lista de Categorias */}
         <div className="lg:col-span-4 space-y-4">
           <div className="flex items-center gap-2 mb-2">
             <Tag className="h-5 w-5 text-primary" />
-            <h2 className="text-lg font-bold uppercase tracking-tight">Categorias</h2>
+            <h2 className="text-lg font-bold uppercase tracking-tight font-headline">Categorias Ativas</h2>
           </div>
           <div className="space-y-2">
             {categories?.map(cat => (
-              <Card key={cat.id} className="rounded-xl border-border/50 group">
+              <Card key={cat.id} className="rounded-xl border-border/50 group hover:border-primary/30 transition-all">
                 <CardContent className="p-4 flex items-center justify-between">
-                  <span className="font-bold">{cat.name}</span>
-                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => handleDeleteCategory(cat.id)}>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                  <div className="flex flex-col">
+                    <span className="font-bold text-sm uppercase">{cat.name}</span>
+                    <span className="text-[10px] text-muted-foreground">{products?.filter(p => p.categoryId === cat.id).length || 0} produtos</span>
                   </div>
+                  <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => handleDeleteCategory(cat.id)}>
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
                 </CardContent>
               </Card>
             ))}
             {(!categories || categories.length === 0) && !categoriesLoading && (
-              <div className="text-center py-8 border-2 border-dashed rounded-2xl opacity-40">
+              <div className="text-center py-12 border-2 border-dashed rounded-2xl opacity-40">
                 <AlertCircle className="h-8 w-8 mx-auto mb-2" />
-                <p className="text-xs font-bold uppercase">Nenhuma categoria</p>
+                <p className="text-xs font-bold uppercase">Nenhuma categoria cadastrada</p>
               </div>
             )}
-            {categoriesLoading && <Loader2 className="animate-spin h-6 w-6 mx-auto text-primary" />}
+            {categoriesLoading && <div className="flex justify-center p-8"><Loader2 className="animate-spin text-primary" /></div>}
           </div>
         </div>
 
-        {/* Produtos */}
+        {/* Lista de Produtos */}
         <div className="lg:col-span-8 space-y-4">
           <div className="flex items-center gap-2 mb-2">
-            <BookOpen className="h-5 w-5 text-primary" />
-            <h2 className="text-lg font-bold uppercase tracking-tight">Produtos</h2>
+            <PackageSearch className="h-5 w-5 text-primary" />
+            <h2 className="text-lg font-bold uppercase tracking-tight font-headline">Lista de Produtos</h2>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {products?.map(prod => {
               const category = categories?.find(c => c.id === prod.categoryId);
               return (
-                <Card key={prod.id} className={cn("rounded-2xl border-border/50 overflow-hidden", !prod.available && "opacity-60")}>
-                  <CardContent className="p-0">
-                    <div className="p-5 flex justify-between items-start">
-                      <div>
-                        <div className="flex items-center gap-2 mb-1">
-                          <Badge variant="outline" className="text-[10px] font-bold uppercase py-0">{category?.name || 'Sem Categoria'}</Badge>
-                        </div>
-                        <h3 className="text-lg font-black leading-tight mb-1">{prod.name}</h3>
-                        <p className="text-xl font-black text-primary">R$ {prod.price.toFixed(2)}</p>
-                      </div>
-                      <div className="flex flex-col gap-2">
-                        <Button 
-                          variant={prod.available ? "outline" : "default"} 
-                          size="sm" 
-                          className="h-8 rounded-lg text-[10px] font-bold uppercase"
-                          onClick={() => toggleProductAvailability(prod)}
-                        >
-                          {prod.available ? "Pausar" : "Ativar"}
-                        </Button>
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
-                          className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                          onClick={() => handleDeleteProduct(prod.id)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
+                <Card key={prod.id} className={cn("rounded-2xl border-border/50 overflow-hidden transition-all hover:shadow-md", !prod.available && "opacity-60 grayscale")}>
+                  <CardContent className="p-5 flex justify-between items-start">
+                    <div className="space-y-1">
+                      <Badge variant="outline" className="text-[9px] font-black uppercase tracking-widest border-primary/20 text-primary">
+                        {category?.name || 'Sem Categoria'}
+                      </Badge>
+                      <h3 className="text-base font-black leading-tight uppercase line-clamp-1">{prod.name}</h3>
+                      <p className="text-xl font-black text-primary">R$ {prod.price.toFixed(2)}</p>
+                    </div>
+                    <div className="flex flex-col items-end gap-2">
+                      <Button 
+                        variant={prod.available ? "outline" : "default"} 
+                        size="sm" 
+                        className={cn("h-8 rounded-xl text-[10px] font-bold uppercase px-3", prod.available ? "border-emerald-500 text-emerald-500 hover:bg-emerald-500 hover:text-white" : "bg-destructive text-white")}
+                        onClick={() => toggleProductAvailability(prod)}
+                      >
+                        {prod.available ? "Pausar" : "Ativar"}
+                      </Button>
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                        onClick={() => handleDeleteProduct(prod.id)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
                     </div>
                   </CardContent>
                 </Card>
               );
             })}
             {(!products || products.length === 0) && !productsLoading && (
-              <div className="col-span-full text-center py-16 border-2 border-dashed rounded-3xl opacity-40">
+              <div className="col-span-full text-center py-20 border-2 border-dashed rounded-3xl bg-muted/5 opacity-40">
                 <Utensils className="h-12 w-12 mx-auto mb-3" />
-                <p className="text-sm font-bold uppercase">Cardápio Vazio</p>
-                <p className="text-xs">Cadastre seu primeiro produto para começar a vender.</p>
+                <p className="text-sm font-bold uppercase">Nenhum produto cadastrado</p>
+                <p className="text-xs">Cadastre categorias primeiro para adicionar seus produtos.</p>
               </div>
             )}
             {productsLoading && <div className="col-span-full flex justify-center py-12"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>}
