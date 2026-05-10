@@ -12,7 +12,6 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-  DialogFooter,
 } from "@/components/ui/dialog";
 import {
   Select,
@@ -28,8 +27,6 @@ import {
   Utensils, 
   Tag, 
   BookOpen, 
-  Edit3,
-  CheckCircle2,
   AlertCircle,
   PackageSearch
 } from "lucide-react";
@@ -97,7 +94,7 @@ export default function MenuManagementPage() {
     try {
       await addDoc(collection(db, 'products'), {
         name: newProdName,
-        price: parseFloat(newProdPrice.replace(',', '.')),
+        price: parseFloat(newProdPrice.replace(',', '.')) || 0,
         categoryId: newProdCatId,
         companyId: profile.companyId,
         available: true,
@@ -218,14 +215,22 @@ export default function MenuManagementPage() {
                     <Label>Categoria</Label>
                     <Select value={newProdCatId} onValueChange={setNewProdCatId} required>
                       <SelectTrigger className="h-12 rounded-xl">
-                        <SelectValue placeholder="Selecione..." />
+                        <SelectValue placeholder="Selecione uma categoria..." />
                       </SelectTrigger>
                       <SelectContent>
-                        {categories?.map(cat => (
-                          <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
-                        ))}
-                        {(!categories || categories.length === 0) && (
-                          <p className="p-2 text-xs text-muted-foreground">Nenhuma categoria encontrada</p>
+                        {categoriesLoading ? (
+                          <div className="flex items-center justify-center p-4">
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          </div>
+                        ) : (
+                          <>
+                            {categories?.map(cat => (
+                              <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
+                            ))}
+                            {(!categories || categories.length === 0) && (
+                              <div className="p-2 text-xs text-muted-foreground text-center">Nenhuma categoria encontrada</div>
+                            )}
+                          </>
                         )}
                       </SelectContent>
                     </Select>
@@ -284,9 +289,11 @@ export default function MenuManagementPage() {
                 <Card key={prod.id} className={cn("rounded-2xl border-border/50 overflow-hidden transition-all hover:shadow-md", !prod.available && "opacity-60 grayscale")}>
                   <CardContent className="p-5 flex justify-between items-start">
                     <div className="space-y-1">
-                      <Badge variant="outline" className="text-[9px] font-black uppercase tracking-widest border-primary/20 text-primary">
-                        {category?.name || 'Sem Categoria'}
-                      </Badge>
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline" className="text-[9px] font-black uppercase tracking-widest border-primary/20 text-primary">
+                          {category?.name || 'Sem Categoria'}
+                        </Badge>
+                      </div>
                       <h3 className="text-base font-black leading-tight uppercase line-clamp-1">{prod.name}</h3>
                       <p className="text-xl font-black text-primary">R$ {prod.price.toFixed(2)}</p>
                     </div>
