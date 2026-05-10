@@ -170,10 +170,8 @@ function KitchenContent() {
 
   const handlePrint = (order: Order) => {
     setPrintingOrder(order);
-    // Timeout um pouco maior para garantir que o React renderizou o componente de impressão
     setTimeout(() => {
       window.print();
-      // Não limpamos o printingOrder imediatamente para evitar que o preview pisque
       setTimeout(() => setPrintingOrder(null), 500);
     }, 250);
   };
@@ -358,44 +356,46 @@ function KitchenContent() {
         </div>
       )}
 
-      {/* Recibo de Impressão de Cozinha Otimizado */}
+      {/* Recibo de Impressão de Cozinha Organizado e Profissional */}
       {printingOrder && (
         <div id="kitchen-receipt-print" className="kitchen-print-container">
-           <div className="p-6 font-mono text-black bg-white space-y-6">
-              <div className="text-center border-b-4 border-black pb-4">
-                <p className="text-2xl font-black uppercase tracking-widest">COMANDA COZINHA</p>
-                <p className="text-7xl font-black mt-4">#{printingOrder.tableNumber}</p>
+           <div className="p-2 font-mono text-black bg-white">
+              <div className="text-center border-b-2 border-black pb-2 mb-2">
+                <p className="text-[10px] font-bold uppercase tracking-widest opacity-70">Comanda Cozinha</p>
+                <p className="text-6xl font-black leading-none my-1">#{printingOrder.tableNumber}</p>
+                <div className="h-1 bg-black w-full my-1"></div>
               </div>
               
-              <div className="flex justify-between items-end border-b-2 border-black pb-2">
+              <div className="grid grid-cols-2 gap-2 text-[9px] font-bold uppercase mb-3 border-b border-black pb-2">
                 <div className="flex flex-col">
-                  <span className="text-[10px] font-bold uppercase">Garçom</span>
-                  <span className="text-lg font-black uppercase">{printingOrder.waiterName || '-'}</span>
+                  <span className="opacity-60 text-[7px]">Garçom</span>
+                  <span className="truncate">{printingOrder.waiterName || '-'}</span>
                 </div>
                 <div className="flex flex-col items-end">
-                  <span className="text-[10px] font-bold uppercase">Hora Pedido</span>
-                  <span className="text-lg font-black">{formatTime(printingOrder.createdAt)}</span>
+                  <span className="opacity-60 text-[7px]">Hora Pedido</span>
+                  <span>{formatTime(printingOrder.createdAt)}</span>
                 </div>
               </div>
 
-              <div className="py-4 space-y-6">
-                {printingOrder.items.map(item => (
-                  <div key={item.id} className="border-b border-black/20 pb-4">
-                    <div className="flex items-start gap-4">
-                      <p className="text-6xl font-black leading-none">{item.quantity}x</p>
-                      <p className="text-4xl font-black uppercase leading-tight flex-1">{item.productName}</p>
+              <div className="space-y-4">
+                {printingOrder.items.map((item, idx) => (
+                  <div key={item.id} className={cn("pb-3", idx !== printingOrder.items.length - 1 && "border-b border-dashed border-black/30")}>
+                    <div className="flex items-start gap-3">
+                      <span className="text-4xl font-black leading-none">{item.quantity}x</span>
+                      <span className="text-2xl font-black uppercase leading-tight flex-1">{item.productName}</span>
                     </div>
                     {item.observation && (
-                      <div className="mt-3 bg-black text-white p-3 text-3xl font-black uppercase italic leading-tight">
-                        OBS: {item.observation}
+                      <div className="mt-1 ml-1 pl-2 border-l-4 border-black italic">
+                        <span className="text-xs font-black uppercase">Obs: </span>
+                        <span className="text-sm font-bold uppercase">{item.observation}</span>
                       </div>
                     )}
                   </div>
                 ))}
               </div>
 
-              <div className="text-center border-t-4 border-black pt-4">
-                <p className="text-xs uppercase font-bold tracking-[0.2em]">--- MESA DIRETA SISTEMAS ---</p>
+              <div className="text-center border-t-2 border-black pt-2 mt-4">
+                <p className="text-[8px] font-black uppercase tracking-[0.2em] opacity-50">--- Mesa Direta ---</p>
               </div>
            </div>
         </div>
@@ -420,19 +420,18 @@ function KitchenContent() {
             left: 0 !important; 
             width: 72mm !important; 
             margin: 0 !important; 
-            padding: 4mm !important; 
+            padding: 2mm !important; 
             border: none !important; 
             background: white !important; 
             color: black !important; 
             font-family: 'Courier New', Courier, monospace !important;
             z-index: 9999 !important;
           }
-          .text-7xl { font-size: 64px !important; }
           .text-6xl { font-size: 48px !important; }
           .text-4xl { font-size: 32px !important; }
-          .text-3xl { font-size: 24px !important; }
-          .text-2xl { font-size: 18px !important; }
-          .text-lg { font-size: 16px !important; }
+          .text-2xl { font-size: 20px !important; }
+          .text-sm { font-size: 14px !important; }
+          .text-xs { font-size: 12px !important; }
         }
       `}</style>
     </div>
