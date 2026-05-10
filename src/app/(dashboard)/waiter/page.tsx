@@ -1,7 +1,7 @@
 
 "use client"
 
-import { useState, useEffect, Suspense, useMemo } from 'react';
+import { useState, useEffect, Suspense, useMemo, useRef } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -48,6 +48,7 @@ function WaiterContent() {
   const [loginCode, setLoginCode] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [tables, setTables] = useState<Table[]>([]);
+  const notifiedItems = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     const now = Date.now();
@@ -95,6 +96,45 @@ function WaiterContent() {
     });
     return items;
   }, [activeOrders]);
+
+  // Efeito para notificar o garçom via Toast quando um novo item fica pronto
+  useEffect(() => {
+    if (readyItems.length > 0) {
+      readyItems.forEach(ri => {
+        const itemKey = `${ri.orderId}-${ri.item.id}`;
+        if (!notifiedItems.current.has(itemKey)) {
+          toast({
+            title: "Pedido Pronto!",
+            description: `Mesa #${ri.tableNumber} - ${ri.item.quantity}x ${ri.item.productName} pronto para entrega.`,
+            className: "bg-emerald-600 text-white border-none",
+          });
+          notifiedItems.current.add(itemKey);
+          
+          // Tocar um som discreto se possível
+          try {
+            const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(523.25, audioCtx.currentTime); // C5
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.2);
+          } catch (e) {}
+        }
+      });
+    }
+    
+    // Limpar itens que não estão mais na lista de prontos (foram entregues)
+    const currentReadyKeys = new Set(readyItems.map(ri => `${ri.orderId}-${ri.item.id}`));
+    notifiedItems.current.forEach(key => {
+      if (!currentReadyKeys.has(key)) {
+        notifiedItems.current.delete(key);
+      }
+    });
+  }, [readyItems, toast]);
 
   const tablesWithReadyFood = useMemo(() => {
     const readyTables = new Set<number>();
