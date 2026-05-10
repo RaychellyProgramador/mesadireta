@@ -113,7 +113,7 @@ export interface Order {
   waiterName: string;
   companyId: string;
   items: OrderItem[];
-  status: 'open' | 'billing' | 'closed';
+  status: 'open' | 'billing' | 'closed' | 'cancelled';
   paymentMethod?: 'pix' | 'card' | 'cash';
   paymentStatus?: 'pending' | 'paid';
   cashReceived?: number;

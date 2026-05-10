@@ -13,14 +13,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import {
   Plus, Minus, ShoppingCart, Send, Loader2, ArrowLeft,
   Users, Utensils, CheckCircle2, UserCircle, BookOpen, Search,
-  Receipt, AlertCircle, ShieldAlert
+  Receipt, AlertCircle, ShieldAlert, Trash2, XCircle
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Order, OrderItem, Product, Category, User, Table, Notification } from '@/lib/types';
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
 import {
   doc, updateDoc, addDoc, collection, query, where,
-  orderBy, getDoc
+  orderBy, getDoc, writeBatch
 } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 
@@ -69,6 +69,7 @@ export default function TablePage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showCart, setShowCart] = useState(false);
   const [showBillingConfirm, setShowBillingConfirm] = useState(false);
+  const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [concurrencyError, setConcurrencyError] = useState(false);
 
@@ -229,6 +230,43 @@ export default function TablePage() {
     }
   };
 
+  const handleCancelOrder = async () => {
+    if (!db || !table || !profile) return;
+    setIsSubmitting(true);
+    try {
+      const now = Date.now();
+      const batch = writeBatch(db);
+
+      // Se houver um pedido, marca como cancelado
+      if (table.currentOrderId) {
+        batch.update(doc(db, 'orders', table.currentOrderId), {
+          status: 'cancelled',
+          updatedAt: now
+        });
+      }
+
+      // Libera a mesa
+      batch.update(doc(db, 'tables', table.id), {
+        status: 'available',
+        currentOrderId: null,
+        waiterId: null,
+        waiterName: null,
+        clientName: null,
+        guestsCount: 0,
+        lastUpdated: now
+      });
+
+      await batch.commit();
+      toast({ title: 'Atendimento cancelado', description: 'A mesa foi liberada com sucesso.' });
+      router.push('/waiter');
+    } catch (e) {
+      toast({ variant: 'destructive', title: 'Erro ao cancelar atendimento' });
+    } finally {
+      setIsSubmitting(false);
+      setShowCancelConfirm(false);
+    }
+  };
+
   if (tableLoading || !table) return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin text-primary" /></div>;
 
   const isBilling = table.status === 'billing';
@@ -255,6 +293,17 @@ export default function TablePage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          {table.status !== 'available' && (
+            <Button 
+              variant="ghost"
+              size="icon"
+              className="h-9 w-9 rounded-xl text-destructive hover:bg-destructive/10"
+              onClick={() => setShowCancelConfirm(true)}
+              title="Cancelar Atendimento"
+            >
+              <Trash2 className="h-5 w-5" />
+            </Button>
+          )}
           {table.status === 'occupied' && currentOrder && (
             <Button 
               variant="outline"
@@ -492,6 +541,29 @@ export default function TablePage() {
             <Button className="flex-1 rounded-xl bg-amber-500 hover:bg-amber-600 uppercase font-bold text-[10px] gap-2" onClick={handleRequestBilling} disabled={isSubmitting}>
               {isSubmitting ? <Loader2 className="animate-spin h-3 w-3" /> : <CheckCircle2 className="h-3 w-3" />}
               Confirmar Fechamento
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showCancelConfirm} onOpenChange={setShowCancelConfirm}>
+        <DialogContent className="sm:max-w-[400px] rounded-3xl p-6 overflow-hidden border-none shadow-2xl bg-background">
+          <div className="flex flex-col items-center text-center gap-4 py-4">
+            <div className="h-16 w-16 rounded-2xl bg-destructive/10 flex items-center justify-center text-destructive">
+              <XCircle className="h-8 w-8" />
+            </div>
+            <div>
+              <DialogTitle className="text-xl font-black uppercase tracking-tight">Cancelar Atendimento?</DialogTitle>
+              <DialogDescription className="text-xs mt-2 px-4">
+                Esta ação liberará a mesa #{table.number} e cancelará o pedido atual. Isso não pode ser desfeito.
+              </DialogDescription>
+            </div>
+          </div>
+          <DialogFooter className="flex flex-col sm:flex-row gap-2">
+            <Button variant="ghost" className="flex-1 rounded-xl uppercase font-bold text-[10px]" onClick={() => setShowCancelConfirm(false)} disabled={isSubmitting}>Voltar</Button>
+            <Button className="flex-1 rounded-xl bg-destructive hover:bg-destructive/90 text-white uppercase font-bold text-[10px] gap-2" onClick={handleCancelOrder} disabled={isSubmitting}>
+              {isSubmitting ? <Loader2 className="animate-spin h-3 w-3" /> : <Trash2 className="h-3 w-3" />}
+              Confirmar Cancelamento
             </Button>
           </DialogFooter>
         </DialogContent>
