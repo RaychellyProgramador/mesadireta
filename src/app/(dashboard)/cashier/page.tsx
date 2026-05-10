@@ -1,3 +1,4 @@
+
 "use client"
 
 import { useState, useMemo, useEffect } from 'react';
@@ -35,7 +36,8 @@ import {
   ShoppingCart,
   History,
   Clock,
-  Percent
+  Percent,
+  Coins
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Order, User, Company, Notification, Product, Category, OrderItem } from '@/lib/types';
@@ -282,6 +284,23 @@ export default function CashierPage() {
       batch.update(orderRef, orderUpdate);
       batch.update(tableRef, tableUpdate);
       
+      // Se houve pagamento de gorjeta, notifica o garçom
+      if (finalServiceCharge > 0) {
+        const notifRef = doc(collection(db, 'notifications'));
+        batch.set(notifRef, {
+          companyId: profile.companyId,
+          type: 'tip_received',
+          targetRole: 'waiter',
+          targetUserId: selectedOrder.waiterId,
+          tableNumber: selectedOrder.tableNumber,
+          tableId: selectedOrder.tableId,
+          orderId: selectedOrder.id,
+          message: `💰 Gorjeta Recebida! A Mesa #${selectedOrder.tableNumber} pagou ${fmt(finalServiceCharge)} de taxa de serviço.`,
+          read: false,
+          createdAt: paidAt
+        });
+      }
+
       await batch.commit();
 
       setReceiptData({

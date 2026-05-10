@@ -3,7 +3,7 @@
 
 import { useState, useEffect, Suspense, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { 
@@ -12,11 +12,13 @@ import {
   Table as TableIcon,
   AlertTriangle,
   RefreshCw,
-  User as UserIcon
+  User as UserIcon,
+  Coins,
+  TrendingUp
 } from "lucide-react";
-import { Table, User as AppUser, Notification, Company } from "@/lib/types";
+import { Table, User as AppUser, Notification, Company, Order } from "@/lib/types";
 import { useUser, useDoc, useFirestore, useAuth, useCollection, useMemoFirebase } from '@/firebase';
-import { doc, collection, query, where } from 'firebase/firestore';
+import { doc, collection, query, where, orderBy } from 'firebase/firestore';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -28,6 +30,9 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+
+const fmt = (v: number) =>
+  v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 function WaiterContent() {
   const router = useRouter();
@@ -63,6 +68,26 @@ function WaiterContent() {
 
   const { data: allTables, loading: loadingTables } = useCollection<Table>(tablesQuery);
 
+  // Consulta de gorjetas do dia para o garçom logado
+  const tipsQuery = useMemoFirebase(() => {
+    if (!db || !user?.uid || !profile?.companyId) return null;
+    const startOfDay = new Date(); startOfDay.setHours(0,0,0,0);
+    return query(
+      collection(db, 'orders'),
+      where('companyId', '==', profile.companyId),
+      where('waiterId', '==', user.uid),
+      where('status', '==', 'closed'),
+      where('closedAt', '>=', startOfDay.getTime())
+    );
+  }, [db, user?.uid, profile?.companyId]);
+
+  const { data: myClosedOrders } = useCollection<Order>(tipsQuery);
+
+  const totalTipsToday = useMemo(() => {
+    if (!myClosedOrders) return 0;
+    return myClosedOrders.reduce((acc, o) => acc + (o.serviceChargePaid || 0), 0);
+  }, [myClosedOrders]);
+
   // Filtra as mesas para exibir apenas a quantidade configurada no admin e remove duplicatas
   const tables = useMemo(() => {
     if (!allTables) return [];
@@ -92,7 +117,8 @@ function WaiterContent() {
       where('companyId', '==', profile.companyId),
       where('targetRole', '==', 'waiter'),
       where('targetUserId', '==', user?.uid ?? ''),
-      where('read', '==', false)
+      where('read', '==', false),
+      orderBy('createdAt', 'desc')
     );
   }, [db, profile?.companyId, user?.uid]);
   const { data: waiterNotifs } = useCollection<Notification>(waiterNotifsQuery);
@@ -155,17 +181,23 @@ function WaiterContent() {
   }
 
   return (
-    <div className="p-4 md:p-6 lg:p-8">
-      <header className="mb-6 md:mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b pb-6">
+    <div className="p-4 md:p-6 lg:p-8 space-y-6">
+      <header className="flex flex-col md:flex-row md:items-end md:justify-between border-b pb-6 gap-4">
         <div>
           <h1 className="text-2xl font-bold md:text-3xl text-primary uppercase font-headline">Salão Principal</h1>
           <p className="text-sm text-muted-foreground">Monitore a ocupação das mesas em tempo real.</p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" className="h-10 px-4 font-bold bg-muted/20" onClick={handleRefresh}>
-            <RefreshCw className="h-4 w-4 mr-2" /> {tables?.length || 0} Mesas Ativas
-          </Button>
-        </div>
+        
+        {/* Rendimentos Diários */}
+        <Card className="rounded-2xl bg-emerald-500/10 border-emerald-500/20 px-6 py-3 flex items-center gap-4 shadow-lg shadow-emerald-500/5 transition-all hover:scale-105">
+           <div className="h-10 w-10 rounded-full bg-emerald-500 flex items-center justify-center text-white shadow-lg">
+             <Coins className="h-5 w-5" />
+           </div>
+           <div>
+             <p className="text-[10px] font-black uppercase text-emerald-600 tracking-widest">Gorjetas Hoje</p>
+             <p className="text-xl font-black text-emerald-700 leading-none">{fmt(totalTipsToday)}</p>
+           </div>
+        </Card>
       </header>
 
       {tables?.length === 0 ? (
@@ -224,5 +256,5 @@ function WaiterContent() {
 }
 
 export default function WaiterPage() {
-  return <Suspense fallback={<div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin" /></div>}><WaiterContent /></Suspense>;
+  return <Suspense fallback={<div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin text-primary" /></div>}><WaiterContent /></Suspense>;
 }

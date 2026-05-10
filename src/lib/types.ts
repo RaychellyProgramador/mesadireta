@@ -130,7 +130,7 @@ export interface Order {
 export interface Notification {
   id: string;
   companyId: string;
-  type: 'table_activated' | 'order_ready' | 'payment_requested';
+  type: 'table_activated' | 'order_ready' | 'payment_requested' | 'tip_received';
   targetRole: 'cashier' | 'waiter' | 'kitchen';
   targetUserId?: string;
   tableNumber: number;
