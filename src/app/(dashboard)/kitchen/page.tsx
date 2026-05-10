@@ -20,7 +20,9 @@ import {
   X,
   Play,
   User as UserIcon,
-  PackageCheck
+  PackageCheck,
+  Zap,
+  Timer
 } from "lucide-react";
 import { Order, User as AppUser, OrderStatus, OrderItem } from "@/lib/types";
 import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
@@ -91,13 +93,9 @@ function KitchenContent() {
 
     return allOrders
       .filter(order => {
-        // Pedidos de hoje ou que foram atualizados hoje
         const isToday = (order.updatedAt || 0) >= startTs || (order.createdAt || 0) >= startTs;
         if (!isToday) return false;
 
-        // É concluído para a cozinha se:
-        // 1. Todos os itens estão prontos ou entregues (ou cancelados)
-        // 2. Ou o pedido já foi fechado pelo caixa
         const allItemsReady = order.items.length > 0 && order.items.every(item => 
           item.status === 'ready' || item.status === 'delivered' || item.status === 'cancelled'
         );
@@ -179,17 +177,33 @@ function KitchenContent() {
 
   if (!user) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background p-4">
+      <div className="flex min-h-screen items-center justify-center bg-background p-4 relative overflow-hidden">
+        <div className="absolute top-0 -left-10 w-96 h-96 bg-primary/10 rounded-full blur-3xl animate-blob" />
+        <div className="absolute bottom-0 -right-10 w-96 h-96 bg-accent/10 rounded-full blur-3xl animate-blob animation-delay-2000" />
+        
         <Dialog open={true}>
-          <DialogContent className="sm:max-w-[400px] rounded-3xl">
+          <DialogContent className="sm:max-w-[400px] rounded-[3rem] border-none bg-card/60 backdrop-blur-2xl shadow-2xl">
             <DialogHeader className="text-center relative">
-              <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-3xl bg-primary shadow-xl"><ChefHat className="h-12 w-12 text-primary-foreground" /></div>
-              <DialogTitle className="text-2xl font-black uppercase font-headline">Monitor da Cozinha</DialogTitle>
-              <DialogDescription className="text-xs uppercase font-bold text-muted-foreground">Digite seu código para entrar no turno.</DialogDescription>
+              <div className="mx-auto mb-6 flex h-24 w-24 items-center justify-center rounded-[2rem] bg-primary shadow-2xl shadow-primary/30 rotate-3">
+                <ChefHat className="h-12 w-12 text-primary-foreground -rotate-3" />
+              </div>
+              <DialogTitle className="text-3xl font-black uppercase font-headline tracking-tighter">Monitor Cozinha</DialogTitle>
+              <DialogDescription className="text-xs uppercase font-bold text-muted-foreground tracking-[0.2em] mt-2">Identifique-se para iniciar o turno.</DialogDescription>
             </DialogHeader>
-            <form onSubmit={handleKitchenLogin} className="space-y-6 py-4">
-              <Input type="password" placeholder="000000" maxLength={6} className="text-center text-4xl h-20 font-mono tracking-widest bg-muted/50 border-none rounded-2xl" value={loginCode} onChange={e => setLoginCode(e.target.value.replace(/\D/g, ''))} required autoFocus />
-              <Button type="submit" className="w-full h-16 rounded-2xl font-black text-xl shadow-lg shadow-primary/20" disabled={isLoggingIn}>ENTRAR</Button>
+            <form onSubmit={handleKitchenLogin} className="space-y-6 py-6">
+              <Input 
+                type="password" 
+                placeholder="••••••" 
+                maxLength={6} 
+                className="text-center text-5xl h-24 font-mono tracking-[0.3em] bg-muted/50 border-none rounded-3xl shadow-inner focus-visible:ring-primary/40" 
+                value={loginCode} 
+                onChange={e => setLoginCode(e.target.value.replace(/\D/g, ''))} 
+                required 
+                autoFocus 
+              />
+              <Button type="submit" className="w-full h-20 rounded-3xl font-black text-2xl uppercase tracking-widest shadow-xl shadow-primary/20 transition-all hover:scale-[1.02] active:scale-95" disabled={isLoggingIn}>
+                {isLoggingIn ? <Loader2 className="animate-spin" /> : 'Entrar'}
+              </Button>
             </form>
           </DialogContent>
         </Dialog>
@@ -198,103 +212,123 @@ function KitchenContent() {
   }
 
   return (
-    <div className="p-4 md:p-6 lg:p-8 space-y-8 min-h-screen bg-background">
-      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-6 border-dashed">
-        <div className="flex items-center gap-4">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/20">
-            <ChefHat className="h-6 w-6" />
+    <div className="p-4 md:p-6 lg:p-10 space-y-10 min-h-screen bg-background relative">
+      <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 border-b-2 border-dashed border-muted pb-8">
+        <div className="flex items-center gap-6">
+          <div className="flex h-16 w-16 items-center justify-center rounded-[1.5rem] bg-primary text-primary-foreground shadow-2xl shadow-primary/20 rotate-3">
+            <ChefHat className="h-8 w-8 -rotate-3" />
           </div>
           <div>
-            <h1 className="text-2xl font-black md:text-3xl text-primary uppercase font-headline leading-none">Cozinha</h1>
-            <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">Gestão por Comanda</p>
+            <h1 className="text-3xl font-black md:text-5xl text-primary uppercase font-headline leading-none tracking-tighter">Cozinha</h1>
+            <div className="flex items-center gap-3 mt-2">
+              <Badge variant="outline" className="px-3 py-1 bg-primary/5 text-primary border-primary/20 font-black text-[10px] uppercase tracking-widest">Painel de Produção</Badge>
+              <span className="text-[10px] font-black uppercase text-muted-foreground tracking-widest flex items-center gap-1">
+                <Timer className="h-3 w-3" /> {new Date().toLocaleDateString('pt-BR')}
+              </span>
+            </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="bg-muted/30 p-1 rounded-2xl flex gap-1 border">
+        <div className="flex items-center gap-3">
+          <div className="bg-card/50 backdrop-blur-md p-1.5 rounded-[2rem] flex gap-2 border shadow-lg">
             <Button 
               variant={view === 'active' ? 'default' : 'ghost'} 
-              className="rounded-xl font-bold uppercase text-[10px] h-10 px-6"
+              className={cn(
+                "rounded-[1.5rem] font-black uppercase text-[10px] h-12 px-8 tracking-widest transition-all",
+                view === 'active' ? "shadow-lg shadow-primary/20" : "text-muted-foreground"
+              )}
               onClick={() => setView('active')}
             >
               Ativos ({productionOrders.length})
             </Button>
             <Button 
               variant={view === 'completed' ? 'default' : 'ghost'} 
-              className="rounded-xl font-bold uppercase text-[10px] h-10 px-6"
+              className={cn(
+                "rounded-[1.5rem] font-black uppercase text-[10px] h-12 px-8 tracking-widest transition-all",
+                view === 'completed' ? "shadow-lg shadow-primary/20" : "text-muted-foreground"
+              )}
               onClick={() => setView('completed')}
             >
-              <History className="h-4 w-4 mr-2" /> Concluídos ({finishedOrders.length})
+              <History className="h-4 w-4 mr-2" /> Histórico ({finishedOrders.length})
             </Button>
           </div>
-          <Button variant="outline" size="icon" className="rounded-xl h-11 w-11 border-primary/20" onClick={() => setSoundEnabled(!soundEnabled)}>
-            {soundEnabled ? <Volume2 className="h-5 w-5" /> : <VolumeX className="text-destructive h-5 w-5" />}
+          <Button variant="outline" size="icon" className="rounded-2xl h-12 w-12 border-primary/20 bg-card hover:bg-primary/5" onClick={() => setSoundEnabled(!soundEnabled)}>
+            {soundEnabled ? <Volume2 className="h-5 w-5 text-primary" /> : <VolumeX className="text-destructive h-5 w-5" />}
           </Button>
         </div>
       </header>
 
       {view === 'active' ? (
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {productionOrders.map(order => {
             const hasPending = order.items.some(i => i.status === 'pending');
 
             return (
-              <Card key={order.id} className="rounded-[2rem] border-2 border-primary/10 shadow-xl bg-card overflow-hidden transition-all duration-300 hover:border-primary/30 flex flex-col h-fit">
-                <CardHeader className="flex flex-row items-center justify-between border-b border-dashed bg-muted/20 p-6">
+              <Card key={order.id} className="rounded-[3rem] border-none shadow-2xl bg-card overflow-hidden transition-all duration-300 hover:shadow-primary/5 hover:translate-y-[-4px] flex flex-col h-fit group">
+                <CardHeader className="flex flex-row items-center justify-between border-b border-dashed bg-muted/10 p-8">
                   <div>
-                    <CardTitle className="text-3xl font-black font-headline tracking-tighter">#{order.tableNumber}</CardTitle>
-                    <div className="flex flex-col gap-1 mt-1">
-                      <div className="flex items-center gap-1.5">
-                        <Clock className="h-3 w-3 text-muted-foreground" />
-                        <span className="text-[10px] font-black uppercase text-muted-foreground">{formatTime(order.createdAt)}</span>
+                    <CardTitle className="text-6xl font-black font-headline tracking-tighter group-hover:scale-110 transition-transform origin-left">#{order.tableNumber}</CardTitle>
+                    <div className="flex flex-col gap-1.5 mt-3">
+                      <div className="flex items-center gap-2">
+                        <Clock className="h-3.5 w-3.5 text-muted-foreground" />
+                        <span className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">{formatTime(order.createdAt)}</span>
                       </div>
-                      <div className="flex items-center gap-1.5">
-                        <UserIcon className="h-3 w-3 text-primary" />
-                        <span className="text-[10px] font-black uppercase text-primary">{order.waiterName || 'Sem Atendente'}</span>
+                      <div className="flex items-center gap-2">
+                        <UserIcon className="h-3.5 w-3.5 text-primary" />
+                        <span className="text-[10px] font-black uppercase text-primary tracking-widest truncate max-w-[120px]">{order.waiterName || 'Sem Atendente'}</span>
                       </div>
                     </div>
                   </div>
-                  <Button variant="ghost" size="icon" className="h-10 w-10 rounded-xl hover:bg-primary/10 hover:text-primary" onClick={() => handlePrint(order)}>
-                    <Printer className="h-5 w-5" />
-                  </Button>
+                  <div className="flex flex-col items-end gap-2">
+                    <Button variant="ghost" size="icon" className="h-12 w-12 rounded-2xl bg-background shadow-inner hover:bg-primary/10 hover:text-primary" onClick={() => handlePrint(order)}>
+                      <Printer className="h-6 w-6" />
+                    </Button>
+                    <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 text-[9px] font-bold py-1">
+                      {order.items.length} ITENS
+                    </Badge>
+                  </div>
                 </CardHeader>
                 <CardContent className="p-0">
-                  <div className="divide-y divide-dashed px-6 py-4 space-y-3">
+                  <div className="divide-y divide-dashed divide-muted px-8 py-6 space-y-4">
                     {order.items.filter(i => i.status === 'pending' || i.status === 'preparing').map(item => (
-                      <div key={item.id} className="flex flex-col gap-1">
+                      <div key={item.id} className="flex flex-col gap-2 pt-4 first:pt-0 border-none">
                         <div className="flex items-start justify-between gap-4">
-                          <p className="font-black text-lg leading-tight uppercase">
-                            <span className="text-primary mr-2">{item.quantity}x</span>
-                            {item.productName}
-                          </p>
+                          <div className="flex items-start gap-4">
+                            <span className="text-4xl font-black text-primary leading-none">{item.quantity}x</span>
+                            <p className="font-black text-2xl leading-[1.1] uppercase tracking-tighter flex-1">
+                              {item.productName}
+                            </p>
+                          </div>
                           <div className={cn(
-                            "h-2 w-2 rounded-full mt-2",
-                            item.status === 'preparing' ? 'bg-amber-500 animate-pulse' : 'bg-muted-foreground'
+                            "h-3 w-3 rounded-full mt-2 ring-4",
+                            item.status === 'preparing' ? 'bg-amber-500 animate-pulse ring-amber-500/20' : 'bg-muted-foreground/30 ring-transparent'
                           )} />
                         </div>
                         {item.observation && (
-                          <p className="text-[10px] font-bold text-amber-600 uppercase italic">
-                            {item.observation}
-                          </p>
+                          <div className="mt-1 p-3 bg-amber-500/10 rounded-2xl border-l-4 border-amber-500">
+                             <p className="text-[11px] font-black text-amber-600 uppercase italic flex items-center gap-2">
+                               <Zap className="h-3 w-3 fill-amber-500" /> {item.observation}
+                             </p>
+                          </div>
                         )}
                       </div>
                     ))}
                   </div>
-                  <div className="p-6 pt-0">
+                  <div className="p-8 pt-0">
                     <Button 
                       className={cn(
-                        "w-full h-16 rounded-2xl font-black uppercase text-sm tracking-widest shadow-xl transition-all active:scale-95 gap-3",
+                        "w-full h-20 rounded-[2rem] font-black uppercase text-sm tracking-[0.2em] shadow-2xl transition-all active:scale-95 gap-4",
                         hasPending ? "bg-primary text-primary-foreground shadow-primary/20" : "bg-emerald-500 text-white hover:bg-emerald-600 shadow-emerald-500/20"
                       )}
                       onClick={() => handleOrderAction(order)}
                     >
                       {hasPending ? (
                         <>
-                          <Play className="h-5 w-5" /> Iniciar Preparo
+                          <Play className="h-6 w-6 fill-current" /> Iniciar Preparo
                         </>
                       ) : (
                         <>
-                          <CheckCircle2 className="h-5 w-5" /> Marcar Tudo Pronto
+                          <CheckCircle2 className="h-6 w-6" /> Marcar Pronto
                         </>
                       )}
                     </Button>
@@ -304,55 +338,58 @@ function KitchenContent() {
             )
           })}
           {productionOrders.length === 0 && !loadingOrders && (
-            <div className="col-span-full h-[60vh] flex flex-col items-center justify-center gap-6 opacity-20">
-              <UtensilsCrossed className="h-32 w-32" />
-              <div className="text-center">
-                <p className="text-3xl font-black uppercase font-headline tracking-tighter">Cozinha Limpa!</p>
-                <p className="text-xs font-bold uppercase tracking-[0.3em] mt-2">Aguardando novos pedidos...</p>
+            <div className="col-span-full h-[60vh] flex flex-col items-center justify-center gap-8 opacity-20 text-center px-10">
+              <div className="h-40 w-40 rounded-[3rem] bg-muted flex items-center justify-center">
+                <UtensilsCrossed className="h-20 w-20" />
+              </div>
+              <div className="space-y-4">
+                <p className="text-5xl font-black uppercase font-headline tracking-tighter">Cozinha em Dia!</p>
+                <p className="text-xs font-bold uppercase tracking-[0.4em]">Sintonizando com o salão...</p>
               </div>
             </div>
           )}
         </div>
       ) : (
-        <div className="space-y-6 animate-in fade-in duration-500">
-           <div className="flex items-center gap-2 mb-4">
-              <History className="h-5 w-5 text-primary" />
-              <h2 className="text-lg font-black uppercase tracking-tight font-headline">Histórico de Hoje</h2>
+        <div className="space-y-8 animate-in fade-in duration-500">
+           <div className="flex items-center gap-3 bg-muted/20 p-6 rounded-[2.5rem] border border-dashed">
+              <History className="h-6 w-6 text-primary" />
+              <h2 className="text-xl font-black uppercase tracking-widest font-headline">Histórico de Hoje</h2>
            </div>
            
-           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
              {finishedOrders.map(order => (
                <Card key={order.id} className={cn(
-                 "rounded-2xl border-none bg-muted/20 opacity-90 hover:opacity-100 transition-opacity",
-                 order.status === 'closed' && "bg-emerald-500/5"
+                 "rounded-[2.5rem] border-none bg-card/60 hover:bg-card transition-all shadow-sm overflow-hidden",
+                 order.status === 'closed' && "ring-2 ring-emerald-500/20"
                )}>
-                 <CardHeader className="p-4 border-b flex flex-row items-center justify-between">
-                   <div className="flex items-center gap-3">
-                      <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-black text-sm">#{order.tableNumber}</div>
+                 <CardHeader className="p-6 border-b border-dashed flex flex-row items-center justify-between">
+                   <div className="flex items-center gap-4">
+                      <div className="h-12 w-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center font-black text-xl shadow-inner">#{order.tableNumber}</div>
                       <div className="flex flex-col">
-                        <span className="text-[10px] font-black uppercase text-muted-foreground">{formatTime(order.updatedAt || order.createdAt)}</span>
-                        <span className="text-[10px] font-black uppercase text-primary/70">{order.waiterName || 'Sem Atendente'}</span>
+                        <span className="text-[11px] font-black uppercase text-muted-foreground">{formatTime(order.updatedAt || order.createdAt)}</span>
+                        <span className="text-[10px] font-black uppercase text-primary/60 tracking-widest">{order.waiterName || 'Sem Atendente'}</span>
                       </div>
                    </div>
                    <div className="flex items-center gap-2">
-                    {order.status === 'closed' && (
-                      <Badge variant="default" className="text-[8px] font-black uppercase bg-emerald-500 text-white border-none">
-                        <PackageCheck className="h-2.5 w-2.5 mr-1" /> Entregue
+                    {order.status === 'closed' ? (
+                      <Badge variant="default" className="text-[8px] font-black uppercase bg-emerald-500 text-white border-none px-2 py-1">
+                        <PackageCheck className="h-2.5 w-2.5 mr-1" /> Pago
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="text-[8px] font-black uppercase border-emerald-500/30 text-emerald-500 bg-emerald-500/5 px-2 py-1">
+                        Finalizado
                       </Badge>
                     )}
-                    <Badge variant="outline" className="text-[8px] font-black uppercase border-primary/30 text-primary bg-primary/5">
-                      Pronto
-                    </Badge>
                    </div>
                  </CardHeader>
-                 <CardContent className="p-4">
-                    <ul className="space-y-2">
+                 <CardContent className="p-6">
+                    <ul className="space-y-3">
                       {order.items.map(item => (
-                        <li key={item.id} className="flex justify-between items-center text-[11px] font-bold uppercase">
-                          <span className="text-muted-foreground leading-tight">
-                            <span className="text-primary font-black mr-1">{item.quantity}x</span> {item.productName}
+                        <li key={item.id} className="flex justify-between items-center text-xs font-bold uppercase">
+                          <span className="text-muted-foreground leading-tight flex items-center">
+                            <span className="text-primary font-black mr-2 text-sm">{item.quantity}x</span> {item.productName}
                           </span>
-                          <CheckCircle2 className="h-3 w-3 text-emerald-500 shrink-0 ml-2" />
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0 ml-2" />
                         </li>
                       ))}
                     </ul>
@@ -360,8 +397,8 @@ function KitchenContent() {
                </Card>
              ))}
              {finishedOrders.length === 0 && !loadingOrders && (
-               <div className="col-span-full py-20 text-center opacity-30 border-2 border-dashed rounded-[3rem]">
-                  <p className="text-xs font-black uppercase tracking-widest italic">Nenhum pedido concluído hoje.</p>
+               <div className="col-span-full py-32 text-center opacity-30 border-4 border-dashed rounded-[4rem] bg-muted/5">
+                  <p className="text-sm font-black uppercase tracking-[0.3em] italic">Nenhum pedido finalizado hoje.</p>
                </div>
              )}
            </div>
@@ -372,48 +409,57 @@ function KitchenContent() {
       {printingOrder && (
         <div id="kitchen-receipt-print" className="kitchen-print-container">
            <div className="p-2 font-mono text-black bg-white">
-              <div className="text-center border-b-2 border-black pb-2 mb-2">
-                <p className="text-[10px] font-bold uppercase tracking-widest opacity-70">Comanda Cozinha</p>
-                <p className="text-6xl font-black leading-none my-1">#{printingOrder.tableNumber}</p>
-                <div className="h-1 bg-black w-full my-1"></div>
+              <div className="text-center border-b-2 border-black pb-4 mb-4">
+                <p className="text-[12px] font-black uppercase tracking-[0.3em] opacity-50 mb-2">Comanda Cozinha</p>
+                <p className="text-8xl font-black leading-none my-1">#{printingOrder.tableNumber}</p>
+                <div className="h-2 bg-black w-full my-2"></div>
               </div>
               
-              <div className="grid grid-cols-2 gap-2 text-[9px] font-bold uppercase mb-3 border-b border-black pb-2">
+              <div className="grid grid-cols-2 gap-2 text-[10px] font-black uppercase mb-4 border-b-2 border-black pb-4">
                 <div className="flex flex-col">
-                  <span className="opacity-60 text-[7px]">Garçom</span>
-                  <span className="truncate">{printingOrder.waiterName || '-'}</span>
+                  <span className="opacity-60 text-[8px]">Atendente</span>
+                  <span className="truncate text-sm">{printingOrder.waiterName || '-'}</span>
                 </div>
                 <div className="flex flex-col items-end">
-                  <span className="opacity-60 text-[7px]">Hora Pedido</span>
-                  <span>{formatTime(printingOrder.createdAt)}</span>
+                  <span className="opacity-60 text-[8px]">Hora do Pedido</span>
+                  <span className="text-sm">{formatTime(printingOrder.createdAt)}</span>
                 </div>
               </div>
 
-              <div className="space-y-4">
+              <div className="space-y-6">
                 {printingOrder.items.map((item, idx) => (
-                  <div key={item.id} className={cn("pb-3", idx !== printingOrder.items.length - 1 && "border-b border-dashed border-black/30")}>
-                    <div className="flex items-start gap-3">
-                      <span className="text-4xl font-black leading-none">{item.quantity}x</span>
-                      <span className="text-2xl font-black uppercase leading-tight flex-1">{item.productName}</span>
+                  <div key={item.id} className={cn("pb-4", idx !== printingOrder.items.length - 1 && "border-b border-dashed border-black/40")}>
+                    <div className="flex items-start gap-4">
+                      <span className="text-6xl font-black leading-none">{item.quantity}x</span>
+                      <span className="text-3xl font-black uppercase leading-tight flex-1">{item.productName}</span>
                     </div>
                     {item.observation && (
-                      <div className="mt-1 ml-1 pl-2 border-l-4 border-black italic">
-                        <span className="text-xs font-black uppercase">Obs: </span>
-                        <span className="text-sm font-bold uppercase">{item.observation}</span>
+                      <div className="mt-3 p-3 bg-black text-white rounded-lg">
+                        <span className="text-[10px] font-black uppercase tracking-widest block mb-1">OBSERVAÇÃO:</span>
+                        <span className="text-xl font-black uppercase leading-tight">{item.observation}</span>
                       </div>
                     )}
                   </div>
                 ))}
               </div>
 
-              <div className="text-center border-t-2 border-black pt-2 mt-4">
-                <p className="text-[8px] font-black uppercase tracking-[0.2em] opacity-50">--- Mesa Direta ---</p>
+              <div className="text-center border-t-2 border-black pt-4 mt-8 opacity-40">
+                <p className="text-[9px] font-black uppercase tracking-[0.4em]">MesaDireta Systems</p>
               </div>
            </div>
         </div>
       )}
 
       <style jsx global>{`
+        @keyframes blob {
+          0% { transform: translate(0px, 0px) scale(1); }
+          33% { transform: translate(30px, -50px) scale(1.1); }
+          66% { transform: translate(-20px, 20px) scale(0.9); }
+          100% { transform: translate(0px, 0px) scale(1); }
+        }
+        .animation-delay-2000 { animation-delay: 2s; }
+        .animate-blob { animation: blob 7s infinite; }
+
         .kitchen-print-container {
           display: none;
         }
@@ -432,18 +478,17 @@ function KitchenContent() {
             left: 0 !important; 
             width: 72mm !important; 
             margin: 0 !important; 
-            padding: 2mm !important; 
+            padding: 4mm !important; 
             border: none !important; 
             background: white !important; 
             color: black !important; 
             font-family: 'Courier New', Courier, monospace !important;
             z-index: 9999 !important;
           }
-          .text-6xl { font-size: 48px !important; }
-          .text-4xl { font-size: 32px !important; }
-          .text-2xl { font-size: 20px !important; }
-          .text-sm { font-size: 14px !important; }
-          .text-xs { font-size: 12px !important; }
+          .text-8xl { font-size: 80px !important; }
+          .text-6xl { font-size: 56px !important; }
+          .text-3xl { font-size: 28px !important; }
+          .text-xl { font-size: 18px !important; }
         }
       `}</style>
     </div>
