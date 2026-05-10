@@ -17,11 +17,12 @@ import {
   CheckCircle2,
   Clock,
   ChevronLeft,
-  X
+  X,
+  Play
 } from "lucide-react";
 import { Order, User as AppUser, OrderStatus, OrderItem } from "@/lib/types";
-import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase, useAuth } from '@/firebase';
-import { doc, updateDoc, query, collection, where, addDoc, orderBy, limit } from 'firebase/firestore';
+import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
+import { doc, updateDoc, query, collection, where, addDoc, orderBy, limit, writeBatch } from 'firebase/firestore';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -57,8 +58,7 @@ function KitchenContent() {
   
   const { data: profile, loading: loadingProfile } = useDoc<AppUser>(userDocRef);
 
-  // Pedidos Ativos (Cozinha trabalha neles)
-  // Removido orderBy para evitar erro de índice composto no Firestore
+  // Pedidos Ativos
   const activeOrdersQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
     return query(
@@ -70,7 +70,7 @@ function KitchenContent() {
 
   const { data: activeOrdersRaw, loading: loadingActive } = useCollection<Order>(activeOrdersQuery);
 
-  // Pedidos Concluídos Recentemente (últimas 4 horas)
+  // Pedidos Concluídos Recentemente
   const completedOrdersQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
     const fourHoursAgo = Date.now() - (4 * 60 * 60 * 1000);
@@ -83,17 +83,17 @@ function KitchenContent() {
 
   const { data: completedOrdersRaw, loading: loadingCompleted } = useCollection<Order>(completedOrdersQuery);
 
-  // Filtra e ordena ordens de produção no cliente
+  // Filtra e ordena ordens de produção
   const productionOrders = useMemo(() => {
     if (!activeOrdersRaw) return [];
     return activeOrdersRaw
       .filter(order => 
         order.items.some(item => item.status === 'pending' || item.status === 'preparing')
       )
-      .sort((a, b) => a.createdAt - b.createdAt); // Mais antigos primeiro (prioridade)
+      .sort((a, b) => a.createdAt - b.createdAt);
   }, [activeOrdersRaw]);
 
-  // Filtra e ordena ordens concluídas no cliente
+  // Filtra e ordena ordens concluídas
   const finishedOrders = useMemo(() => {
     if (!completedOrdersRaw) return [];
     return completedOrdersRaw
@@ -101,7 +101,7 @@ function KitchenContent() {
         order.items.every(item => item.status === 'ready' || item.status === 'delivered') ||
         order.status === 'closed'
       )
-      .sort((a, b) => b.updatedAt - a.updatedAt); // Mais recentes primeiro
+      .sort((a, b) => b.updatedAt - a.updatedAt);
   }, [completedOrdersRaw]);
 
   const handleKitchenLogin = async (e: React.FormEvent) => {
@@ -117,18 +117,31 @@ function KitchenContent() {
     }
   };
 
-  const handleStatusChange = async (orderId: string, itemId: string, nextStatus: OrderStatus) => {
-    if (!db || !activeOrdersRaw) return;
-    const order = activeOrdersRaw.find(o => o.id === orderId);
-    if (!order) return;
-    const updatedItems = order.items.map(item => item.id === itemId ? { ...item, status: nextStatus } : item);
-    const orderRef = doc(db, 'orders', orderId);
+  const handleOrderAction = async (order: Order) => {
+    if (!db) return;
+    
+    // Determina se vamos iniciar preparo ou finalizar todos
+    const hasPending = order.items.some(i => i.status === 'pending');
+    const nextStatus: OrderStatus = hasPending ? 'preparing' : 'ready';
+    
+    const updatedItems = order.items.map(item => {
+      if (hasPending) {
+        // Se tem pendentes, move os pendentes para preparando
+        return item.status === 'pending' ? { ...item, status: nextStatus } : item;
+      } else {
+        // Se não tem pendentes, move o que está preparando para pronto
+        return item.status === 'preparing' ? { ...item, status: nextStatus } : item;
+      }
+    });
+
+    const orderRef = doc(db, 'orders', order.id);
+    const now = Date.now();
     
     try {
-      await updateDoc(orderRef, { items: updatedItems, updatedAt: Date.now() });
+      await updateDoc(orderRef, { items: updatedItems, updatedAt: now });
       
       if (nextStatus === 'ready') {
-        const readyItem = order.items.find(i => i.id === itemId);
+        // Notifica o garçom que o pedido está pronto
         await addDoc(collection(db, 'notifications'), {
           companyId: order.companyId,
           type: 'order_ready',
@@ -136,11 +149,14 @@ function KitchenContent() {
           targetUserId: order.waiterId,
           tableNumber: order.tableNumber,
           tableId: order.tableId,
-          orderId: orderId,
-          message: `✅ ${readyItem?.productName} da Mesa ${order.tableNumber} está pronto!`,
+          orderId: order.id,
+          message: `✅ Pedido da Mesa ${order.tableNumber} está pronto para entrega!`,
           read: false,
-          createdAt: Date.now(),
+          createdAt: now,
         });
+        toast({ title: `Mesa #${order.tableNumber} pronta!` });
+      } else {
+        toast({ title: `Preparando Mesa #${order.tableNumber}...` });
       }
     } catch (error) {
       errorEmitter.emit('permission-error', new FirestorePermissionError({
@@ -190,7 +206,7 @@ function KitchenContent() {
           </div>
           <div>
             <h1 className="text-2xl font-black md:text-3xl text-primary uppercase font-headline leading-none">Cozinha</h1>
-            <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">Gerenciamento de Fluxo de Preparo</p>
+            <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">Gestão por Comanda</p>
           </div>
         </div>
 
@@ -219,62 +235,69 @@ function KitchenContent() {
 
       {view === 'active' ? (
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {productionOrders.map(order => (
-            <Card key={order.id} className="rounded-[2rem] border-2 border-primary/10 shadow-xl bg-card overflow-hidden transition-all duration-300 hover:border-primary/30 flex flex-col h-fit">
-              <CardHeader className="flex flex-row items-center justify-between border-b border-dashed bg-muted/20 p-6">
-                <div>
-                  <CardTitle className="text-3xl font-black font-headline tracking-tighter">#{order.tableNumber}</CardTitle>
-                  <div className="flex items-center gap-1.5 mt-1">
-                    <Clock className="h-3 w-3 text-muted-foreground" />
-                    <span className="text-[10px] font-black uppercase text-muted-foreground">{formatTime(order.createdAt)}</span>
+          {productionOrders.map(order => {
+            const hasPending = order.items.some(i => i.status === 'pending');
+            const onlyPreparing = !hasPending && order.items.some(i => i.status === 'preparing');
+
+            return (
+              <Card key={order.id} className="rounded-[2rem] border-2 border-primary/10 shadow-xl bg-card overflow-hidden transition-all duration-300 hover:border-primary/30 flex flex-col h-fit">
+                <CardHeader className="flex flex-row items-center justify-between border-b border-dashed bg-muted/20 p-6">
+                  <div>
+                    <CardTitle className="text-3xl font-black font-headline tracking-tighter">#{order.tableNumber}</CardTitle>
+                    <div className="flex items-center gap-1.5 mt-1">
+                      <Clock className="h-3 w-3 text-muted-foreground" />
+                      <span className="text-[10px] font-black uppercase text-muted-foreground">{formatTime(order.createdAt)}</span>
+                    </div>
                   </div>
-                </div>
-                <Button variant="ghost" size="icon" className="h-10 w-10 rounded-xl hover:bg-primary/10 hover:text-primary" onClick={() => handlePrint(order)}>
-                  <Printer className="h-5 w-5" />
-                </Button>
-              </CardHeader>
-              <CardContent className="p-0">
-                <div className="divide-y divide-dashed">
-                  {order.items.filter(i => i.status === 'pending' || i.status === 'preparing').map(item => (
-                    <div key={item.id} className="p-6 space-y-4">
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="min-w-0">
-                          <p className="font-black text-xl leading-tight uppercase">
+                  <Button variant="ghost" size="icon" className="h-10 w-10 rounded-xl hover:bg-primary/10 hover:text-primary" onClick={() => handlePrint(order)}>
+                    <Printer className="h-5 w-5" />
+                  </Button>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <div className="divide-y divide-dashed px-6 py-4 space-y-3">
+                    {order.items.filter(i => i.status === 'pending' || i.status === 'preparing').map(item => (
+                      <div key={item.id} className="flex flex-col gap-1">
+                        <div className="flex items-start justify-between gap-4">
+                          <p className="font-black text-lg leading-tight uppercase">
                             <span className="text-primary mr-2">{item.quantity}x</span>
                             {item.productName}
                           </p>
-                          {item.observation && (
-                            <div className="mt-2 bg-amber-500/10 border border-amber-500/20 rounded-lg p-2 flex items-start gap-2">
-                              <X className="h-3 w-3 text-amber-500 mt-0.5 shrink-0" />
-                              <span className="text-[10px] font-bold text-amber-600 uppercase italic">{item.observation}</span>
-                            </div>
-                          )}
+                          <div className={cn(
+                            "h-2 w-2 rounded-full mt-2",
+                            item.status === 'preparing' ? 'bg-amber-500 animate-pulse' : 'bg-muted-foreground'
+                          )} />
                         </div>
-                        <Badge variant={item.status === 'preparing' ? 'default' : 'outline'} className={cn(
-                          "uppercase text-[9px] font-black tracking-widest px-2",
-                          item.status === 'preparing' ? 'bg-amber-500 text-white' : 'text-muted-foreground'
-                        )}>
-                          {item.status === 'preparing' ? 'No Fogo' : 'Aguardando'}
-                        </Badge>
-                      </div>
-                      <div className="grid grid-cols-1 gap-2">
-                        {item.status === 'pending' && (
-                          <Button className="h-12 w-full rounded-xl font-black uppercase text-xs tracking-widest shadow-lg shadow-primary/10" onClick={() => handleStatusChange(order.id, item.id, 'preparing')}>
-                            Iniciar Preparo
-                          </Button>
-                        )}
-                        {item.status === 'preparing' && (
-                          <Button className="h-12 w-full rounded-xl bg-emerald-500 hover:bg-emerald-600 font-black uppercase text-xs tracking-widest text-white shadow-lg shadow-emerald-500/10" onClick={() => handleStatusChange(order.id, item.id, 'ready')}>
-                            <CheckCircle2 className="h-4 w-4 mr-2" /> Pronto
-                          </Button>
+                        {item.observation && (
+                          <p className="text-[10px] font-bold text-amber-600 uppercase italic">
+                            {item.observation}
+                          </p>
                         )}
                       </div>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+                    ))}
+                  </div>
+                  <div className="p-6 pt-0">
+                    <Button 
+                      className={cn(
+                        "w-full h-16 rounded-2xl font-black uppercase text-sm tracking-widest shadow-xl transition-all active:scale-95 gap-3",
+                        hasPending ? "bg-primary text-primary-foreground shadow-primary/20" : "bg-emerald-500 text-white hover:bg-emerald-600 shadow-emerald-500/20"
+                      )}
+                      onClick={() => handleOrderAction(order)}
+                    >
+                      {hasPending ? (
+                        <>
+                          <Play className="h-5 w-5" /> Iniciar Preparo
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="h-5 w-5" /> Marcar Tudo Pronto
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )
+          })}
           {productionOrders.length === 0 && !loadingActive && (
             <div className="col-span-full h-[60vh] flex flex-col items-center justify-center gap-6 opacity-20">
               <UtensilsCrossed className="h-32 w-32" />
@@ -323,7 +346,7 @@ function KitchenContent() {
         </div>
       )}
 
-      {/* Recibo de Impressão (Oculto na tela) */}
+      {/* Recibo de Impressão */}
       {printingOrder && (
         <div id="kitchen-receipt-print" className="hidden">
            <div className="p-6 font-mono text-black bg-white space-y-6">
@@ -357,34 +380,14 @@ function KitchenContent() {
 
       <style jsx global>{`
         @media print {
-          @page {
-            margin: 0;
-            size: auto;
-          }
-          body {
-            background-color: white !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            color: black !important;
-          }
-          body * { 
-            visibility: hidden !important; 
-          }
-          #kitchen-receipt-print, #kitchen-receipt-print * { 
-            visibility: visible !important; 
-          }
+          @page { margin: 0; size: auto; }
+          body { background-color: white !important; margin: 0 !important; padding: 0 !important; color: black !important; }
+          body * { visibility: hidden !important; }
+          #kitchen-receipt-print, #kitchen-receipt-print * { visibility: visible !important; }
           #kitchen-receipt-print { 
-            position: absolute !important; 
-            top: 0 !important; 
-            left: 0 !important; 
-            width: 72mm !important; 
-            margin: 0 !important; 
-            padding: 4mm !important; 
-            border: none !important; 
-            background: white !important; 
-            color: black !important; 
-            font-family: 'Courier New', Courier, monospace !important;
-            box-shadow: none !important;
+            position: absolute !important; top: 0 !important; left: 0 !important; width: 72mm !important; 
+            margin: 0 !important; padding: 4mm !important; border: none !important; 
+            background: white !important; color: black !important; font-family: 'Courier New', Courier, monospace !important;
           }
           .text-5xl { font-size: 32px !important; }
           .text-4xl { font-size: 26px !important; }
