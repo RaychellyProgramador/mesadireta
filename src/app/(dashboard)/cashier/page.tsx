@@ -402,26 +402,34 @@ export default function CashierPage() {
 
           <div className="flex-1 overflow-hidden flex flex-col gap-4 py-4">
             <div className="flex-1 min-h-0 flex flex-col">
-              <h3 className="text-[10px] font-black uppercase text-muted-foreground mb-2 flex items-center gap-2">
-                <ShoppingCart className="h-3 w-3" /> Consumo Atual
+              <h3 className="text-[10px] font-black uppercase text-muted-foreground mb-2 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <ShoppingCart className="h-3 w-3" /> Consumo Atual
+                </div>
+                <Badge variant="outline" className="text-[9px] border-muted-foreground/30 px-1.5 h-4">
+                  {currentOrder?.items.reduce((acc, i) => acc + i.quantity, 0)} ITENS
+                </Badge>
               </h3>
               <ScrollArea className="flex-1 pr-4 border rounded-xl bg-muted/20">
-                <div className="p-4 space-y-4">
+                <div className="p-4 space-y-2">
                   {currentOrder?.items.map((item, idx) => (
-                    <div key={idx} className="flex justify-between items-center text-sm animate-in fade-in group/item">
+                    <div key={idx} className="flex justify-between items-center py-2 border-b border-white/5 last:border-0 animate-in fade-in group/item">
                       <div className="flex flex-col">
-                        <span className="font-black">{item.quantity}x {item.productName}</span>
-                        <span className="text-[10px] text-muted-foreground uppercase font-bold">R$ {item.price.toFixed(2)} /unid.</span>
+                        <div className="flex items-center gap-2">
+                          <span className="bg-primary/10 text-primary text-[10px] px-1.5 py-0.5 rounded font-black">{item.quantity}x</span>
+                          <span className="font-black text-sm">{item.productName}</span>
+                        </div>
+                        <span className="text-[9px] text-muted-foreground uppercase font-bold ml-1">Valor unitário: R$ {item.price.toFixed(2)}</span>
                       </div>
                       <div className="flex items-center gap-3">
-                        <span className="font-black">R$ {(item.quantity * item.price).toFixed(2)}</span>
+                        <span className="font-black text-sm">R$ {(item.quantity * item.price).toFixed(2)}</span>
                         <Button 
                           variant="ghost" 
                           size="icon" 
-                          className="h-8 w-8 text-destructive opacity-0 group-hover/item:opacity-100 transition-opacity"
+                          className="h-7 w-7 text-destructive/60 hover:text-destructive hover:bg-destructive/10 transition-all"
                           onClick={() => handleRemoveItemFromOrder(item.id)}
                         >
-                          <Trash2 className="h-4 w-4" />
+                          <Trash2 className="h-3.5 w-3.5" />
                         </Button>
                       </div>
                     </div>
