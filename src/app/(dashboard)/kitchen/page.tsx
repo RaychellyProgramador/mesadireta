@@ -60,7 +60,7 @@ function KitchenContent() {
   
   const { data: profile, loading: loadingProfile } = useDoc<AppUser>(userDocRef);
 
-  // Consulta Geral de Pedidos (Removido range filter para evitar erro de índice ausente)
+  // Consulta Geral de Pedidos
   const ordersQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
     return query(
@@ -91,12 +91,16 @@ function KitchenContent() {
 
     return allOrders
       .filter(order => {
-        // Pedidos de hoje
+        // Pedidos de hoje ou que foram atualizados hoje
         const isToday = (order.updatedAt || 0) >= startTs || (order.createdAt || 0) >= startTs;
         if (!isToday) return false;
 
-        // É concluído se todos os itens estão prontos/entregues OU o pedido foi fechado
-        const allItemsReady = order.items.every(item => item.status === 'ready' || item.status === 'delivered');
+        // É concluído para a cozinha se:
+        // 1. Todos os itens estão prontos ou entregues (ou cancelados)
+        // 2. Ou o pedido já foi fechado pelo caixa
+        const allItemsReady = order.items.length > 0 && order.items.every(item => 
+          item.status === 'ready' || item.status === 'delivered' || item.status === 'cancelled'
+        );
         const isClosed = order.status === 'closed';
 
         return allItemsReady || isClosed;
@@ -220,7 +224,7 @@ function KitchenContent() {
               className="rounded-xl font-bold uppercase text-[10px] h-10 px-6"
               onClick={() => setView('completed')}
             >
-              <History className="h-4 w-4 mr-2" /> Concluídos
+              <History className="h-4 w-4 mr-2" /> Concluídos ({finishedOrders.length})
             </Button>
           </div>
           <Button variant="outline" size="icon" className="rounded-xl h-11 w-11 border-primary/20" onClick={() => setSoundEnabled(!soundEnabled)}>
