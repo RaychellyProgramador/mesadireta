@@ -1,33 +1,27 @@
 "use client"
 
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { 
   DollarSign, 
   Receipt, 
-  TrendingUp, 
   Loader2, 
   CheckCircle2, 
-  Save,
-  Bell,
-  Wallet,
-  X,
-  Plus,
-  ShoppingCart,
-  Trash2,
-  User as UserIcon,
-  Clock,
-  CreditCard,
-  Banknote,
-  ArrowLeft,
-  QrCode,
-  Copy,
-  Check,
-  SmartphoneNfc,
-  Calculator
+  X, 
+  Plus, 
+  Trash2, 
+  User as UserIcon, 
+  Clock, 
+  CreditCard, 
+  Banknote, 
+  QrCode, 
+  Copy, 
+  Check, 
+  SmartphoneNfc, 
+  Calculator 
 } from "lucide-react";
 import { User, Order, OrderItem, Company } from '@/lib/types';
 import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
