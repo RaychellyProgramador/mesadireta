@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Users, UserPlus, Loader2, Search, Link as LinkIcon, Copy, Check, Save } from "lucide-react";
+import { Users, UserPlus, Loader2, Search, Link as LinkIcon, QrCode, Copy, Check, Save, Download } from "lucide-react";
 import { useUser, useFirestore, useCollection, useDoc, useMemoFirebase } from '@/firebase';
 import { collection, doc, query, where, addDoc } from 'firebase/firestore';
 import { User, Role } from '@/lib/types';
@@ -46,6 +46,8 @@ export default function StaffManagementPage() {
   const { toast } = useToast();
   const [searchTerm, setSearchTerm] = useState('');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isQrDialogOpen, setIsQrDialogOpen] = useState(false);
+  const [selectedUserForQr, setSelectedUserForQr] = useState<User | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Form states
@@ -99,21 +101,29 @@ export default function StaffManagementPage() {
       .finally(() => setIsSubmitting(false));
   };
 
-  const copyAccessLink = (member: User) => {
-    if (typeof window === 'undefined') return;
+  const getAccessUrl = (member: User) => {
+    if (typeof window === 'undefined') return '';
     const baseUrl = window.location.origin;
     const path = member.role === 'kitchen' ? '/kitchen' : '/waiter';
     const params = new URLSearchParams({
       email: member.email,
       name: member.name
     });
-    const url = `${baseUrl}${path}?${params.toString()}`;
-    
+    return `${baseUrl}${path}?${params.toString()}`;
+  };
+
+  const copyAccessLink = (member: User) => {
+    const url = getAccessUrl(member);
     navigator.clipboard.writeText(url);
     toast({
       title: "Link Copiado!",
       description: `O link de acesso para ${member.name} está na área de transferência.`,
     });
+  };
+
+  const openQrModal = (member: User) => {
+    setSelectedUserForQr(member);
+    setIsQrDialogOpen(true);
   };
 
   return (
@@ -153,6 +163,7 @@ export default function StaffManagementPage() {
           </DialogContent>
         </Dialog>
       </header>
+
       <Card className="rounded-2xl border-border/50 shadow-sm overflow-hidden">
         <CardHeader className="pb-4 bg-muted/20">
           <div className="relative w-full md:max-w-sm">
@@ -191,15 +202,26 @@ export default function StaffManagementPage() {
                     </TableCell>
                     <TableCell className="text-right">
                       {(member.role === 'waiter' || member.role === 'kitchen') && (
-                        <Button 
-                          variant="ghost" 
-                          size="sm" 
-                          className="h-9 gap-2 rounded-lg hover:bg-primary/10 hover:text-primary"
-                          onClick={() => copyAccessLink(member)}
-                        >
-                          <LinkIcon className="h-4 w-4" />
-                          <span className="hidden lg:inline text-xs font-bold uppercase tracking-wider">Copiar Link</span>
-                        </Button>
+                        <div className="flex justify-end gap-2">
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-9 w-9 rounded-lg hover:bg-primary/10 hover:text-primary"
+                            onClick={() => openQrModal(member)}
+                            title="Gerar QR Code de Acesso"
+                          >
+                            <QrCode className="h-4 w-4" />
+                          </Button>
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            className="h-9 gap-2 rounded-lg hover:bg-primary/10 hover:text-primary"
+                            onClick={() => copyAccessLink(member)}
+                          >
+                            <LinkIcon className="h-4 w-4" />
+                            <span className="hidden lg:inline text-xs font-bold uppercase tracking-wider">Copiar Link</span>
+                          </Button>
+                        </div>
                       )}
                     </TableCell>
                   </TableRow>
@@ -209,6 +231,52 @@ export default function StaffManagementPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* Modal QR Code */}
+      <Dialog open={isQrDialogOpen} onOpenChange={setIsQrDialogOpen}>
+        <DialogContent className="sm:max-w-[400px] rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl">
+          <DialogHeader className="p-8 pb-4 bg-primary/10 border-b">
+            <DialogTitle className="text-2xl font-black uppercase tracking-tight font-headline">Acesso via <span className="text-primary">QR Code</span></DialogTitle>
+            <DialogDescription className="text-[10px] font-black uppercase text-muted-foreground tracking-widest mt-1">
+              Escaneie para entrar no painel de {selectedUserForQr?.role === 'kitchen' ? 'Cozinha' : 'Garçom'}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="p-10 flex flex-col items-center gap-8">
+            <div className="p-6 bg-white rounded-[2rem] shadow-xl border-4 border-primary/20">
+              {selectedUserForQr && (
+                <img 
+                  src={`https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(getAccessUrl(selectedUserForQr))}`} 
+                  alt="QR Access"
+                  className="w-56 h-56"
+                />
+              )}
+            </div>
+            
+            <div className="text-center space-y-2">
+              <p className="font-black text-xl uppercase tracking-tighter leading-none">{selectedUserForQr?.name}</p>
+              <Badge variant="outline" className="font-black text-[10px] uppercase tracking-widest border-primary/30 text-primary">
+                {roleLabels[selectedUserForQr?.role || ''] || ''}
+              </Badge>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 w-full">
+              <Button 
+                variant="outline" 
+                className="h-14 rounded-2xl gap-2 font-black uppercase text-[10px] tracking-widest"
+                onClick={() => selectedUserForQr && copyAccessLink(selectedUserForQr)}
+              >
+                <Copy className="h-4 w-4" /> Copiar Link
+              </Button>
+              <Button 
+                className="h-14 rounded-2xl gap-2 font-black uppercase text-[10px] tracking-widest"
+                onClick={() => setIsQrDialogOpen(false)}
+              >
+                <Check className="h-4 w-4" /> Entendido
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
