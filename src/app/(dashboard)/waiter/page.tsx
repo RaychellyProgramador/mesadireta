@@ -1,9 +1,10 @@
+
 "use client"
 
 import { useState, useEffect, Suspense, useMemo, useRef } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/badge";
 import { Button } from "@/components/ui/button";
 import { 
   Loader2, 
@@ -14,9 +15,9 @@ import {
   HandPlatter, 
   CheckCircle2
 } from "lucide-react";
-import { Table, User as AppUser, Order, OrderItem } from "@/lib/types";
+import { Table, User as AppUser, Order, OrderItem, Notification } from "@/lib/types";
 import { useUser, useDoc, useFirestore, useAuth, useCollection, useMemoFirebase } from '@/firebase';
-import { doc, collection, query, where, updateDoc } from 'firebase/firestore';
+import { doc, collection, query, where, updateDoc, orderBy } from 'firebase/firestore';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -44,22 +45,6 @@ function WaiterContent() {
   const [loginName] = useState(searchParams.get('name') || '');
   const [loginCode, setLoginCode] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
-  const [tables, setTables] = useState<Table[]>([]);
-  const notifiedItems = useRef<Set<string>>(new Set());
-
-  useEffect(() => {
-    const now = Date.now();
-    const mockData: Table[] = Array.from({ length: 24 }, (_, i) => ({
-      id: `table-${i + 1}`,
-      number: i + 1,
-      capacity: 4,
-      guestsCount: i % 3 === 0 ? 0 : 2 + (i % 3),
-      status: i % 3 === 0 ? 'available' : i % 5 === 0 ? 'billing' : 'occupied',
-      lastUpdated: now - (i * 1000 * 60),
-      companyId: 'mock-company',
-    }));
-    setTables(mockData);
-  }, []);
 
   const userDocRef = useMemo(() => {
     if (!db || !user) return null;
@@ -68,62 +53,25 @@ function WaiterContent() {
   
   const { data: profile, loading: loadingProfile } = useDoc<AppUser>(userDocRef);
 
-  const activeOrdersQuery = useMemoFirebase(() => {
+  const tablesQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
-    return query(
-      collection(db, 'orders'),
-      where('companyId', '==', profile.companyId),
-      where('status', '==', 'open')
-    );
+    return query(collection(db, 'tables'), where('companyId', '==', profile.companyId), orderBy('number', 'asc'));
   }, [db, profile?.companyId]);
 
-  const { data: activeOrders } = useCollection<Order>(activeOrdersQuery);
+  const { data: tables, loading: loadingTables } = useCollection<Table>(tablesQuery);
 
-  const readyItems = useMemo(() => {
-    if (!activeOrders) return [];
-    const items: { orderId: string, tableNumber: number, item: OrderItem }[] = [];
-    activeOrders.forEach(order => {
-      order.items.forEach(item => {
-        if (item.status === 'ready') {
-          items.push({ orderId: order.id, tableNumber: order.tableNumber, item });
-        }
-      });
-    });
-    return items;
-  }, [activeOrders]);
-
-  useEffect(() => {
-    if (readyItems.length > 0) {
-      readyItems.forEach(ri => {
-        const itemKey = `${ri.orderId}-${ri.item.id}`;
-        if (!notifiedItems.current.has(itemKey)) {
-          toast({
-            title: "Pedido Pronto!",
-            description: `Mesa #${ri.tableNumber} - ${ri.item.productName} pronto.`,
-          });
-          notifiedItems.current.add(itemKey);
-        }
-      });
-    }
-  }, [readyItems, toast]);
-
-  const tablesWithReadyFood = useMemo(() => {
-    const readyTables = new Set<number>();
-    readyItems.forEach(ri => readyTables.add(ri.tableNumber));
-    return readyTables;
-  }, [readyItems]);
-
-  const handleMarkAsDelivered = (orderId: string, itemId: string) => {
-    if (!db || !activeOrders) return;
-    const order = activeOrders.find(o => o.id === orderId);
-    if (!order) return;
-    const orderRef = doc(db, 'orders', orderId);
-    const updatedItems = order.items.map(item => item.id === itemId ? { ...item, status: 'delivered' as const } : item);
-    updateDoc(orderRef, { items: updatedItems, updatedAt: Date.now() })
-      .catch(e => errorEmitter.emit('permission-error', new FirestorePermissionError({
-        path: orderRef.path, operation: 'update', requestResourceData: { items: updatedItems }
-      })));
-  };
+  // Notificações de itens prontos para o garçom
+  const waiterNotifsQuery = useMemoFirebase(() => {
+    if (!db || !profile?.companyId) return null;
+    return query(
+      collection(db, 'notifications'),
+      where('companyId', '==', profile.companyId),
+      where('targetRole', '==', 'waiter'),
+      where('targetUserId', '==', user?.uid ?? ''),
+      where('read', '==', false)
+    );
+  }, [db, profile?.companyId, user?.uid]);
+  const { data: waiterNotifs } = useCollection<Notification>(waiterNotifsQuery);
 
   const handleWaiterLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -167,28 +115,27 @@ function WaiterContent() {
           <h1 className="text-2xl font-bold md:text-3xl text-primary uppercase">Salão Principal</h1>
           <p className="text-sm text-muted-foreground">Selecione uma mesa para atender.</p>
         </div>
-        {readyItems.length > 0 && <Badge variant="destructive" className="animate-bounce gap-2 h-10 px-4 font-black rounded-xl"><BellRing className="h-4 w-4" /> {readyItems.length} ITENS PRONTOS</Badge>}
       </header>
 
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8">
-        {tables.map(table => {
-          const isReady = tablesWithReadyFood.has(table.number);
-          return (
-            <Card
-              key={table.id}
-              className={cn("cursor-pointer rounded-2xl transition-all duration-200 active:scale-95 border-2", table.status === 'available' ? "border-border/50 hover:border-primary/50" : "border-primary/30 bg-primary/5", isReady && "border-emerald-500 bg-emerald-500/10 ring-2 ring-emerald-500")}
-              onClick={() => router.push(`/waiter/table/${table.number}`)}
-            >
-              <CardContent className="flex flex-col items-center justify-center gap-1 p-3 md:p-4">
-                <span className="text-lg font-black md:text-xl">#{table.number}</span>
-                <Badge variant={table.status === 'available' ? 'outline' : 'default'} className="text-[10px] px-1.5 py-0">
-                  {isReady ? 'PRONTO' : table.status === 'available' ? 'Livre' : table.status === 'billing' ? 'Conta' : 'Ocupada'}
-                </Badge>
-                <span className="text-[10px] text-muted-foreground">{table.guestsCount}p</span>
-              </CardContent>
-            </Card>
-          );
-        })}
+        {tables?.map(table => (
+          <Card
+            key={table.id}
+            className={cn("relative cursor-pointer rounded-2xl transition-all duration-200 active:scale-95 border-2", table.status === 'available' ? "border-border/50 hover:border-primary/50" : "border-primary/30 bg-primary/5")}
+            onClick={() => router.push(`/waiter/table/${table.number}`)}
+          >
+            <CardContent className="flex flex-col items-center justify-center gap-1 p-3 md:p-4">
+              <span className="text-lg font-black md:text-xl">#{table.number}</span>
+              <Badge variant={table.status === 'available' ? 'outline' : 'default'} className="text-[10px] px-1.5 py-0">
+                {table.status === 'available' ? 'Livre' : table.status === 'billing' ? 'Conta' : 'Ocupada'}
+              </Badge>
+              <span className="text-[10px] text-muted-foreground">{table.guestsCount}p</span>
+            </CardContent>
+            {waiterNotifs?.some(n => n.tableNumber === table.number) && (
+              <span className="absolute -top-1 -right-1 flex h-3 w-3 rounded-full bg-emerald-500 animate-pulse" />
+            )}
+          </Card>
+        ))}
       </div>
     </div>
   );

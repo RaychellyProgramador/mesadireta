@@ -1,3 +1,4 @@
+
 "use client"
 
 import { useState, useEffect, useRef, Suspense, useMemo } from 'react';
@@ -6,9 +7,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ChefHat, Loader2, Volume2, VolumeX, UtensilsCrossed } from "lucide-react";
-import { Order, User as AppUser } from "@/lib/types";
+import { Order, User as AppUser, OrderStatus } from "@/lib/types";
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase, useAuth } from '@/firebase';
-import { doc, updateDoc, query, collection, where } from 'firebase/firestore';
+import { doc, updateDoc, query, collection, where, addDoc } from 'firebase/firestore';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -61,16 +62,39 @@ function KitchenContent() {
     }
   };
 
-  const handleStatusChange = (orderId: string, itemId: string, nextStatus: any) => {
+  const handleStatusChange = async (orderId: string, itemId: string, nextStatus: OrderStatus) => {
     if (!db || !orders) return;
     const order = orders.find(o => o.id === orderId);
     if (!order) return;
     const updatedItems = order.items.map(item => item.id === itemId ? { ...item, status: nextStatus } : item);
     const orderRef = doc(db, 'orders', orderId);
-    updateDoc(orderRef, { items: updatedItems, updatedAt: Date.now() })
-      .catch((error) => errorEmitter.emit('permission-error', new FirestorePermissionError({
-        path: orderRef.path, operation: 'update', requestResourceData: { items: updatedItems }
-      })));
+    
+    try {
+      await updateDoc(orderRef, { items: updatedItems, updatedAt: Date.now() });
+      
+      // Se o item ficou pronto, notificar o garçom
+      if (nextStatus === 'ready') {
+        const readyItem = order.items.find(i => i.id === itemId);
+        await addDoc(collection(db, 'notifications'), {
+          companyId: order.companyId,
+          type: 'order_ready',
+          targetRole: 'waiter',
+          targetUserId: order.waiterId,
+          tableNumber: order.tableNumber,
+          tableId: order.tableId,
+          orderId: orderId,
+          message: `✅ ${readyItem?.productName} da Mesa ${order.tableNumber} está pronto para buscar!`,
+          read: false,
+          createdAt: Date.now(),
+        });
+      }
+    } catch (error) {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: orderRef.path,
+        operation: 'update',
+        requestResourceData: { items: updatedItems }
+      }));
+    }
   };
 
   if (loadingAuth || loadingProfile) return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin text-primary" /></div>;

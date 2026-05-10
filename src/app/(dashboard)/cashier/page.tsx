@@ -3,7 +3,7 @@
 
 import { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,13 +27,13 @@ import {
   X,
   Clock,
   Wifi,
+  Bell,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Order, User, Company } from '@/lib/types';
+import { Order, User, Company, Notification } from '@/lib/types';
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
-import { doc, updateDoc, query, collection, where, orderBy } from 'firebase/firestore';
+import { doc, updateDoc, query, collection, where, orderBy, addDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-import Image from 'next/image';
 
 // ─── Tipos locais ────────────────────────────────────────────────────────────
 type PaymentMethod = 'pix' | 'card' | 'cash';
@@ -91,6 +91,19 @@ export default function CashierPage() {
   const { data: closedOrders } = useCollection<Order>(closedQuery);
   const totalHoje = closedOrders?.reduce((acc, o) => acc + (o.total || 0), 0) ?? 0;
 
+  // Notificações não lidas para o caixa
+  const cashierNotifsQuery = useMemoFirebase(() => {
+    if (!db || !profile?.companyId) return null;
+    return query(
+      collection(db, 'notifications'),
+      where('companyId', '==', profile.companyId),
+      where('targetRole', '==', 'cashier'),
+      where('read', '==', false),
+      orderBy('createdAt', 'desc')
+    );
+  }, [db, profile?.companyId]);
+  const { data: cashierNotifs } = useCollection<Notification>(cashierNotifsQuery);
+
   // ─── Estado do modal de pagamento ─────────────────────────────────────────
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [modalStep, setModalStep] = useState<ModalStep>('methods');
@@ -140,15 +153,18 @@ export default function CashierPage() {
     try {
       await updateDoc(doc(db, 'orders', selectedOrder.id), updateData as any);
       
-      // Tenta atualizar a mesa se o ID estiver disponível
-      if (selectedOrder.tableId) {
-        updateDoc(doc(db, 'tables', selectedOrder.tableId), {
-          status: 'available',
-          currentOrderId: null,
-          waiterId: null,
-          guestsCount: 0,
-          lastUpdated: paidAt,
-        }).catch(() => {/* Mesa pode não existir no firestore ainda */});
+      // Liberar mesa
+      await updateDoc(doc(db, 'tables', selectedOrder.tableId), {
+        status: 'available',
+        currentOrderId: null,
+        waiterId: null,
+        guestsCount: 0,
+        lastUpdated: paidAt,
+      });
+
+      // Notificar cozinha ao confirmar pagamento (caso pedido ainda não tenha sido enviado)
+      if (!selectedOrder.sentToKitchenAt) {
+        await updateDoc(doc(db, 'orders', selectedOrder.id), { sentToKitchenAt: paidAt });
       }
 
       setReceiptData({
@@ -186,6 +202,24 @@ export default function CashierPage() {
         <h1 className="text-2xl font-bold md:text-3xl text-primary">Frente de Caixa</h1>
         <p className="text-sm text-muted-foreground mt-1">Gerencie os pagamentos das mesas.</p>
       </header>
+
+      {/* Alertas de mesas recém-ativadas */}
+      {cashierNotifs && cashierNotifs.length > 0 && (
+        <div className="mb-6 flex flex-col gap-2">
+          {cashierNotifs.map((notif) => (
+            <div key={notif.id} className="flex items-center justify-between rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 animate-pulse">
+              <div className="flex items-center gap-3">
+                <Bell className="h-4 w-4 text-primary shrink-0" />
+                <p className="text-sm font-semibold">{notif.message}</p>
+              </div>
+              <Button size="sm" className="h-8 rounded-xl shrink-0 ml-3" onClick={async () => {
+                if (!db) return;
+                await updateDoc(doc(db, 'notifications', notif.id), { read: true });
+              }}>OK</Button>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* KPIs */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-6 mb-6 md:mb-8">
@@ -253,7 +287,6 @@ export default function CashierPage() {
       {/* ─── MODAL DE PAGAMENTO ─────────────────────────────────────────────── */}
       <Dialog open={!!selectedOrder} onOpenChange={closeModal}>
         <DialogContent className="sm:max-w-md rounded-[2rem] border-none shadow-2xl p-0 overflow-hidden bg-background">
-
           {/* STEP: Escolha do método */}
           {modalStep === 'methods' && selectedOrder && (
             <div className="animate-in fade-in zoom-in-95 duration-300">
@@ -374,7 +407,7 @@ export default function CashierPage() {
                   </div>
                   <div className="text-center">
                     <p className="font-black text-blue-600 uppercase tracking-widest text-sm">Aguardando terminal...</p>
-                    <p className="text-[10px] text-muted-foreground font-bold uppercase mt-2 px-8 leading-relaxed">Insira, aproxime ou passe o cartão na maquinha conectada</p>
+                    <p className="text-[10px] text-muted-foreground font-bold uppercase mt-2 px-8 leading-relaxed">Insira, aproxime ou passe o card na maquinha conectada</p>
                   </div>
                 </div>
                 <div className="w-full flex items-center justify-between rounded-2xl bg-blue-500/10 px-6 py-4">
@@ -415,18 +448,17 @@ export default function CashierPage() {
                   <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground px-2">Valor Recebido</Label>
                   <div className="relative">
                     <span className="absolute left-5 top-1/2 -translate-y-1/2 font-black text-xl text-muted-foreground">R$</span>
-                    <Input
+                    <input
                       type="text"
                       inputMode="decimal"
                       placeholder="0,00"
-                      className="h-20 rounded-[1.5rem] pl-16 text-4xl font-black border-2 border-primary/20 focus:border-primary transition-all bg-muted/20"
+                      className="flex h-20 w-full rounded-[1.5rem] pl-16 text-4xl font-black border-2 border-primary/20 focus:border-primary transition-all bg-muted/20 outline-none px-3"
                       value={cashReceived}
                       onChange={e => setCashReceived(e.target.value.replace(/[^0-9,]/g, ''))}
                       autoFocus
                     />
                   </div>
                 </div>
-                {/* Atalhos de valor */}
                 <div className="grid grid-cols-3 gap-3">
                   {[50, 100, 200].map(v => (
                     <button
@@ -480,7 +512,6 @@ export default function CashierPage() {
                 </div>
               </DialogHeader>
               <div className="px-8 pb-8">
-                {/* Comprovante imprimível */}
                 <div id="receipt-print" className="rounded-[1.5rem] border-2 border-border/50 bg-muted/10 p-6 font-mono text-[11px] space-y-4 shadow-inner">
                   <div className="text-center space-y-1.5 pb-4 border-b border-dashed border-border/50">
                     <p className="font-black text-sm uppercase tracking-[0.2em]">{company?.name || 'MesaDireta'}</p>
@@ -531,11 +562,9 @@ export default function CashierPage() {
               </div>
             </div>
           )}
-
         </DialogContent>
       </Dialog>
 
-      {/* CSS de impressão */}
       <style jsx global>{`
         @media print {
           body * { visibility: hidden !important; }

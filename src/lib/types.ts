@@ -86,7 +86,7 @@ export interface Product {
   available: boolean;
 }
 
-export type OrderStatus = 'awaiting_approval' | 'pending' | 'preparing' | 'ready' | 'delivered' | 'cancelled';
+export type OrderStatus = 'pending' | 'preparing' | 'ready' | 'delivered' | 'cancelled';
 
 export interface OrderItem {
   id: string;
@@ -105,8 +105,9 @@ export interface Table {
   capacity: number;
   guestsCount: number;
   status: 'available' | 'occupied' | 'billing' | 'cleaning';
-  currentOrderId?: string;
-  waiterId?: string;
+  currentOrderId?: string | null;
+  waiterId?: string | null;
+  waiterName?: string | null;
   companyId: string;
   lastUpdated: number;
 }
@@ -120,12 +121,28 @@ export interface Order {
   companyId: string;
   items: OrderItem[];
   status: 'open' | 'billing' | 'closed';
-  total: number;
-  createdAt: number;
-  updatedAt: number;
   paymentMethod?: 'pix' | 'card' | 'cash';
   paymentStatus?: 'pending' | 'paid';
   cashReceived?: number;
   cashChange?: number;
+  total: number;
+  createdAt: number;
+  updatedAt: number;
   closedAt?: number;
+  confirmedByCashierAt?: number;
+  sentToKitchenAt?: number;
+}
+
+export interface Notification {
+  id: string;
+  companyId: string;
+  type: 'table_activated' | 'order_ready' | 'payment_requested';
+  targetRole: 'cashier' | 'waiter' | 'kitchen';
+  targetUserId?: string;
+  tableNumber: number;
+  tableId: string;
+  orderId: string;
+  message: string;
+  read: boolean;
+  createdAt: number;
 }

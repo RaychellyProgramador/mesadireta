@@ -1,3 +1,4 @@
+
 "use client"
 
 import { SidebarTrigger } from "@/components/ui/sidebar";
@@ -5,6 +6,7 @@ import { useUser, useDoc, useFirestore } from "@/firebase";
 import { doc } from 'firebase/firestore';
 import { User } from '@/lib/types';
 import { Utensils } from "lucide-react";
+import { NotificationBell } from '@/components/NotificationBell';
 
 export default function Navbar() {
   const { user } = useUser();
@@ -30,6 +32,7 @@ export default function Navbar() {
           </nav>
         </div>
         <div className="flex items-center gap-3">
+          <NotificationBell />
           <div className="hidden flex-col items-end text-right md:flex">
             <span className="text-xs font-semibold leading-none">{profile?.name || 'Usuário'}</span>
             <span className="text-[10px] text-muted-foreground uppercase tracking-wider mt-1">{profile?.role}</span>
