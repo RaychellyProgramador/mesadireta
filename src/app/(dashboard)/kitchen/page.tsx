@@ -71,14 +71,15 @@ function KitchenContent() {
 
   const { data: activeOrdersRaw, loading: loadingActive } = useCollection<Order>(activeOrdersQuery);
 
-  // Pedidos Concluídos Recentemente
+  // Pedidos Concluídos do Dia
   const completedOrdersQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
-    const fourHoursAgo = Date.now() - (4 * 60 * 60 * 1000);
+    const startOfDay = new Date();
+    startOfDay.setHours(0, 0, 0, 0);
     return query(
       collection(db, 'orders'),
       where('companyId', '==', profile.companyId),
-      where('updatedAt', '>=', fourHoursAgo)
+      where('updatedAt', '>=', startOfDay.getTime())
     );
   }, [db, profile?.companyId]);
 
@@ -319,7 +320,7 @@ function KitchenContent() {
         <div className="space-y-6 animate-in fade-in duration-500">
            <div className="flex items-center gap-2 mb-4">
               <History className="h-5 w-5 text-primary" />
-              <h2 className="text-lg font-black uppercase tracking-tight font-headline">Histórico Recente (4h)</h2>
+              <h2 className="text-lg font-black uppercase tracking-tight font-headline">Histórico de Hoje</h2>
            </div>
            
            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -349,7 +350,7 @@ function KitchenContent() {
              ))}
              {finishedOrders.length === 0 && !loadingCompleted && (
                <div className="col-span-full py-20 text-center opacity-30 border-2 border-dashed rounded-[3rem]">
-                  <p className="text-xs font-black uppercase tracking-widest italic">Nenhum pedido concluído nas últimas 4 horas.</p>
+                  <p className="text-xs font-black uppercase tracking-widest italic">Nenhum pedido concluído hoje.</p>
                </div>
              )}
            </div>
