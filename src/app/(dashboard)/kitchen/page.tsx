@@ -18,7 +18,8 @@ import {
   Clock,
   ChevronLeft,
   X,
-  Play
+  Play,
+  User as UserIcon
 } from "lucide-react";
 import { Order, User as AppUser, OrderStatus, OrderItem } from "@/lib/types";
 import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
@@ -244,9 +245,15 @@ function KitchenContent() {
                 <CardHeader className="flex flex-row items-center justify-between border-b border-dashed bg-muted/20 p-6">
                   <div>
                     <CardTitle className="text-3xl font-black font-headline tracking-tighter">#{order.tableNumber}</CardTitle>
-                    <div className="flex items-center gap-1.5 mt-1">
-                      <Clock className="h-3 w-3 text-muted-foreground" />
-                      <span className="text-[10px] font-black uppercase text-muted-foreground">{formatTime(order.createdAt)}</span>
+                    <div className="flex flex-col gap-1 mt-1">
+                      <div className="flex items-center gap-1.5">
+                        <Clock className="h-3 w-3 text-muted-foreground" />
+                        <span className="text-[10px] font-black uppercase text-muted-foreground">{formatTime(order.createdAt)}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <UserIcon className="h-3 w-3 text-primary" />
+                        <span className="text-[10px] font-black uppercase text-primary">{order.waiterName || 'Sem Atendente'}</span>
+                      </div>
                     </div>
                   </div>
                   <Button variant="ghost" size="icon" className="h-10 w-10 rounded-xl hover:bg-primary/10 hover:text-primary" onClick={() => handlePrint(order)}>
@@ -321,7 +328,10 @@ function KitchenContent() {
                  <CardHeader className="p-4 border-b flex flex-row items-center justify-between">
                    <div className="flex items-center gap-3">
                       <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-black text-sm">#{order.tableNumber}</div>
-                      <span className="text-[10px] font-black uppercase text-muted-foreground">{formatTime(order.updatedAt)}</span>
+                      <div className="flex flex-col">
+                        <span className="text-[10px] font-black uppercase text-muted-foreground">{formatTime(order.updatedAt)}</span>
+                        <span className="text-[10px] font-black uppercase text-primary/70">{order.waiterName || 'Sem Atendente'}</span>
+                      </div>
                    </div>
                    <Badge variant="outline" className="text-[8px] font-black uppercase border-emerald-500/30 text-emerald-500 bg-emerald-500/5">Pronto</Badge>
                  </CardHeader>
