@@ -26,7 +26,8 @@ import {
   QrCode,
   Copy,
   Check,
-  SmartphoneNfc
+  SmartphoneNfc,
+  Calculator
 } from "lucide-react";
 import { User, Order, OrderItem, Company } from '@/lib/types';
 import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
@@ -43,6 +44,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
 
@@ -66,10 +68,16 @@ export default function CashierPage() {
   const [isClosing, setIsClosing] = useState(false);
   const [isAddingItem, setIsAddingItem] = useState(false);
   const [paymentStep, setPaymentStep] = useState<'details' | 'payment'>('details');
+  
+  // Modals States
   const [showPixDialog, setShowPixDialog] = useState(false);
   const [showMachineDialog, setShowMachineDialog] = useState(false);
+  const [showCashDialog, setShowCashDialog] = useState(false);
+  
+  // Payment Logic States
   const [machineStatus, setMachineStatus] = useState<MachineStatus>('idle');
   const [copied, setCopied] = useState(false);
+  const [receivedAmount, setReceivedAmount] = useState<string>('');
 
   const userDocRef = useMemo(() => {
     if (!db || !user) return null;
@@ -178,7 +186,9 @@ export default function CashierPage() {
         setPaymentStep('details');
         setShowPixDialog(false);
         setShowMachineDialog(false);
+        setShowCashDialog(false);
         setMachineStatus('idle');
+        setReceivedAmount('');
       })
       .finally(() => setIsClosing(false));
   };
@@ -186,13 +196,10 @@ export default function CashierPage() {
   const startMachinePayment = () => {
     setShowMachineDialog(true);
     setMachineStatus('connecting');
-    
-    // Simulando fluxo de integração com hardware
     setTimeout(() => setMachineStatus('waiting_card'), 1500);
     setTimeout(() => setMachineStatus('processing'), 4000);
     setTimeout(() => {
       setMachineStatus('approved');
-      // Fecha o pedido automaticamente após aprovação
       setTimeout(() => handleCloseOrder('Cartão'), 1500);
     }, 6000);
   };
@@ -205,6 +212,12 @@ export default function CashierPage() {
       toast({ title: "Chave PIX Copiada" });
     }
   };
+
+  const changeValue = useMemo(() => {
+    const received = parseFloat(receivedAmount.replace(',', '.')) || 0;
+    const total = currentOrder?.total || 0;
+    return Math.max(0, received - total);
+  }, [receivedAmount, currentOrder?.total]);
 
   if (loadingAuth || loadingProfile) return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin text-primary" /></div>;
 
@@ -289,7 +302,6 @@ export default function CashierPage() {
           </DialogHeader>
 
           <div className="flex-1 flex flex-col md:flex-row gap-0 overflow-hidden">
-            {/* EXTRATO ANALÍTICO */}
             <div className="flex-1 flex flex-col bg-muted/5 p-6 border-r border-border/50">
                <div className="flex justify-between items-end mb-6">
                   <h3 className="text-xs font-black uppercase tracking-[0.2em] text-muted-foreground">Consumo Analítico</h3>
@@ -314,7 +326,6 @@ export default function CashierPage() {
                </ScrollArea>
             </div>
 
-            {/* PAINEL DE AÇÕES E PAGAMENTO */}
             <div className="w-full md:w-[450px] flex flex-col bg-card border-l border-border/50 shadow-2xl">
               <div className="p-6 border-b border-border/30 bg-muted/10">
                  <h3 className="text-xs font-black uppercase tracking-[0.2em] text-muted-foreground mb-4">Lançamento Extra (Rápido)</h3>
@@ -359,9 +370,9 @@ export default function CashierPage() {
                       <div className="flex items-center gap-4"><CreditCard className="h-6 w-6" /> <span className="font-black tracking-widest text-sm">CARTÃO</span></div>
                       <SmartphoneNfc className="h-5 w-5 opacity-40" />
                     </Button>
-                    <Button className="w-full h-16 rounded-2xl bg-amber-500/10 border-2 border-amber-500/20 text-amber-600 flex justify-between px-6 hover:bg-amber-500/20 transition-all active:scale-95" onClick={() => handleCloseOrder('Dinheiro')}>
+                    <Button className="w-full h-16 rounded-2xl bg-amber-500/10 border-2 border-amber-500/20 text-amber-600 flex justify-between px-6 hover:bg-amber-500/20 transition-all active:scale-95" onClick={() => setShowCashDialog(true)}>
                       <div className="flex items-center gap-4"><Banknote className="h-6 w-6" /> <span className="font-black tracking-widest text-sm">DINHEIRO</span></div>
-                      <span className="font-black text-[10px] opacity-40">CASH</span>
+                      <Calculator className="h-5 w-5 opacity-40" />
                     </Button>
                   </div>
                 )}
@@ -446,6 +457,80 @@ export default function CashierPage() {
               </Button>
             )}
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL DINHEIRO E CALCULADORA DE TROCO */}
+      <Dialog open={showCashDialog} onOpenChange={(open) => !open && setShowCashDialog(false)}>
+        <DialogContent className="sm:max-w-md rounded-[2.5rem] border-none shadow-2xl p-8">
+          <DialogHeader className="items-center text-center">
+            <div className="h-20 w-20 bg-amber-500/10 rounded-3xl flex items-center justify-center mb-6 shadow-inner"><Banknote className="h-10 w-10 text-amber-600" /></div>
+            <DialogTitle className="text-3xl font-black tracking-tight uppercase">Pagamento em Espécie</DialogTitle>
+            <DialogDescription className="font-medium text-muted-foreground">Calcule o troco para o cliente</DialogDescription>
+          </DialogHeader>
+          
+          <div className="py-8 space-y-6">
+            <div className="flex justify-between items-center px-6 py-4 bg-muted/30 rounded-2xl">
+              <span className="text-xs font-black uppercase tracking-widest text-muted-foreground">Valor da Conta</span>
+              <span className="text-2xl font-black">R$ {currentOrder?.total.toFixed(2)}</span>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground px-2">Valor Recebido</label>
+              <div className="relative">
+                <span className="absolute left-6 top-1/2 -translate-y-1/2 font-black text-xl text-muted-foreground">R$</span>
+                <Input 
+                  type="text" 
+                  placeholder="0,00" 
+                  className="h-20 rounded-3xl pl-16 text-3xl font-black border-2 border-primary/20 focus:border-primary transition-all bg-card shadow-inner"
+                  value={receivedAmount}
+                  onChange={(e) => setReceivedAmount(e.target.value.replace(/[^0-9,]/g, ''))}
+                  autoFocus
+                />
+              </div>
+            </div>
+
+            <div className={cn(
+              "p-6 rounded-2xl flex justify-between items-center transition-all",
+              changeValue > 0 ? "bg-emerald-500/10 border-2 border-emerald-500/20" : "bg-muted/50 border-2 border-transparent"
+            )}>
+              <div className="flex flex-col">
+                <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Troco a devolver</span>
+                <span className={cn(
+                  "text-3xl font-black tracking-tighter",
+                  changeValue > 0 ? "text-emerald-600" : "text-muted-foreground"
+                )}>
+                  R$ {changeValue.toFixed(2)}
+                </span>
+              </div>
+              <div className="h-12 w-12 rounded-full bg-background flex items-center justify-center shadow-sm">
+                <Calculator className={cn("h-6 w-6", changeValue > 0 ? "text-emerald-500" : "text-muted-foreground")} />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-4 gap-2">
+              {[10, 20, 50, 100].map(val => (
+                <Button 
+                  key={val} 
+                  variant="outline" 
+                  className="h-12 rounded-xl font-bold border-dashed hover:border-primary hover:bg-primary/5"
+                  onClick={() => setReceivedAmount(val.toString())}
+                >
+                  R$ {val}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          <DialogFooter className="sm:justify-center">
+            <Button 
+              className="h-20 w-full rounded-3xl font-black text-xl uppercase tracking-widest shadow-2xl shadow-primary/20 bg-primary hover:bg-primary/90 text-primary-foreground"
+              disabled={parseFloat(receivedAmount.replace(',', '.')) < (currentOrder?.total || 0)}
+              onClick={() => handleCloseOrder('Dinheiro')}
+            >
+              Finalizar Venda
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
