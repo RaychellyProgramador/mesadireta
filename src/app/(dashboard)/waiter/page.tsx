@@ -11,7 +11,8 @@ import {
   Utensils, 
   Table as TableIcon,
   AlertTriangle,
-  RefreshCw
+  RefreshCw,
+  User as UserIcon
 } from "lucide-react";
 import { Table, User as AppUser, Notification } from "@/lib/types";
 import { useUser, useDoc, useFirestore, useAuth, useCollection, useMemoFirebase } from '@/firebase';
@@ -48,7 +49,6 @@ function WaiterContent() {
   
   const { data: profile, loading: loadingProfile } = useDoc<AppUser>(userDocRef);
 
-  // Consulta simplificada para evitar erros de índice ausente e garantir exibição
   const tablesQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
     return query(
@@ -59,13 +59,11 @@ function WaiterContent() {
 
   const { data: allTables, loading: loadingTables } = useCollection<Table>(tablesQuery);
 
-  // Ordenação manual no cliente para garantir funcionamento imediato
   const tables = useMemo(() => {
     if (!allTables) return [];
     return [...allTables].sort((a, b) => a.number - b.number);
   }, [allTables]);
 
-  // Notificações de itens prontos para o garçom
   const waiterNotifsQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
     return query(
@@ -140,7 +138,7 @@ function WaiterContent() {
       <header className="mb-6 md:mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b pb-6">
         <div>
           <h1 className="text-2xl font-bold md:text-3xl text-primary uppercase font-headline">Salão Principal</h1>
-          <p className="text-sm text-muted-foreground">Selecione uma mesa para atender ou abrir comanda.</p>
+          <p className="text-sm text-muted-foreground">Monitore a ocupação das mesas em tempo real.</p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" className="h-10 px-4 font-bold bg-muted/20" onClick={handleRefresh}>
@@ -159,31 +157,42 @@ function WaiterContent() {
           </Button>
         </div>
       ) : (
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-3">
           {tables?.map(table => (
             <Card
               key={table.id}
               className={cn(
-                "relative cursor-pointer rounded-2xl transition-all duration-200 active:scale-95 border-2 h-24 md:h-28 flex flex-col items-center justify-center shadow-sm", 
-                table.status === 'available' ? "border-border/50 hover:border-primary/50 bg-card" : "border-primary/30 bg-primary/5"
+                "relative cursor-pointer rounded-[2rem] transition-all duration-300 active:scale-95 border-2 min-h-[120px] flex flex-col items-center justify-center shadow-md", 
+                table.status === 'available' ? "border-border/50 hover:border-primary/50 bg-card/60" : 
+                table.status === 'billing' ? "border-amber-500/50 bg-amber-500/10" : "border-primary/40 bg-primary/5"
               )}
               onClick={() => router.push(`/waiter/table/${table.number}`)}
             >
-              <CardContent className="flex flex-col items-center justify-center gap-1 p-0">
-                <span className="text-xl font-black md:text-2xl">#{table.number}</span>
-                <Badge 
-                  variant={table.status === 'available' ? 'outline' : 'default'} 
-                  className={cn(
-                    "text-[9px] px-1.5 py-0 uppercase font-black",
-                    table.status === 'available' ? "border-muted-foreground/30 text-muted-foreground" : "bg-primary text-primary-foreground"
+              <CardContent className="flex flex-col items-center justify-center gap-2 p-4 text-center">
+                <span className="text-3xl font-black font-headline tracking-tighter">#{table.number}</span>
+                <div className="space-y-1">
+                  <Badge 
+                    variant={table.status === 'available' ? 'outline' : 'default'} 
+                    className={cn(
+                      "text-[9px] px-2 py-0.5 uppercase font-black tracking-widest",
+                      table.status === 'available' ? "border-muted-foreground/30 text-muted-foreground" : 
+                      table.status === 'billing' ? "bg-amber-500 text-white" : "bg-primary text-primary-foreground"
+                    )}
+                  >
+                    {table.status === 'available' ? 'Livre' : table.status === 'billing' ? 'Conta' : 'Ocupada'}
+                  </Badge>
+                  {table.status !== 'available' && (
+                    <div className="flex flex-col items-center gap-0.5 mt-1">
+                      <p className="text-[9px] font-bold text-muted-foreground uppercase flex items-center gap-1">
+                        <UserIcon className="h-2.5 w-2.5" /> {table.waiterName || 'Sem garçom'}
+                      </p>
+                      <p className="text-[9px] font-bold text-primary/80 uppercase">{table.guestsCount} Pessoas</p>
+                    </div>
                   )}
-                >
-                  {table.status === 'available' ? 'Livre' : table.status === 'billing' ? 'Conta' : 'Ocupada'}
-                </Badge>
-                {table.guestsCount > 0 && <span className="text-[10px] font-bold text-muted-foreground">{table.guestsCount}p</span>}
+                </div>
               </CardContent>
               {waiterNotifs?.some(n => n.tableNumber === table.number) && (
-                <span className="absolute -top-1 -right-1 flex h-4 w-4 rounded-full bg-emerald-500 border-4 border-background animate-pulse" />
+                <span className="absolute -top-1 -right-1 flex h-5 w-5 rounded-full bg-emerald-500 border-4 border-background animate-pulse shadow-lg" />
               )}
             </Card>
           ))}

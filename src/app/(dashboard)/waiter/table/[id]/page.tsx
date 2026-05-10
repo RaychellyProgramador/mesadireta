@@ -13,14 +13,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import {
   Plus, Minus, ShoppingCart, Send, Loader2, ArrowLeft,
   Users, Utensils, CheckCircle2, UserCircle, BookOpen, Search,
-  Receipt, AlertCircle
+  Receipt, AlertCircle, ShieldAlert
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Order, OrderItem, Product, Category, User, Table, Notification } from '@/lib/types';
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
 import {
   doc, updateDoc, addDoc, collection, query, where,
-  orderBy
+  orderBy, getDoc
 } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 
@@ -34,26 +34,22 @@ export default function TablePage() {
   const db = useFirestore();
   const { toast } = useToast();
 
-  // Perfil do garçom
   const userDocRef = useMemo(() => db && user ? doc(db, 'users', user.uid) : null, [db, user?.uid]);
   const { data: profile } = useDoc<User>(userDocRef);
 
-  // Buscar a mesa pelo número
   const tableQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
     return query(collection(db, 'tables'), where('companyId', '==', profile.companyId), where('number', '==', tableNumber));
   }, [db, profile?.companyId, tableNumber]);
-  const { data: tables } = useCollection<Table>(tableQuery);
+  const { data: tables, loading: tableLoading } = useCollection<Table>(tableQuery);
   const table = tables?.[0] ?? null;
 
-  // Pedido aberto da mesa
   const orderRef = useMemo(() => {
     if (!db || !table?.currentOrderId) return null;
     return doc(db, 'orders', table.currentOrderId);
   }, [db, table?.currentOrderId]);
   const { data: currentOrder } = useDoc<Order>(orderRef as any);
 
-  // Produtos e categorias
   const productsQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
     return query(collection(db, 'products'), where('companyId', '==', profile.companyId), where('available', '==', true));
@@ -66,7 +62,6 @@ export default function TablePage() {
   }, [db, profile?.companyId]);
   const { data: categories } = useCollection<Category>(categoriesQuery);
 
-  // Estado local
   const [cart, setCart] = useState<{ product: Product; quantity: number; observation: string }[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [guestsCount, setGuestsCount] = useState(1);
@@ -75,8 +70,8 @@ export default function TablePage() {
   const [showCart, setShowCart] = useState(false);
   const [showBillingConfirm, setShowBillingConfirm] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [concurrencyError, setConcurrencyError] = useState(false);
 
-  // Sincronizar dados da mesa se já estiver ocupada
   useEffect(() => {
     if (table?.status !== 'available') {
       setClientName(table?.clientName || '');
@@ -120,6 +115,15 @@ export default function TablePage() {
     setIsSubmitting(true);
 
     try {
+      const currentTableSnap = await getDoc(doc(db, 'tables', table.id));
+      const tableData = currentTableSnap.data() as Table;
+
+      if (!currentOrder && tableData.status !== 'available') {
+        setConcurrencyError(true);
+        setIsSubmitting(false);
+        return;
+      }
+
       const now = Date.now();
       const newItems: OrderItem[] = cart.map(item => ({
         id: `${item.product.id}-${now}-${Math.random().toString(36).slice(2)}`,
@@ -225,13 +229,12 @@ export default function TablePage() {
     }
   };
 
-  if (!table) return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin text-primary" /></div>;
+  if (tableLoading || !table) return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin text-primary" /></div>;
 
   const isBilling = table.status === 'billing';
 
   return (
     <div className="flex flex-col h-[calc(100vh-4rem)] overflow-hidden bg-background">
-      {/* Header da mesa - Fixo */}
       <div className="flex items-center justify-between px-4 py-3 border-b bg-card/50 backdrop-blur-md sticky top-0 z-30">
         <div className="flex items-center gap-2">
           <Button variant="ghost" size="icon" className="h-9 w-9 rounded-xl" onClick={() => router.back()}>
@@ -279,7 +282,6 @@ export default function TablePage() {
       </div>
 
       <div className="flex-1 overflow-y-auto scrollbar-none pb-20">
-        {/* Banner de Fechamento */}
         {isBilling && (
           <div className="bg-amber-500/10 border-b border-amber-500/20 px-4 py-3 flex items-center gap-3 animate-in fade-in slide-in-from-top-2">
             <AlertCircle className="h-5 w-5 text-amber-500 shrink-0" />
@@ -289,7 +291,6 @@ export default function TablePage() {
           </div>
         )}
 
-        {/* Identificação da Mesa */}
         <div className="p-4 bg-muted/10 border-b grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-1.5">
             <Label className="text-[9px] font-black uppercase text-muted-foreground flex items-center gap-1 ml-1">
@@ -350,7 +351,6 @@ export default function TablePage() {
           )}
         </div>
 
-        {/* Categorias */}
         <div className="sticky top-0 bg-background/95 backdrop-blur-md z-20 px-4 py-3 space-y-3 border-b shadow-sm">
           <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
             <button
@@ -373,7 +373,6 @@ export default function TablePage() {
           </div>
         </div>
 
-        {/* Grid de produtos */}
         <div className="px-4 py-4">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
             {filteredProducts.map(product => {
@@ -426,7 +425,6 @@ export default function TablePage() {
         </div>
       </div>
 
-      {/* Modal Carrinho */}
       <Dialog open={showCart} onOpenChange={setShowCart}>
         <DialogContent className="sm:max-w-md rounded-[2rem] p-0 overflow-hidden border-none shadow-2xl bg-background">
           <DialogHeader className="p-6 pb-4 bg-muted/20">
@@ -476,7 +474,6 @@ export default function TablePage() {
         </DialogContent>
       </Dialog>
 
-      {/* Modal Confirmação de Fechamento */}
       <Dialog open={showBillingConfirm} onOpenChange={setShowBillingConfirm}>
         <DialogContent className="sm:max-w-[400px] rounded-3xl p-6 overflow-hidden border-none shadow-2xl bg-background">
           <div className="flex flex-col items-center text-center gap-4 py-4">
@@ -496,6 +493,25 @@ export default function TablePage() {
               {isSubmitting ? <Loader2 className="animate-spin h-3 w-3" /> : <CheckCircle2 className="h-3 w-3" />}
               Confirmar Fechamento
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={concurrencyError} onOpenChange={setConcurrencyError}>
+        <DialogContent className="sm:max-w-[400px] rounded-3xl p-6 overflow-hidden border-none shadow-2xl bg-background">
+          <div className="flex flex-col items-center text-center gap-4 py-4">
+            <div className="h-16 w-16 rounded-2xl bg-destructive/10 flex items-center justify-center text-destructive">
+              <ShieldAlert className="h-8 w-8" />
+            </div>
+            <div>
+              <DialogTitle className="text-xl font-black uppercase tracking-tight">Mesa já ocupada</DialogTitle>
+              <DialogDescription className="text-xs mt-2 px-4">
+                Parece que outro colega acabou de ocupar esta mesa. O mapa de mesas foi atualizado.
+              </DialogDescription>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button className="w-full rounded-xl uppercase font-bold text-[10px]" onClick={() => router.push('/waiter')}>Voltar ao Mapa de Mesas</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
