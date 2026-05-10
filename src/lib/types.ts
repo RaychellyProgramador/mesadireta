@@ -8,7 +8,7 @@ export interface User {
   role: Role;
   companyId: string | null;
   avatar?: string;
-  accessCode?: string; // Código de acesso rápido/senha para funcionários
+  accessCode?: string;
   active: boolean;
   createdAt: number;
 }
@@ -56,16 +56,6 @@ export interface SystemConfig {
   plans: {
     basic: PlanPricing;
   };
-  paymentSettings?: {
-    stripePublicKey: string;
-    stripeSecretKey: string;
-    webhookSecret: string;
-  };
-  backupSettings?: {
-    autoBackup: boolean;
-    backupFrequency: 'daily' | 'weekly' | 'monthly';
-    lastBackupAt?: number;
-  };
 }
 
 export interface Category {
@@ -78,7 +68,7 @@ export interface Category {
 export interface Product {
   id: string;
   name: string;
-  description: string;
+  description?: string;
   price: number;
   categoryId: string;
   companyId: string;
@@ -104,6 +94,7 @@ export interface Table {
   number: number;
   capacity: number;
   guestsCount: number;
+  clientName?: string;
   status: 'available' | 'occupied' | 'billing' | 'cleaning';
   currentOrderId?: string | null;
   waiterId?: string | null;
@@ -116,6 +107,7 @@ export interface Order {
   id: string;
   tableId: string;
   tableNumber: number;
+  clientName?: string;
   waiterId: string;
   waiterName: string;
   companyId: string;
@@ -129,7 +121,6 @@ export interface Order {
   createdAt: number;
   updatedAt: number;
   closedAt?: number;
-  confirmedByCashierAt?: number;
   sentToKitchenAt?: number;
 }
 
