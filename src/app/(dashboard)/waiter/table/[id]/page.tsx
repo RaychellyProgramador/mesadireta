@@ -56,7 +56,7 @@ export default function TablePage() {
     if (!db || !profile?.companyId) return null;
     return query(collection(db, 'products'), where('companyId', '==', profile.companyId), where('available', '==', true));
   }, [db, profile?.companyId]);
-  const { data: products } = useCollection<Product>(productsQuery);
+  const { data: products, loading: productsLoading } = useCollection<Product>(productsQuery);
 
   const categoriesQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
