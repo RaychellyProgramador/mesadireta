@@ -9,10 +9,10 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { doc, updateDoc, collection, query, where, getDocs, writeBatch, deleteDoc, orderBy } from 'firebase/firestore';
+import { doc, updateDoc, collection, query, where, writeBatch, deleteDoc, orderBy } from 'firebase/firestore';
 import { Company, User, Table } from '@/lib/types';
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Save, LayoutGrid, Trash2, CheckCircle2, AlertCircle, Percent } from "lucide-react";
+import { Loader2, Save, LayoutGrid, Trash2, CheckCircle2, AlertCircle, Percent, Eraser } from "lucide-react";
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { cn } from "@/lib/utils";
@@ -113,6 +113,44 @@ export default function CompanySettingsPage() {
     }
   };
 
+  const removeExtraTables = async () => {
+    if (!db || !tables || !profile?.companyId) return;
+    const extras = tables.filter(t => t.number > tableCount);
+    
+    if (extras.length === 0) {
+      toast({ title: "Não há mesas excedentes." });
+      return;
+    }
+
+    const availableExtras = extras.filter(t => t.status === 'available');
+    const occupiedExtras = extras.filter(t => t.status !== 'available');
+
+    if (occupiedExtras.length > 0) {
+      toast({ 
+        variant: "destructive", 
+        title: "Mesas ocupadas detectadas", 
+        description: `Existem ${occupiedExtras.length} mesas extras em uso que não podem ser removidas agora.` 
+      });
+      return;
+    }
+
+    if (!confirm(`Deseja remover ${availableExtras.length} mesas que excedem o limite de ${tableCount}?`)) return;
+
+    setIsGenerating(true);
+    try {
+      const batch = writeBatch(db);
+      availableExtras.forEach(t => {
+        batch.delete(doc(db, 'tables', t.id));
+      });
+      await batch.commit();
+      toast({ title: `${availableExtras.length} mesas removidas com sucesso.` });
+    } catch (e) {
+      toast({ variant: "destructive", title: "Erro ao remover mesas" });
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
   const releaseTable = async (table: Table) => {
     if (!db) return;
     try {
@@ -142,6 +180,8 @@ export default function CompanySettingsPage() {
   };
 
   if (companyLoading) return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin" /></div>;
+
+  const extraCount = (tables?.filter(t => t.number > tableCount).length) || 0;
 
   return (
     <div className="p-4 md:p-6 lg:p-8 space-y-8">
@@ -206,12 +246,12 @@ export default function CompanySettingsPage() {
 
           <Card className="rounded-2xl border-border/50 shadow-sm">
             <CardHeader>
-              <CardTitle className="text-lg font-bold">Gerador de Mesas</CardTitle>
-              <CardDescription>Adicione novas mesas rapidamente.</CardDescription>
+              <CardTitle className="text-lg font-bold">Sincronização de Mesas</CardTitle>
+              <CardDescription>Mantenha o painel do garçom atualizado.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-1.5">
-                <Label className="text-[10px] font-bold uppercase text-muted-foreground">Total Desejado</Label>
+                <Label className="text-[10px] font-bold uppercase text-muted-foreground">Quantidade de Mesas</Label>
                 <div className="flex gap-2">
                   <Input type="number" value={tableCount} onChange={e => setTableCount(Number(e.target.value))} min={1} max={100} className="h-11" />
                   <Button 
@@ -224,8 +264,26 @@ export default function CompanySettingsPage() {
                     Sincronizar
                   </Button>
                 </div>
-                <p className="text-[10px] text-muted-foreground italic">Isso criará mesas sequencialmente até o número definido.</p>
+                <p className="text-[10px] text-muted-foreground italic">Cria mesas faltantes até o número #{tableCount}.</p>
               </div>
+
+              {extraCount > 0 && (
+                <div className="p-4 bg-destructive/5 border border-destructive/20 rounded-xl space-y-3 animate-in fade-in">
+                  <div className="flex items-center gap-2 text-destructive">
+                    <AlertCircle className="h-4 w-4" />
+                    <span className="text-[10px] font-bold uppercase">Mesas Excedentes: {extraCount}</span>
+                  </div>
+                  <p className="text-[9px] text-muted-foreground uppercase leading-relaxed">Existem mesas com número maior que {tableCount} no sistema. Elas aparecerão para os garçons até serem removidas.</p>
+                  <Button 
+                    variant="destructive" 
+                    className="w-full h-10 rounded-lg gap-2 font-bold text-[10px] uppercase"
+                    onClick={removeExtraTables}
+                    disabled={isGenerating}
+                  >
+                    <Eraser className="h-4 w-4" /> Remover Excedentes
+                  </Button>
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>
@@ -253,8 +311,13 @@ export default function CompanySettingsPage() {
                   </thead>
                   <tbody className="divide-y">
                     {tables?.map((table) => (
-                      <tr key={table.id} className="hover:bg-muted/5 transition-colors">
-                        <td className="px-6 py-4 font-black text-lg">#{table.number}</td>
+                      <tr key={table.id} className={cn("hover:bg-muted/5 transition-colors", table.number > tableCount && "bg-destructive/5")}>
+                        <td className="px-6 py-4 font-black text-lg">
+                          #{table.number}
+                          {table.number > tableCount && (
+                            <Badge variant="destructive" className="ml-2 text-[8px] h-4">EXCEDENTE</Badge>
+                          )}
+                        </td>
                         <td className="px-6 py-4">
                           <Badge 
                             variant={table.status === 'available' ? "outline" : "default"} 
