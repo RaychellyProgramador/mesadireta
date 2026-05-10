@@ -1,22 +1,21 @@
+
 "use client"
 
-import { useState, useEffect, Suspense, useMemo, useRef } from 'react';
+import { useState, useEffect, Suspense, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { 
   Loader2, 
   Utensils, 
-  X, 
-  Users, 
-  BellRing, 
-  HandPlatter, 
-  CheckCircle2
+  Table as TableIcon,
+  AlertTriangle,
+  RefreshCw
 } from "lucide-react";
-import { Table, User as AppUser, Order, OrderItem, Notification } from "@/lib/types";
+import { Table, User as AppUser, Notification } from "@/lib/types";
 import { useUser, useDoc, useFirestore, useAuth, useCollection, useMemoFirebase } from '@/firebase';
-import { doc, collection, query, where, updateDoc, orderBy } from 'firebase/firestore';
+import { doc, collection, query, where, orderBy } from 'firebase/firestore';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -28,9 +27,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/firebase/errors';
 
 function WaiterContent() {
   const router = useRouter();
@@ -54,10 +50,14 @@ function WaiterContent() {
 
   const tablesQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
-    return query(collection(db, 'tables'), where('companyId', '==', profile.companyId), orderBy('number', 'asc'));
+    return query(
+      collection(db, 'tables'), 
+      where('companyId', '==', profile.companyId), 
+      orderBy('number', 'asc')
+    );
   }, [db, profile?.companyId]);
 
-  const { data: tables, loading: loadingTables } = useCollection<Table>(tablesQuery);
+  const { data: tables, loading: loadingTables, error: tablesError } = useCollection<Table>(tablesQuery);
 
   // Notificações de itens prontos para o garçom
   const waiterNotifsQuery = useMemoFirebase(() => {
@@ -85,7 +85,14 @@ function WaiterContent() {
     }
   };
 
-  if (loadingAuth || loadingProfile) return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin text-primary" /></div>;
+  if (loadingAuth || loadingProfile || (user && loadingTables)) {
+    return (
+      <div className="flex h-[70vh] flex-col items-center justify-center gap-4">
+        <Loader2 className="animate-spin text-primary h-10 w-10" />
+        <p className="text-sm font-bold text-muted-foreground animate-pulse">CARREGANDO MAPA DE MESAS...</p>
+      </div>
+    );
+  }
 
   if (!user) {
     return (
@@ -107,35 +114,70 @@ function WaiterContent() {
     );
   }
 
+  if (!profile?.companyId) {
+    return (
+      <div className="flex h-[70vh] flex-col items-center justify-center text-center p-6 gap-4">
+        <AlertTriangle className="h-16 w-16 text-amber-500 opacity-50" />
+        <h2 className="text-xl font-black uppercase">Vínculo não encontrado</h2>
+        <p className="text-sm text-muted-foreground max-w-xs">Seu usuário ainda não está vinculado a nenhuma empresa. Contate o suporte ou seu administrador.</p>
+      </div>
+    );
+  }
+
   return (
     <div className="p-4 md:p-6 lg:p-8">
-      <header className="mb-6 md:mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+      <header className="mb-6 md:mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b pb-6">
         <div>
-          <h1 className="text-2xl font-bold md:text-3xl text-primary uppercase">Salão Principal</h1>
-          <p className="text-sm text-muted-foreground">Selecione uma mesa para atender.</p>
+          <h1 className="text-2xl font-bold md:text-3xl text-primary uppercase font-headline">Salão Principal</h1>
+          <p className="text-sm text-muted-foreground">Selecione uma mesa para atender ou abrir comanda.</p>
+        </div>
+        <div className="flex gap-2">
+          <Badge variant="outline" className="h-10 px-4 font-bold bg-muted/20">
+            {tables?.length || 0} Mesas Ativas
+          </Badge>
         </div>
       </header>
 
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8">
-        {tables?.map(table => (
-          <Card
-            key={table.id}
-            className={cn("relative cursor-pointer rounded-2xl transition-all duration-200 active:scale-95 border-2", table.status === 'available' ? "border-border/50 hover:border-primary/50" : "border-primary/30 bg-primary/5")}
-            onClick={() => router.push(`/waiter/table/${table.number}`)}
-          >
-            <CardContent className="flex flex-col items-center justify-center gap-1 p-3 md:p-4">
-              <span className="text-lg font-black md:text-xl">#{table.number}</span>
-              <Badge variant={table.status === 'available' ? 'outline' : 'default'} className="text-[10px] px-1.5 py-0">
-                {table.status === 'available' ? 'Livre' : table.status === 'billing' ? 'Conta' : 'Ocupada'}
-              </Badge>
-              <span className="text-[10px] text-muted-foreground">{table.guestsCount}p</span>
-            </CardContent>
-            {waiterNotifs?.some(n => n.tableNumber === table.number) && (
-              <span className="absolute -top-1 -right-1 flex h-3 w-3 rounded-full bg-emerald-500 animate-pulse" />
-            )}
-          </Card>
-        ))}
-      </div>
+      {tables?.length === 0 ? (
+        <div className="flex h-[50vh] flex-col items-center justify-center text-center p-6 gap-4 border-2 border-dashed rounded-3xl bg-muted/5">
+          <TableIcon className="h-16 w-16 text-muted-foreground opacity-20" />
+          <h2 className="text-lg font-black uppercase">Nenhuma mesa encontrada</h2>
+          <p className="text-sm text-muted-foreground max-w-xs">Peça ao administrador para gerar as mesas nas configurações da empresa.</p>
+          <Button variant="outline" className="mt-2 rounded-xl" onClick={() => router.refresh()}>
+            <RefreshCw className="h-4 w-4 mr-2" /> Atualizar
+          </Button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8">
+          {tables?.map(table => (
+            <Card
+              key={table.id}
+              className={cn(
+                "relative cursor-pointer rounded-2xl transition-all duration-200 active:scale-95 border-2 h-24 md:h-28 flex flex-col items-center justify-center shadow-sm", 
+                table.status === 'available' ? "border-border/50 hover:border-primary/50 bg-card" : "border-primary/30 bg-primary/5"
+              )}
+              onClick={() => router.push(`/waiter/table/${table.number}`)}
+            >
+              <CardContent className="flex flex-col items-center justify-center gap-1 p-0">
+                <span className="text-xl font-black md:text-2xl">#{table.number}</span>
+                <Badge 
+                  variant={table.status === 'available' ? 'outline' : 'default'} 
+                  className={cn(
+                    "text-[9px] px-1.5 py-0 uppercase font-black",
+                    table.status === 'available' ? "border-muted-foreground/30 text-muted-foreground" : "bg-primary text-primary-foreground"
+                  )}
+                >
+                  {table.status === 'available' ? 'Livre' : table.status === 'billing' ? 'Conta' : 'Ocupada'}
+                </Badge>
+                {table.guestsCount > 0 && <span className="text-[10px] font-bold text-muted-foreground">{table.guestsCount}p</span>}
+              </CardContent>
+              {waiterNotifs?.some(n => n.tableNumber === table.number) && (
+                <span className="absolute -top-1 -right-1 flex h-4 w-4 rounded-full bg-emerald-500 border-4 border-background animate-pulse" />
+              )}
+            </Card>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
