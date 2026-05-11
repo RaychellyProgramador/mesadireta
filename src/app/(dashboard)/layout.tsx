@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
+import { SidebarProvider } from '@/components/ui/sidebar';
 import { AppSidebar } from '@/components/layout/AppSidebar';
 import Navbar from '@/components/layout/Navbar';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
@@ -22,24 +22,23 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
   const { data: profile } = useDoc<User>(userDocRef);
 
-  // Define a lógica de visibilidade da barra lateral
-  // 1. Ocultar em rotas operacionais (cozinha, garçom, caixa)
-  // 2. Ocultar para cargos operacionais
-  const isOperationalRoute = pathname.startsWith('/kitchen') || pathname.startsWith('/waiter') || pathname.startsWith('/cashier');
+  const isOperationalRoute =
+    pathname.startsWith('/kitchen') ||
+    pathname.startsWith('/waiter') ||
+    pathname.startsWith('/cashier');
+
   const isStaffUser = profile && (profile.role === 'kitchen' || profile.role === 'waiter');
-  
-  // Exibe a sidebar apenas para cargos administrativos (admin/master) em rotas não operacionais
   const showSidebar = !isOperationalRoute && !isStaffUser && (profile?.role === 'admin' || profile?.role === 'master');
 
   return (
     <SidebarProvider>
       {showSidebar && <AppSidebar />}
-      <SidebarInset className="flex flex-col min-h-screen flex-1">
+      <div className="flex flex-col min-h-screen flex-1 w-full" suppressHydrationWarning>
         <Navbar />
         <main className="flex-1 overflow-y-auto w-full">
           {children}
         </main>
-      </SidebarInset>
+      </div>
     </SidebarProvider>
   );
 }
