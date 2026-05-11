@@ -23,26 +23,26 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   // Lógica de visualização para Staff (Garçom/Cozinha) sem barra lateral
   const isStaffOnly = profile && (profile.role === 'kitchen' || profile.role === 'waiter') && profile.role !== 'admin' && profile.role !== 'master';
 
-  if (isStaffOnly) {
-    return (
-      <div className="flex flex-col min-h-screen bg-background">
-        <Navbar />
-        <main className="flex-1 overflow-y-auto w-full">
-          {children}
-        </main>
-      </div>
-    );
-  }
-
   return (
     <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset className="flex flex-col min-h-screen">
-        <Navbar />
-        <main className="flex-1 overflow-y-auto w-full">
-          {children}
-        </main>
-      </SidebarInset>
+      {isStaffOnly ? (
+        <div className="flex flex-col min-h-screen bg-background w-full">
+          <Navbar />
+          <main className="flex-1 overflow-y-auto w-full">
+            {children}
+          </main>
+        </div>
+      ) : (
+        <div className="flex min-h-screen w-full">
+          <AppSidebar />
+          <SidebarInset className="flex flex-col min-h-screen flex-1">
+            <Navbar />
+            <main className="flex-1 overflow-y-auto w-full">
+              {children}
+            </main>
+          </SidebarInset>
+        </div>
+      )}
     </SidebarProvider>
   );
 }
