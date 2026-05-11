@@ -9,7 +9,7 @@ import { NotificationBell } from '@/components/NotificationBell';
 import { ModeToggle } from '@/components/ModeToggle';
 import { Button } from "@/components/ui/button";
 import { signOut } from "firebase/auth";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 
 const roleLabels: Record<string, string> = {
   admin: 'Administrador',
@@ -24,11 +24,16 @@ export default function Navbar() {
   const db = useFirestore();
   const auth = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
 
   const userDocRef = db && user ? doc(db, 'users', user.uid) : null;
   const { data: profile } = useDoc<User>(userDocRef);
 
-  const isStaffOnly = profile && (profile.role === 'kitchen' || profile.role === 'waiter') && profile.role !== 'admin' && profile.role !== 'master';
+  const isOperationalRoute = pathname.startsWith('/kitchen') || pathname.startsWith('/waiter') || pathname.startsWith('/cashier');
+  const isStaffUser = profile && (profile.role === 'kitchen' || profile.role === 'waiter');
+  
+  // Interface limpa para staff ou rotas de operação
+  const isStaffMode = isOperationalRoute || isStaffUser;
 
   const handleLogout = async () => {
     if (auth) {
@@ -41,9 +46,9 @@ export default function Navbar() {
     <header className="sticky top-0 z-40 w-full border-b border-border/50 bg-background/80 backdrop-blur-lg">
       <div className="flex h-14 md:h-16 items-center justify-between px-3 md:px-6">
         <div className="flex items-center gap-2 md:gap-4">
-          {!isStaffOnly && <SidebarTrigger className="h-9 w-9" />}
+          {!isStaffMode && <SidebarTrigger className="h-9 w-9" />}
           
-          <div className={isStaffOnly ? "flex items-center gap-2" : "flex items-center gap-2 md:hidden"}>
+          <div className={isStaffMode ? "flex items-center gap-2" : "flex items-center gap-2 md:hidden"}>
             <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary">
               <Utensils className="h-4 w-4 text-primary-foreground" />
             </div>
@@ -52,35 +57,36 @@ export default function Navbar() {
 
           <nav className="hidden md:block">
             <h2 className="text-sm font-semibold text-muted-foreground">
-              {profile?.role ? `Painel ${roleLabels[profile.role] || profile.role}` : 'Carregando...'}
+              {profile?.role ? `Painel ${roleLabels[profile.role] || profile.role}` : isOperationalRoute ? 'Acesso Restrito' : 'Carregando...'}
             </h2>
           </nav>
         </div>
 
         <div className="flex items-center gap-3">
           <ModeToggle />
-          <NotificationBell />
+          {user && <NotificationBell />}
           
-          <div className="hidden flex-col items-end text-right md:flex">
-            <span className="text-xs font-semibold leading-none">{profile?.name || 'Usuário'}</span>
-            <span className="text-[10px] text-muted-foreground uppercase tracking-wider mt-1">
-              {profile?.role ? (roleLabels[profile.role] || profile.role) : ''}
-            </span>
-          </div>
+          {user && (
+            <div className="hidden flex-col items-end text-right md:flex">
+              <span className="text-xs font-semibold leading-none">{profile?.name || 'Usuário'}</span>
+              <span className="text-[10px] text-muted-foreground uppercase tracking-wider mt-1">
+                {profile?.role ? (roleLabels[profile.role] || profile.role) : ''}
+              </span>
+            </div>
+          )}
 
-          {isStaffOnly ? (
+          {isStaffMode ? (
             <Button 
               variant="ghost" 
               size="icon" 
               className="h-9 w-9 text-destructive hover:bg-destructive/10"
               onClick={handleLogout}
+              title="Encerrar Turno"
             >
               <LogOut className="h-5 w-5" />
             </Button>
-          ) : (
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary md:hidden">
-              <span className="text-xs font-bold">{profile?.name?.charAt(0) || 'U'}</span>
-            </div>
+          ) : !user && (
+             <Button variant="ghost" className="text-xs font-bold uppercase" onClick={() => router.push('/login')}>Login</Button>
           )}
         </div>
       </div>
