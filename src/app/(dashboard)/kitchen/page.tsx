@@ -1,4 +1,3 @@
-
 "use client"
 
 import { useState, useEffect, Suspense, useMemo } from 'react';
@@ -54,6 +53,11 @@ function KitchenContent() {
   const [loginCode, setLoginCode] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [printingOrder, setPrintingOrder] = useState<Order | null>(null);
+  const [currentDate, setCurrentDate] = useState('');
+
+  useEffect(() => {
+    setCurrentDate(new Date().toLocaleDateString('pt-BR'));
+  }, []);
 
   const userDocRef = useMemo(() => {
     if (!db || !user) return null;
@@ -223,7 +227,7 @@ function KitchenContent() {
             <div className="flex items-center gap-3 mt-2">
               <Badge variant="outline" className="px-3 py-1 bg-primary/5 text-primary border-primary/20 font-black text-[10px] uppercase tracking-widest">Painel de Produção</Badge>
               <span className="text-[10px] font-black uppercase text-muted-foreground tracking-widest flex items-center gap-1">
-                <Timer className="h-3 w-3" /> {new Date().toLocaleDateString('pt-BR')}
+                <Timer className="h-3 w-3" /> {currentDate}
               </span>
             </div>
           </div>
