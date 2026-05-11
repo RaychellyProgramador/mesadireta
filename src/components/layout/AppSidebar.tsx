@@ -1,4 +1,3 @@
-
 "use client"
 
 import * as React from "react"
@@ -43,7 +42,7 @@ const roleLabels: Record<string, string> = {
   master: 'Master Admin'
 };
 
-export function AppSidebar() {
+function AppSidebarInner() {
   const pathname = usePathname()
   const router = useRouter()
   const auth = useAuth()
@@ -90,7 +89,7 @@ export function AppSidebar() {
   const navItems = getNavItems()
 
   return (
-    <Sidebar collapsible="icon">
+    <Sidebar collapsible="icon" suppressHydrationWarning>
       <SidebarHeader className="border-b border-border/50 p-4">
         <div className="flex items-center gap-3">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary">
@@ -160,4 +159,20 @@ export function AppSidebar() {
       </SidebarFooter>
     </Sidebar>
   )
+}
+
+export function AppSidebar() {
+  const [mounted, setMounted] = React.useState(false);
+
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!mounted) {
+    return (
+      <div className="hidden md:block w-[3rem] border-r h-screen bg-sidebar" suppressHydrationWarning />
+    );
+  }
+
+  return <AppSidebarInner />;
 }
