@@ -1,4 +1,3 @@
-
 "use client"
 
 import { useState, useMemo, use, useEffect } from 'react';
@@ -34,7 +33,8 @@ import {
   X,
   ClipboardCheck,
   Zap,
-  Wallet2
+  Wallet2,
+  Save
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
@@ -673,7 +673,7 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
               </div>
             </div>
             <div className="space-y-2">
-              <Label className="text-[10px) font-black uppercase tracking-widest text-muted-foreground ml-1">Senha de Acesso (6 dígitos)</Label>
+              <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Senha de Acesso (6 dígitos)</Label>
               <div className="relative">
                 <Lock className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground opacity-40" />
                 <Input 
