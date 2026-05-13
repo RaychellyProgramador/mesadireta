@@ -1,10 +1,11 @@
+
 "use client"
 
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { useUser, useDoc, useFirestore, useAuth } from "@/firebase";
 import { doc } from 'firebase/firestore';
 import { User } from '@/lib/types';
-import { Utensils, LogOut } from "lucide-react";
+import { Utensils, LogOut, ArrowLeft } from "lucide-react";
 import { NotificationBell } from '@/components/NotificationBell';
 import { ModeToggle } from '@/components/ModeToggle';
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,9 @@ export default function Navbar() {
   // Interface limpa para staff ou rotas de operação
   const isStaffMode = isOperationalRoute || isStaffUser;
 
+  // Páginas que não devem mostrar o botão de voltar (páginas raiz do dashboard)
+  const isRootDashboardPage = ['/admin', '/waiter', '/kitchen', '/cashier'].includes(pathname);
+
   const handleLogout = async () => {
     if (auth) {
       await signOut(auth);
@@ -46,6 +50,18 @@ export default function Navbar() {
     <header className="sticky top-0 z-40 w-full border-b border-border/50 bg-background/80 backdrop-blur-lg">
       <div className="flex h-14 md:h-16 items-center justify-between px-3 md:px-6">
         <div className="flex items-center gap-2 md:gap-4">
+          {!isRootDashboardPage && (
+            <Button 
+              variant="ghost" 
+              size="icon" 
+              className="h-9 w-9 rounded-xl hover:bg-muted"
+              onClick={() => router.back()}
+              title="Voltar"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+          )}
+
           {!isStaffMode && <SidebarTrigger className="h-9 w-9" />}
           
           <div className={isStaffMode ? "flex items-center gap-2" : "flex items-center gap-2 md:hidden"}>
