@@ -881,7 +881,7 @@ export default function CashierPage() {
                   <div id="receipt-print" className="receipt-thermal-wrapper">
                     <div className="thermal-content">
                       <div className="thermal-header">
-                        <p className="thermal-co-name">{company?.name?.toUpperCase() || 'MESADIRETA'}</p>
+                        <p className="thermal-co-name">{company?.name?.toUpperCase() || 'MESA DIRETA'}</p>
                         <p className="thermal-sub">COMPROVANTE DE PAGAMENTO</p>
                         <p className="thermal-date">{formatDateTime(receiptData.paidAt)}</p>
                       </div>
@@ -910,7 +910,7 @@ export default function CashierPage() {
                       <div className="thermal-divider-heavy"></div>
 
                       <div className="thermal-summary">
-                        <div className="thermal-row-flex"><span>CONSUMO:</span> <span>{fmt(receiptData.totalItems)}</span></div>
+                        <div className="thermal-row-flex"><span>SUBTOTAL:</span> <span>{fmt(receiptData.totalItems)}</span></div>
                         <div className="thermal-row-flex"><span>GORJETA:</span> <span>{fmt(receiptData.serviceCharge)}</span></div>
                         <div className="thermal-row-flex thermal-total-line">
                           <span>TOTAL PAGO:</span> 
@@ -927,11 +927,11 @@ export default function CashierPage() {
 
                       <div className="thermal-footer">
                         <p>OBRIGADO PELA PREFERENCIA!</p>
-                        <p className="thermal-brand">MESADIRETA SYSTEMS</p>
+                        <p className="thermal-brand">MESA DIRETA SMART SYSTEMS</p>
                       </div>
                     </div>
                   </div>
-                  <Button variant="outline" className="w-full h-14 rounded-2xl gap-3 font-black uppercase text-[10px] tracking-widest border-2 mt-4" onClick={() => window.print()}>
+                  <Button variant="outline" className="w-full h-14 rounded-2xl gap-3 font-black uppercase text-[10px] tracking-widest border-2 mt-4 transition-all hover:bg-muted active:scale-95" onClick={() => window.print()}>
                     <Printer className="h-5 w-5" /> Imprimir Recibo
                   </Button>
                 </div>
@@ -945,7 +945,7 @@ export default function CashierPage() {
       <div id="daily-sales-report" className="daily-report-thermal-container">
         <div className="thermal-report-wrapper">
           <div className="thermal-header">
-            <p className="thermal-co-name">{company?.name?.toUpperCase() || 'MESADIRETA'}</p>
+            <p className="thermal-co-name">{company?.name?.toUpperCase() || 'MESA DIRETA'}</p>
             <p className="thermal-sub">RELATORIO DIARIO DE VENDAS</p>
             <p className="thermal-date">DATA: {new Date().toLocaleDateString('pt-BR')}</p>
           </div>
@@ -954,13 +954,14 @@ export default function CashierPage() {
 
           <div className="thermal-summary-boxes">
             <div className="thermal-row-flex thermal-total-line">
-              <span>TOTAL GERAL:</span>
+              <span>FATURAMENTO TOTAL:</span>
               <span>{fmt(totalHoje)}</span>
             </div>
-            <div className="thermal-method-summary">
+            <div className="thermal-method-summary" style={{ marginTop: '4mm' }}>
+              <p style={{ fontSize: '9px', fontWeight: 900, marginBottom: '2mm', textAlign: 'center' }}>DISTRIBUICAO POR METODO</p>
               {Object.entries(summaryByMethod).map(([method, total]) => (
                 <div key={method} className="thermal-row-flex">
-                  <span className="capitalize">{method}:</span>
+                  <span className="capitalize">{method.toUpperCase()}:</span>
                   <span>{fmt(total)}</span>
                 </div>
               ))}
@@ -986,9 +987,10 @@ export default function CashierPage() {
 
           <div className="thermal-footer">
             <div className="thermal-divider-heavy"></div>
-            <p>GERADO EM {new Date().toLocaleString('pt-BR')}</p>
+            <p style={{ marginTop: '8mm' }}>FECHAMENTO GERADO EM {new Date().toLocaleString('pt-BR')}</p>
             <div className="thermal-sig-line"></div>
             <p>ASSINATURA RESPONSAVEL</p>
+            <p className="thermal-brand">MESA DIRETA v2.5</p>
           </div>
         </div>
       </div>
@@ -1028,26 +1030,27 @@ export default function CashierPage() {
           }
 
           .thermal-header { text-align: center; margin-bottom: 4mm; }
-          .thermal-co-name { font-size: 16px; font-weight: 900; }
-          .thermal-sub { font-size: 10px; font-weight: 900; margin: 1mm 0; }
-          .thermal-date { font-size: 9px; opacity: 0.8; }
+          .thermal-co-name { font-size: 18px; font-weight: 900; line-height: 1.2; }
+          .thermal-sub { font-size: 10px; font-weight: 900; margin: 1mm 0; border: 0.2mm solid black; display: inline-block; padding: 0.5mm 2mm; }
+          .thermal-date { font-size: 9px; opacity: 0.8; margin-top: 1mm; }
           
           .thermal-divider-dots { border-top: 0.5mm dotted black; margin: 3mm 0; width: 100%; }
-          .thermal-divider-heavy { border-top: 1mm solid black; margin: 3mm 0; width: 100%; }
+          .thermal-divider-heavy { border-top: 1.2mm solid black; margin: 3mm 0; width: 100%; }
 
-          .thermal-row-flex { display: flex; justify-content: space-between; width: 100%; font-size: 11px; font-weight: 900; margin: 1mm 0; }
-          .thermal-total-line { font-size: 14px; border: 0.5mm solid black; padding: 2mm; margin-top: 2mm; }
+          .thermal-row-flex { display: flex; justify-content: space-between; width: 100%; font-size: 11px; font-weight: 900; margin: 1.5mm 0; }
+          .thermal-total-line { font-size: 15px; border: 0.8mm solid black; padding: 2.5mm; margin-top: 2mm; }
           
           .thermal-items { margin: 2mm 0; }
           .thermal-item-line { display: flex; flex-direction: column; margin-bottom: 2mm; }
           .thermal-item-name { font-size: 11px; font-weight: 900; }
-          .thermal-item-price { font-size: 11px; text-align: right; }
+          .thermal-item-price { font-size: 11px; text-align: right; margin-top: 0.5mm; }
           
           .thermal-footer { text-align: center; font-size: 9px; font-weight: 900; margin-top: 6mm; }
           .thermal-brand { margin-top: 2mm; font-size: 8px; opacity: 0.5; }
           
-          .thermal-sig-line { border-top: 0.2mm solid black; width: 50mm; margin: 8mm auto 2mm auto; }
-          .thermal-table-head { border-bottom: 0.2mm solid black; padding-bottom: 1mm; margin-bottom: 1mm; }
+          .thermal-sig-line { border-top: 0.4mm solid black; width: 55mm; margin: 12mm auto 2mm auto; }
+          .thermal-table-head { border-bottom: 0.4mm solid black; padding-bottom: 1mm; margin-bottom: 1mm; }
+          .thermal-table-row { border-bottom: 0.1mm solid #ccc; }
         }
       `}</style>
     </div>

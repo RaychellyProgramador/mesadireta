@@ -105,7 +105,6 @@ function KitchenContent() {
 
   const isExpired = company?.expiresAt ? Date.now() > company.expiresAt : false;
 
-  // Consulta Geral de Pedidos
   const ordersQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
     return query(
@@ -116,7 +115,6 @@ function KitchenContent() {
 
   const { data: allOrders, loading: loadingOrders } = useCollection<Order>(ordersQuery);
 
-  // Filtra e ordena ordens de produção (Ativos)
   const productionOrders = useMemo(() => {
     if (!allOrders) return [];
     return allOrders
@@ -127,7 +125,6 @@ function KitchenContent() {
       .sort((a, b) => a.createdAt - b.createdAt);
   }, [allOrders]);
 
-  // Filtra e ordena ordens concluídas do dia (Histórico)
   const finishedOrders = useMemo(() => {
     if (!allOrders) return [];
     const startOfDay = new Date();
@@ -254,7 +251,6 @@ function KitchenContent() {
     );
   }
 
-  // Verifica expiração APÓS login
   if (isExpired && profile?.role !== 'master' && profile?.role !== 'admin') {
     return <ExpiredLicenseView companyName={company?.name || 'sua empresa'} />;
   }
@@ -328,7 +324,13 @@ function KitchenContent() {
                     </div>
                   </div>
                   <div className="flex flex-col items-end gap-2">
-                    <Button variant="ghost" size="icon" className="h-12 w-12 rounded-2xl bg-background shadow-inner hover:bg-primary/10 hover:text-primary" onClick={() => handlePrint(order)}>
+                    <Button 
+                      variant="ghost" 
+                      size="icon" 
+                      className="h-12 w-12 rounded-2xl bg-background shadow-inner hover:bg-primary/10 hover:text-primary transition-all active:scale-95" 
+                      onClick={() => handlePrint(order)}
+                      title="Imprimir Comanda"
+                    >
                       <Printer className="h-6 w-6" />
                     </Button>
                     <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 text-[9px] font-bold py-1">
@@ -353,9 +355,10 @@ function KitchenContent() {
                           )} />
                         </div>
                         {item.observation && (
-                          <div className="mt-1 p-3 bg-amber-500/10 rounded-2xl border-l-4 border-amber-500">
-                             <p className="text-[11px] font-black text-amber-600 uppercase italic flex items-center gap-2">
-                               <Zap className="h-3 w-3 fill-amber-500" /> {item.observation}
+                          <div className="mt-1 p-3 bg-amber-500/10 rounded-2xl border-l-4 border-amber-500 animate-in slide-in-from-left-2">
+                             <p className="text-[11px] font-black text-amber-600 uppercase italic flex items-start gap-2">
+                               <Zap className="h-3 w-3 fill-amber-500 shrink-0 mt-0.5" /> 
+                               <span className="leading-tight">{item.observation}</span>
                              </p>
                           </div>
                         )}
@@ -464,17 +467,19 @@ function KitchenContent() {
               </div>
               
               <div className="thermal-info-grid">
-                <p><strong>ATENDENTE:</strong> {printingOrder.waiterName || '-'}</p>
-                <p><strong>HORA:</strong> {formatTime(printingOrder.createdAt)}</p>
-                <p><strong>DATA:</strong> {currentDate}</p>
+                <div className="thermal-row-flex"><span>ATENDENTE:</span> <strong>{printingOrder.waiterName?.toUpperCase() || '-'}</strong></div>
+                <div className="thermal-row-flex"><span>HORA:</span> <strong>{formatTime(printingOrder.createdAt)}</strong></div>
+                <div className="thermal-row-flex"><span>DATA:</span> <strong>{currentDate}</strong></div>
               </div>
+
+              <div className="thermal-divider-dots"></div>
 
               <div className="thermal-items-list">
                 {printingOrder.items.map((item) => (
                   <div key={item.id} className="thermal-item-block">
                     <div className="thermal-item-row-big">
                       <span className="thermal-item-qty">{item.quantity}x</span>
-                      <span className="thermal-item-name">{item.productName}</span>
+                      <span className="thermal-item-name">{item.productName.toUpperCase()}</span>
                     </div>
                     {item.observation && (
                       <div className="thermal-observation">
@@ -487,7 +492,8 @@ function KitchenContent() {
 
               <div className="thermal-footer">
                 <div className="thermal-divider-heavy"></div>
-                <p>MESADIRETA INTELLIGENCE</p>
+                <p>MESA DIRETA SMART SYSTEMS</p>
+                <p className="thermal-brand">PRODUCAO GARANTIDA</p>
               </div>
            </div>
         </div>
@@ -531,7 +537,7 @@ function KitchenContent() {
             left: 0 !important; 
             width: 72mm !important; 
             margin: 0 !important; 
-            padding: 2mm !important; 
+            padding: 4mm !important; 
             background: white !important; 
             color: black !important; 
             font-family: 'Courier New', Courier, monospace !important;
@@ -554,10 +560,13 @@ function KitchenContent() {
           }
 
           .thermal-table-big {
-            font-size: 42px;
+            font-size: 48px;
             font-weight: 900;
             margin: 2mm 0;
             line-height: 1;
+            border: 1mm solid black;
+            display: inline-block;
+            padding: 2mm 6mm;
           }
 
           .thermal-divider-heavy {
@@ -567,19 +576,24 @@ function KitchenContent() {
             margin: 2mm 0;
           }
 
-          .thermal-info-grid {
-            font-size: 11px;
-            margin-bottom: 5mm;
-            line-height: 1.2;
+          .thermal-divider-dots {
+             border-top: 0.5mm dotted black;
+             margin: 3mm 0;
           }
 
-          .thermal-items-list {
-            width: 100%;
+          .thermal-row-flex {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            margin-bottom: 1mm;
+          }
+
+          .thermal-info-grid {
+            margin-bottom: 4mm;
           }
 
           .thermal-item-block {
             margin-bottom: 4mm;
-            border-bottom: 0.2mm dashed #000;
             padding-bottom: 2mm;
           }
 
@@ -590,23 +604,23 @@ function KitchenContent() {
           }
 
           .thermal-item-qty {
-            font-size: 24px;
+            font-size: 28px;
             font-weight: 900;
-            min-width: 10mm;
+            min-width: 12mm;
           }
 
           .thermal-item-name {
-            font-size: 18px;
+            font-size: 20px;
             font-weight: 900;
             line-height: 1.1;
-            text-transform: uppercase;
           }
 
           .thermal-observation {
-            font-size: 14px;
+            font-size: 16px;
             font-weight: 900;
             margin-top: 2mm;
-            padding: 1.5mm;
+            padding: 2mm;
+            background: #eee;
             border: 0.5mm solid black;
           }
 
@@ -616,6 +630,7 @@ function KitchenContent() {
             font-weight: 900;
             margin-top: 8mm;
           }
+          .thermal-brand { font-size: 8px; opacity: 0.5; margin-top: 1mm; }
         }
       `}</style>
     </div>

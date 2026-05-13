@@ -166,7 +166,7 @@ function PlanManagementView() {
 
             <div className="pt-4 border-t border-dashed">
                <Button 
-                className="w-full h-16 rounded-2xl font-black uppercase text-sm tracking-widest shadow-xl shadow-primary/20 gap-3" 
+                className="w-full h-16 rounded-2xl font-black uppercase text-sm tracking-widest shadow-xl shadow-primary/20 gap-3 transition-all hover:scale-[1.01] active:scale-95" 
                 onClick={handleSave} 
                 disabled={isSaving}
                >
@@ -392,11 +392,11 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
         </div>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
-            <Button className="h-14 rounded-2xl gap-3 font-black uppercase text-xs tracking-widest shadow-xl shadow-primary/20">
+            <Button className="h-14 rounded-2xl gap-3 font-black uppercase text-xs tracking-widest shadow-xl shadow-primary/20 transition-all hover:scale-105">
               <Plus className="h-5 w-5" /> Nova Empresa
             </Button>
           </DialogTrigger>
-          <DialogContent className="sm:max-w-lg rounded-[2.5rem] p-8 border-none shadow-2xl">
+          <DialogContent className="sm:max-w-lg rounded-[2.5rem] p-8 border-none shadow-2xl bg-background">
             <DialogHeader>
               <DialogTitle className="text-2xl font-black uppercase font-headline">Cadastrar Parceiro</DialogTitle>
               <DialogDescription className="text-[10px] font-bold uppercase tracking-widest">Inicie uma nova licença no ecossistema MesaDireta</DialogDescription>
@@ -472,8 +472,8 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
                 <p className="text-[9px] font-bold text-muted-foreground uppercase px-1">Esta será a senha para o primeiro login da empresa.</p>
               </div>
               
-              <Button type="submit" className="w-full h-16 rounded-2xl font-black uppercase text-sm mt-4 shadow-lg shadow-primary/20" disabled={isSubmitting}>
-                {isSubmitting ? <Loader2 className="animate-spin" /> : 'Finalizar Cadastro'}
+              <Button type="submit" className="w-full h-16 rounded-2xl font-black uppercase text-sm mt-4 shadow-lg shadow-primary/20 transition-all hover:bg-primary/90" disabled={isSubmitting}>
+                {isSubmitting ? <Loader2 className="animate-spin h-5 w-5" /> : 'Finalizar Cadastro'}
               </Button>
             </form>
           </DialogContent>
@@ -481,7 +481,7 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
       </header>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card className="rounded-[2rem] border-none bg-primary text-primary-foreground shadow-2xl shadow-primary/20">
+        <Card className="rounded-[2rem] border-none bg-primary text-primary-foreground shadow-2xl shadow-primary/20 transition-all hover:scale-[1.02]">
           <CardHeader className="pb-2">
             <div className="flex justify-between items-center">
               <span className="text-[10px] font-black uppercase tracking-[0.2em] opacity-70">Empresas Ativas</span>
@@ -494,7 +494,7 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
           </CardContent>
         </Card>
         
-        <Card className="rounded-[2rem] border-none bg-emerald-500 text-white shadow-2xl shadow-emerald-500/20">
+        <Card className="rounded-[2rem] border-none bg-emerald-500 text-white shadow-2xl shadow-emerald-500/20 transition-all hover:scale-[1.02]">
           <CardHeader className="pb-2">
             <div className="flex justify-between items-center">
               <span className="text-[10px] font-black uppercase tracking-[0.2em] opacity-70">MRR Estimado</span>
@@ -507,7 +507,7 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
           </CardContent>
         </Card>
 
-        <Card className="rounded-[2rem] border-none bg-muted/20 shadow-sm border border-border/50">
+        <Card className="rounded-[2rem] border-none bg-muted/20 shadow-sm border border-border/50 transition-all hover:bg-muted/30">
           <CardHeader className="pb-2">
             <div className="flex justify-between items-center">
               <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">Novas (30 dias)</span>
@@ -594,7 +594,7 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
                            <Button 
                             variant="ghost" 
                             size="icon" 
-                            className="h-10 w-10 rounded-xl hover:bg-primary/10 text-primary"
+                            className="h-10 w-10 rounded-xl hover:bg-primary/10 text-primary transition-all active:scale-90"
                             onClick={() => setCertCompany(company)}
                             title="Comprovante de Cadastro"
                           >
@@ -603,7 +603,7 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
                           <Button 
                             variant="ghost" 
                             size="icon" 
-                            className="h-10 w-10 rounded-xl hover:bg-primary/10 text-primary"
+                            className="h-10 w-10 rounded-xl hover:bg-primary/10 text-primary transition-all active:scale-90"
                             onClick={() => handleEditClick(company)}
                             title="Editar Cadastro / Renovar"
                           >
@@ -613,7 +613,7 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
                             variant="ghost" 
                             size="icon" 
                             className={cn(
-                              "h-10 w-10 rounded-xl transition-all",
+                              "h-10 w-10 rounded-xl transition-all active:scale-90",
                               company.active ? "text-destructive hover:bg-destructive/10" : "text-emerald-500 hover:bg-emerald-500/10"
                             )}
                             onClick={() => toggleCompanyStatus(company)}
@@ -624,7 +624,7 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
                           <Button 
                             variant="ghost" 
                             size="icon" 
-                            className="h-10 w-10 rounded-xl hover:bg-destructive/10 text-destructive/40 hover:text-destructive"
+                            className="h-10 w-10 rounded-xl hover:bg-destructive/10 text-destructive/40 hover:text-destructive transition-all active:scale-90"
                             onClick={() => deleteCompany(company)}
                             title="Excluir Empresa"
                           >
@@ -649,6 +649,7 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
         </CardContent>
       </Card>
 
+      {/* Comprovante Térmico de Licença */}
       <Dialog open={!!certCompany} onOpenChange={() => setCertCompany(null)}>
         <DialogContent className="sm:max-w-2xl rounded-[2.5rem] p-0 border-none shadow-2xl overflow-hidden bg-white text-black">
           <DialogHeader className="sr-only">
@@ -657,60 +658,59 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
           </DialogHeader>
 
           <div className="p-10 space-y-8 print:p-0 thermal-print-voucher" id="license-voucher-print">
-            <div className="flex flex-col items-center text-center gap-4 border-b border-dashed border-black pb-8">
+            <div className="flex flex-col items-center text-center gap-4 border-b-4 border-black pb-8">
               <div className="h-20 w-20 rounded-[2rem] bg-black flex items-center justify-center text-white shadow-xl rotate-3">
                 <ClipboardCheck className="h-10 w-10 -rotate-3" />
               </div>
               <div>
-                <h2 className="text-2xl font-black uppercase font-headline tracking-tighter">Comprovante de Licença</h2>
-                <p className="text-[10px] font-bold uppercase tracking-[0.3em] opacity-40">MesaDireta Smart Intelligence</p>
+                <h2 className="text-3xl font-black uppercase font-headline tracking-tighter">LICENCA ATIVA</h2>
+                <p className="text-[10px] font-bold uppercase tracking-[0.3em] opacity-60">MESA DIRETA SMART INTELLIGENCE</p>
               </div>
             </div>
 
             <div className="space-y-6">
-               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 thermal-voucher-grid">
+               <div className="grid grid-cols-1 gap-4 thermal-voucher-grid">
                  <div className="space-y-1">
-                   <Label className="text-[10px] font-black uppercase opacity-40">Nome da Empresa</Label>
-                   <p className="text-xl font-black uppercase tracking-tight">{certCompany?.name}</p>
+                   <Label className="text-[10px] font-black uppercase opacity-60">EMPRESA:</Label>
+                   <p className="text-2xl font-black uppercase tracking-tight">{certCompany?.name}</p>
                  </div>
                  <div className="space-y-1">
-                   <Label className="text-[10px] font-black uppercase opacity-40">Identificador (Slug)</Label>
-                   <p className="text-xl font-mono font-bold">/{certCompany?.slug}</p>
+                   <Label className="text-[10px] font-black uppercase opacity-60">URL DE ACESSO:</Label>
+                   <p className="text-xl font-mono font-bold">mesadireta.com/{certCompany?.slug}</p>
                  </div>
                  <div className="space-y-1">
-                   <Label className="text-[10px] font-black uppercase opacity-40">E-mail Cadastrado</Label>
+                   <Label className="text-[10px] font-black uppercase opacity-60">E-MAIL:</Label>
                    <p className="text-lg font-bold">{certCompany?.email}</p>
                  </div>
                  <div className="space-y-1">
-                   <Label className="text-[10px] font-black uppercase opacity-40">Plano / Expiração</Label>
+                   <Label className="text-[10px] font-black uppercase opacity-60">VALIDADE:</Label>
                    <div className="flex items-center gap-2">
-                     <Badge className="bg-black text-white rounded-lg font-black text-[9px] uppercase">{certCompany?.plan}</Badge>
-                     <Badge variant="outline" className="border-black font-black text-[9px] uppercase">
-                       {certCompany?.expiresAt ? new Date(certCompany.expiresAt).toLocaleDateString('pt-BR') : 'Sem expiração'}
-                     </Badge>
+                     <p className="text-xl font-black uppercase">
+                       {certCompany?.expiresAt ? new Date(certCompany.expiresAt).toLocaleDateString('pt-BR') : 'ILIMITADO'}
+                     </p>
                    </div>
                  </div>
                </div>
 
-               <div className="p-8 bg-black/5 rounded-[2rem] border-2 border-dashed border-black flex flex-col items-center justify-center text-center gap-3">
+               <div className="p-8 bg-black/5 rounded-[2rem] border-4 border-dashed border-black flex flex-col items-center justify-center text-center gap-3">
                   <div className="flex items-center gap-2 text-black">
-                    <Zap className="h-4 w-4 fill-current" />
-                    <span className="text-[10px] font-black uppercase tracking-widest">Senha de Primeiro Acesso</span>
+                    <Zap className="h-5 w-5 fill-current" />
+                    <span className="text-[11px] font-black uppercase tracking-widest">SENHA DE PRIMEIRO ACESSO</span>
                   </div>
-                  <p className="text-6xl font-black tracking-[0.3em] font-mono">{certCompany?.accessCode}</p>
-                  <p className="text-[10px] font-bold uppercase opacity-50 max-w-[280px]">Utilize este código de 6 dígitos para autenticar o primeiro acesso ao painel.</p>
+                  <p className="text-7xl font-black tracking-[0.4em] font-mono leading-none my-2">{certCompany?.accessCode}</p>
+                  <p className="text-[10px] font-bold uppercase opacity-70 max-w-[280px]">Mantenha este código em segurança. Ele permite o primeiro login administrativo.</p>
                </div>
             </div>
 
-            <div className="pt-8 border-t border-dashed border-black flex flex-col items-center gap-6">
-              <p className="text-[9px] font-bold uppercase opacity-30 text-center italic">Gerado em {new Date().toLocaleString('pt-BR')} por Master Admin</p>
+            <div className="pt-8 border-t-4 border-black flex flex-col items-center gap-6">
+              <p className="text-[9px] font-black uppercase text-center italic">EMITIDO EM {new Date().toLocaleString('pt-BR')}</p>
               
               <div className="grid grid-cols-2 gap-3 w-full print:hidden">
                 <Button variant="outline" className="h-14 rounded-2xl gap-2 font-black uppercase text-[10px] tracking-widest border-2" onClick={() => setCertCompany(null)}>
                   <X className="h-4 w-4" /> Fechar
                 </Button>
-                <Button className="h-14 rounded-2xl gap-2 font-black uppercase text-[10px] tracking-widest bg-black hover:bg-black/90 shadow-xl" onClick={() => window.print()}>
-                  <Printer className="h-4 w-4" /> Imprimir Comprovante
+                <Button className="h-14 rounded-2xl gap-2 font-black uppercase text-[10px] tracking-widest bg-black hover:bg-black/90 shadow-xl transition-all active:scale-95" onClick={() => window.print()}>
+                  <Printer className="h-4 w-4" /> Imprimir Cupom
                 </Button>
               </div>
             </div>
@@ -719,7 +719,7 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
       </Dialog>
 
       <Dialog open={!!editingCompany} onOpenChange={(open) => !open && setEditingCompany(null)}>
-        <DialogContent className="sm:max-w-lg rounded-[2.5rem] p-8 border-none shadow-2xl">
+        <DialogContent className="sm:max-w-lg rounded-[2.5rem] p-8 border-none shadow-2xl bg-background">
           <DialogHeader>
             <DialogTitle className="text-2xl font-black uppercase font-headline">Editar Parceiro</DialogTitle>
             <DialogDescription className="text-[10px] font-bold uppercase tracking-widest">Atualize as informações e renove a licença</DialogDescription>
@@ -797,8 +797,8 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
             
             <div className="grid grid-cols-2 gap-3 pt-2">
               <Button type="button" variant="ghost" className="h-16 rounded-2xl font-black uppercase text-sm" onClick={() => setEditingCompany(null)}>Cancelar</Button>
-              <Button type="submit" className="h-16 rounded-2xl font-black uppercase text-sm shadow-lg shadow-primary/20" disabled={isSubmitting}>
-                {isSubmitting ? <Loader2 className="animate-spin" /> : 'Salvar Alterações'}
+              <Button type="submit" className="h-16 rounded-2xl font-black uppercase text-sm shadow-lg shadow-primary/20 transition-all hover:bg-primary/90" disabled={isSubmitting}>
+                {isSubmitting ? <Loader2 className="animate-spin h-5 w-5" /> : 'Salvar Alterações'}
               </Button>
             </div>
           </form>
@@ -827,14 +827,14 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
             top: 0 !important;
             width: 72mm !important;
             margin: 0 !important;
-            padding: 4mm !important;
+            padding: 5mm !important;
             box-shadow: none !important;
             border: none !important;
             background: white !important;
             font-family: 'Courier New', Courier, monospace !important;
           }
           .thermal-voucher-grid { display: block !important; }
-          .thermal-voucher-grid > div { margin-bottom: 3mm; }
+          .thermal-voucher-grid > div { margin-bottom: 4mm; border-bottom: 0.2mm dashed #000; padding-bottom: 2mm; }
           .print\:hidden {
             display: none !important;
           }
@@ -956,7 +956,7 @@ function CompanyAdminDashboard({ profile }: { profile: User }) {
       )}
 
       <div className="grid grid-cols-2 gap-3 md:gap-6 lg:grid-cols-4">
-        <Card className="rounded-2xl border-none shadow-sm bg-primary/5">
+        <Card className="rounded-2xl border-none shadow-sm bg-primary/5 transition-all hover:bg-primary/10">
           <CardHeader className="pb-2 p-4 flex flex-row items-center justify-between">
             <CardTitle className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Faturamento Pago</CardTitle>
             <TrendingUp className="h-4 w-4 text-primary" />
@@ -966,7 +966,7 @@ function CompanyAdminDashboard({ profile }: { profile: User }) {
           </CardContent>
         </Card>
         
-        <Card className="rounded-2xl border-none shadow-sm bg-amber-500/5">
+        <Card className="rounded-2xl border-none shadow-sm bg-amber-500/5 transition-all hover:bg-amber-500/10">
           <CardHeader className="pb-2 p-4 flex flex-row items-center justify-between">
             <CardTitle className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Em Aberto</CardTitle>
             <ShoppingCart className="h-4 w-4 text-amber-500" />
@@ -976,7 +976,7 @@ function CompanyAdminDashboard({ profile }: { profile: User }) {
           </CardContent>
         </Card>
 
-        <Card className="rounded-2xl border-none shadow-sm">
+        <Card className="rounded-2xl border-none shadow-sm transition-all hover:bg-muted/10">
           <CardHeader className="pb-2 p-4 flex flex-row items-center justify-between">
             <CardTitle className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Mesas Ativas</CardTitle>
             <TableIcon className="h-4 w-4 text-blue-500" />
@@ -986,7 +986,7 @@ function CompanyAdminDashboard({ profile }: { profile: User }) {
           </CardContent>
         </Card>
 
-        <Card className="rounded-2xl border-none shadow-sm">
+        <Card className="rounded-2xl border-none shadow-sm transition-all hover:bg-muted/10">
           <CardHeader className="pb-2 p-4 flex flex-row items-center justify-between">
             <CardTitle className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Novos Pedidos</CardTitle>
             <Clock className="h-4 w-4 text-purple-500" />
