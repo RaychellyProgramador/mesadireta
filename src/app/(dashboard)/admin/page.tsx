@@ -113,7 +113,6 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
 
     setIsSubmitting(true);
 
-    // Geração automática de slug a partir do nome
     const generatedSlug = newCompanyName
       .toLowerCase()
       .trim()
@@ -169,13 +168,13 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
 
   const deleteCompany = async (company: Company) => {
     if (!db) return;
-    if (!confirm(`Deseja realmente EXCLUIR a empresa ${company.name}? Esta ação é irreversível.`)) return;
+    if (!confirm(`Deseja realmente EXCLUIR a empresa ${company.name}? Esta ação é irreversível e impedirá o acesso de todos os funcionários vinculados.`)) return;
     
     try {
       await deleteDoc(doc(db, 'companies', company.id));
-      toast({ title: "Empresa Excluída" });
+      toast({ title: "Empresa Excluída", description: "O registro foi removido com sucesso." });
     } catch (e) {
-      toast({ variant: "destructive", title: "Erro ao excluir" });
+      toast({ variant: "destructive", title: "Erro ao excluir", description: "Ocorreu um problema ao tentar remover o registro." });
     }
   };
 
@@ -381,6 +380,7 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
                           size="icon" 
                           className="h-10 w-10 rounded-xl hover:bg-destructive/10 text-destructive/40 hover:text-destructive"
                           onClick={() => deleteCompany(company)}
+                          title="Excluir Empresa"
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
