@@ -77,7 +77,6 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
   // Estados do formulário de nova empresa
   const [newCompanyName, setNewCompanyName] = useState('');
   const [newCompanyEmail, setNewCompanyEmail] = useState('');
-  const [newCompanySlug, setNewCompanySlug] = useState('');
   const [newCompanyCycle, setNewCompanyCycle] = useState<'daily' | 'monthly'>('monthly');
 
   // Listagem de todas as empresas
@@ -98,10 +97,20 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
     if (!db) return;
     setIsSubmitting(true);
 
+    // Geração automática de slug a partir do nome
+    const generatedSlug = newCompanyName
+      .toLowerCase()
+      .trim()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^\w\s-]/g, '')
+      .replace(/[\s_-]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+
     const companyData: Omit<Company, 'id'> = {
       name: newCompanyName,
       email: newCompanyEmail,
-      slug: newCompanySlug.toLowerCase().replace(/\s+/g, '-'),
+      slug: generatedSlug,
       ownerId: 'pending', // ID será vinculado quando o dono se cadastrar via link
       plan: 'basic',
       billingCycle: newCompanyCycle,
@@ -121,7 +130,6 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
       setIsDialogOpen(false);
       setNewCompanyName(''); 
       setNewCompanyEmail('');
-      setNewCompanySlug(''); 
     } catch (error) {
       toast({ variant: "destructive", title: "Erro ao cadastrar", description: "Verifique os dados e tente novamente." });
     } finally {
@@ -184,29 +192,17 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Identificador (Slug)</Label>
-                  <Input 
-                    placeholder="ex: pizzaria-bairro" 
-                    className="h-14 rounded-2xl bg-muted/30 border-none shadow-inner font-bold" 
-                    value={newCompanySlug} 
-                    onChange={e => setNewCompanySlug(e.target.value)}
-                    required 
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Ciclo de Cobrança</Label>
-                  <Select value={newCompanyCycle} onValueChange={(v: any) => setNewCompanyCycle(v)}>
-                    <SelectTrigger className="h-14 rounded-2xl bg-muted/30 border-none shadow-inner font-bold">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="monthly">Mensal</SelectItem>
-                      <SelectItem value="daily">Diário (Variável)</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
+              <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Ciclo de Cobrança</Label>
+                <Select value={newCompanyCycle} onValueChange={(v: any) => setNewCompanyCycle(v)}>
+                  <SelectTrigger className="h-14 rounded-2xl bg-muted/30 border-none shadow-inner font-bold">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="monthly">Mensal</SelectItem>
+                    <SelectItem value="daily">Diário (Variável)</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
               <Button type="submit" className="w-full h-16 rounded-2xl font-black uppercase text-sm mt-4 shadow-lg shadow-primary/20" disabled={isSubmitting}>
                 {isSubmitting ? <Loader2 className="animate-spin" /> : 'Finalizar Cadastro'}
