@@ -22,7 +22,8 @@ import {
   CheckCircle2,
   BellRing,
   ShieldAlert,
-  Timer
+  Timer,
+  Lock
 } from "lucide-react";
 import { Table, User as AppUser, Notification, Company, Order } from "@/lib/types";
 import { useUser, useDoc, useFirestore, useAuth, useCollection, useMemoFirebase } from '@/firebase';
@@ -198,6 +199,30 @@ function WaiterContent() {
     } catch (e) {}
   };
 
+  const handleTableSelection = (table: Table) => {
+    // Se a mesa estiver ocupada e o garçom atual NÃO for o responsável, bloqueia a seleção
+    if (table.status === 'occupied' && table.waiterId && table.waiterId !== user?.uid && profile?.role !== 'admin' && profile?.role !== 'master') {
+      toast({
+        variant: "destructive",
+        title: "Mesa Bloqueada",
+        description: `Esta mesa já está em atendimento por ${table.waiterName || 'outro garçom'}.`
+      });
+      return;
+    }
+
+    // Se estiver pedindo conta, também bloqueia edição por outros garçons
+    if (table.status === 'billing' && table.waiterId && table.waiterId !== user?.uid && profile?.role !== 'admin' && profile?.role !== 'master') {
+       toast({
+        variant: "destructive",
+        title: "Mesa em Fechamento",
+        description: `O garçom ${table.waiterName || 'original'} está finalizando o atendimento.`
+      });
+      return;
+    }
+
+    router.push(`/waiter/table/${table.number}`);
+  };
+
   if (loadingAuth || loadingProfile || (user && (loadingCompany || loadingTables))) {
     return (
       <div className="flex h-[70vh] flex-col items-center justify-center gap-4">
@@ -336,6 +361,7 @@ function WaiterContent() {
             const isReady = waiterNotifs?.some(n => n.tableNumber === table.number);
             const isOccupied = table.status === 'occupied';
             const isBilling = table.status === 'billing';
+            const isOtherWaiter = (isOccupied || isBilling) && table.waiterId !== user?.uid;
             
             return (
               <Card
@@ -346,7 +372,7 @@ function WaiterContent() {
                   isBilling ? "border-amber-500/40 bg-amber-500 text-white animate-pulse" : 
                   "border-primary bg-primary text-primary-foreground shadow-primary/20"
                 )}
-                onClick={() => router.push(`/waiter/table/${table.number}`)}
+                onClick={() => handleTableSelection(table)}
               >
                 <CardContent className="flex flex-col items-center justify-center gap-3 p-6 text-center">
                   <span className="text-5xl font-black font-headline tracking-tighter group-hover:scale-110 transition-transform">#{table.number}</span>
@@ -358,8 +384,15 @@ function WaiterContent() {
                       isBilling ? "bg-white text-amber-500" : "bg-white text-primary"
                     )}
                   >
-                    {table.status === 'available' ? 'Livre' : isBilling ? 'Conta' : 'Ocupada'}
+                    {table.status === 'available' ? 'LIVRE' : isBilling ? 'CONTA' : 'OCUPADA'}
                   </Badge>
+                  
+                  {isOtherWaiter && (
+                    <div className="absolute inset-0 bg-black/10 rounded-[2.5rem] flex flex-col items-center justify-center backdrop-blur-[1px] opacity-0 group-hover:opacity-100 transition-opacity">
+                      <Lock className="h-8 w-8 text-white/80" />
+                      <p className="text-[8px] font-black uppercase text-white mt-2 px-4 leading-tight">{table.waiterName || 'Outro Garçom'}</p>
+                    </div>
+                  )}
                 </CardContent>
                 
                 {isReady && (
