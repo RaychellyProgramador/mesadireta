@@ -405,6 +405,11 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
       {/* Modal de Comprovante de Cadastro */}
       <Dialog open={!!certCompany} onOpenChange={() => setCertCompany(null)}>
         <DialogContent className="sm:max-w-2xl rounded-[2.5rem] p-0 border-none shadow-2xl overflow-hidden bg-white text-black">
+          <DialogHeader className="sr-only">
+            <DialogTitle>Comprovante de Licença - {certCompany?.name}</DialogTitle>
+            <DialogDescription>Documento contendo os dados de acesso e ciclo de cobrança da empresa parceira.</DialogDescription>
+          </DialogHeader>
+
           <div className="p-10 space-y-8 print:p-0">
             {/* Cabeçalho do Comprovante */}
             <div className="flex flex-col items-center text-center gap-4 border-b border-dashed pb-8">
