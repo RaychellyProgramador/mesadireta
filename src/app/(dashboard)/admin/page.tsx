@@ -28,11 +28,16 @@ import {
   MoreVertical,
   Edit2,
   Mail,
-  Lock
+  Lock,
+  FileText,
+  Printer,
+  X,
+  ClipboardCheck,
+  Zap
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, orderBy, limit, doc, updateDoc, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, query, where, orderBy, limit, doc, updateDoc, addDoc, serverTimestamp, deleteDoc } from 'firebase/firestore';
 import { User, Order, Table as TableType, Company } from '@/lib/types';
 import { 
   BarChart, 
@@ -74,6 +79,9 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  
+  // Estado para o comprovante
+  const [certCompany, setCertCompany] = useState<Company | null>(null);
 
   // Estados do formulário de nova empresa
   const [newCompanyName, setNewCompanyName] = useState('');
@@ -156,6 +164,18 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
       toast({ title: `Empresa ${company.active ? 'Desativada' : 'Ativada'}` });
     } catch (e) {
       toast({ variant: "destructive", title: "Erro na operação" });
+    }
+  };
+
+  const deleteCompany = async (company: Company) => {
+    if (!db) return;
+    if (!confirm(`Deseja realmente EXCLUIR a empresa ${company.name}? Esta ação é irreversível.`)) return;
+    
+    try {
+      await deleteDoc(doc(db, 'companies', company.id));
+      toast({ title: "Empresa Excluída" });
+    } catch (e) {
+      toast({ variant: "destructive", title: "Erro ao excluir" });
     }
   };
 
@@ -338,6 +358,15 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
                          <Button 
                           variant="ghost" 
                           size="icon" 
+                          className="h-10 w-10 rounded-xl hover:bg-primary/10 text-primary"
+                          onClick={() => setCertCompany(company)}
+                          title="Comprovante de Cadastro"
+                        >
+                          <FileText className="h-4 w-4" />
+                        </Button>
+                         <Button 
+                          variant="ghost" 
+                          size="icon" 
                           className={cn(
                             "h-10 w-10 rounded-xl transition-all",
                             company.active ? "text-destructive hover:bg-destructive/10" : "text-emerald-500 hover:bg-emerald-500/10"
@@ -347,8 +376,13 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
                         >
                           <Power className="h-4 w-4" />
                         </Button>
-                        <Button variant="ghost" size="icon" className="h-10 w-10 rounded-xl hover:bg-primary/10">
-                          <Edit2 className="h-4 w-4" />
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="h-10 w-10 rounded-xl hover:bg-destructive/10 text-destructive/40 hover:text-destructive"
+                          onClick={() => deleteCompany(company)}
+                        >
+                          <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
                     </td>
@@ -367,6 +401,96 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
           )}
         </CardContent>
       </Card>
+
+      {/* Modal de Comprovante de Cadastro */}
+      <Dialog open={!!certCompany} onOpenChange={() => setCertCompany(null)}>
+        <DialogContent className="sm:max-w-2xl rounded-[2.5rem] p-0 border-none shadow-2xl overflow-hidden bg-white text-black">
+          <div className="p-10 space-y-8 print:p-0">
+            {/* Cabeçalho do Comprovante */}
+            <div className="flex flex-col items-center text-center gap-4 border-b border-dashed pb-8">
+              <div className="h-20 w-20 rounded-[2rem] bg-black flex items-center justify-center text-white shadow-xl rotate-3">
+                <ClipboardCheck className="h-10 w-10 -rotate-3" />
+              </div>
+              <div>
+                <h2 className="text-2xl font-black uppercase font-headline tracking-tighter">Comprovante de Licença</h2>
+                <p className="text-[10px] font-bold uppercase tracking-[0.3em] opacity-40">MesaDireta Smart Intelligence</p>
+              </div>
+            </div>
+
+            {/* Corpo do Comprovante */}
+            <div className="space-y-6">
+               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                 <div className="space-y-1">
+                   <Label className="text-[10px] font-black uppercase opacity-40">Nome da Empresa</Label>
+                   <p className="text-xl font-black uppercase tracking-tight">{certCompany?.name}</p>
+                 </div>
+                 <div className="space-y-1">
+                   <Label className="text-[10px] font-black uppercase opacity-40">Identificador (Slug)</Label>
+                   <p className="text-xl font-mono font-bold">/{certCompany?.slug}</p>
+                 </div>
+                 <div className="space-y-1">
+                   <Label className="text-[10px] font-black uppercase opacity-40">E-mail Cadastrado</Label>
+                   <p className="text-lg font-bold">{certCompany?.email}</p>
+                 </div>
+                 <div className="space-y-1">
+                   <Label className="text-[10px] font-black uppercase opacity-40">Plano / Ciclo</Label>
+                   <div className="flex items-center gap-2">
+                     <Badge className="bg-black text-white rounded-lg font-black text-[9px] uppercase">{certCompany?.plan}</Badge>
+                     <Badge variant="outline" className="border-black font-black text-[9px] uppercase">{certCompany?.billingCycle}</Badge>
+                   </div>
+                 </div>
+               </div>
+
+               <div className="p-8 bg-black/5 rounded-[2rem] border-2 border-dashed border-black/10 flex flex-col items-center justify-center text-center gap-3">
+                  <div className="flex items-center gap-2 text-primary">
+                    <Zap className="h-4 w-4 fill-current" />
+                    <span className="text-[10px] font-black uppercase tracking-widest">Senha de Primeiro Acesso</span>
+                  </div>
+                  <p className="text-6xl font-black tracking-[0.3em] font-mono">{certCompany?.accessCode}</p>
+                  <p className="text-[10px] font-bold uppercase opacity-50 max-w-[280px]">Utilize este código de 6 dígitos para autenticar o primeiro acesso ao painel.</p>
+               </div>
+            </div>
+
+            {/* Rodapé e Ações */}
+            <div className="pt-8 border-t border-dashed flex flex-col items-center gap-6">
+              <p className="text-[9px] font-bold uppercase opacity-30 text-center italic">Gerado em {new Date().toLocaleString('pt-BR')} por Master Admin</p>
+              
+              <div className="grid grid-cols-2 gap-3 w-full print:hidden">
+                <Button variant="outline" className="h-14 rounded-2xl gap-2 font-black uppercase text-[10px] tracking-widest border-2" onClick={() => setCertCompany(null)}>
+                  <X className="h-4 w-4" /> Fechar
+                </Button>
+                <Button className="h-14 rounded-2xl gap-2 font-black uppercase text-[10px] tracking-widest bg-black hover:bg-black/90 shadow-xl" onClick={() => window.print()}>
+                  <Printer className="h-4 w-4" /> Imprimir / PDF
+                </Button>
+              </div>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <style jsx global>{`
+        @media print {
+          body * {
+            visibility: hidden !important;
+          }
+          [role="dialog"], [role="dialog"] * {
+            visibility: visible !important;
+          }
+          [role="dialog"] {
+            position: absolute !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            box-shadow: none !important;
+            border: none !important;
+          }
+          .print\:hidden {
+            display: none !important;
+          }
+        }
+      `}</style>
     </div>
   );
 }
