@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -14,6 +13,20 @@ import {
 
 export function ModeToggle() {
   const { setTheme } = useTheme();
+  const [mounted, setMounted] = React.useState(false);
+
+  // Defer rendering until client-side hydration is complete
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!mounted) {
+    return (
+      <Button variant="ghost" size="icon" className="h-10 w-10 rounded-xl opacity-20 cursor-wait">
+        <Sun className="h-5 w-5" />
+      </Button>
+    );
+  }
 
   return (
     <DropdownMenu>
