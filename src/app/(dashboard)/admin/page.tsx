@@ -1,6 +1,7 @@
+
 "use client"
 
-import { useState, useMemo, use } from 'react';
+import { useState, useMemo, use, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { 
@@ -32,12 +33,13 @@ import {
   Printer,
   X,
   ClipboardCheck,
-  Zap
+  Zap,
+  Wallet2
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, orderBy, limit, doc, updateDoc, addDoc, serverTimestamp, deleteDoc } from 'firebase/firestore';
-import { User, Order, Table as TableType, Company } from '@/lib/types';
+import { collection, query, where, orderBy, limit, doc, updateDoc, addDoc, serverTimestamp, deleteDoc, setDoc } from 'firebase/firestore';
+import { User, Order, Table as TableType, Company, SystemConfig } from '@/lib/types';
 import { 
   BarChart, 
   Bar, 
@@ -71,14 +73,130 @@ import {
 
 const fmt = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
+// ─── PLAN MANAGEMENT VIEW ───────────────────────────────────────────────────
+function PlanManagementView() {
+  const db = useFirestore();
+  const { toast } = useToast();
+  const [isSaving, setIsSaving] = useState(false);
+  
+  const configRef = db ? doc(db, 'system', 'config') : null;
+  const { data: config, loading } = useDoc<SystemConfig>(configRef);
+  
+  const [monthlyPrice, setMonthlyPrice] = useState('199.90');
+  const [dailyPrice, setDailyPrice] = useState('9.90');
+
+  useEffect(() => {
+    if (config?.plans?.basic) {
+      setMonthlyPrice(config.plans.basic.monthly.toString());
+      setDailyPrice(config.plans.basic.daily.toString());
+    }
+  }, [config]);
+
+  const handleSave = async () => {
+    if (!db || !configRef) return;
+    setIsSaving(true);
+    try {
+      await setDoc(configRef, {
+        plans: {
+          basic: {
+            monthly: parseFloat(monthlyPrice.replace(',', '.')),
+            daily: parseFloat(dailyPrice.replace(',', '.'))
+          }
+        }
+      }, { merge: true });
+      toast({ title: "Planos Atualizados!", description: "Os novos valores serão aplicados em futuras faturas." });
+    } catch (e) {
+      toast({ variant: "destructive", title: "Erro ao salvar", description: "Não foi possível atualizar os valores dos planos." });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  if (loading) return <div className="py-20 flex justify-center"><Loader2 className="animate-spin text-primary h-10 w-10" /></div>;
+
+  return (
+    <div className="max-w-4xl mx-auto space-y-6">
+      <div className="flex items-center gap-4 mb-2">
+        <div className="h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary shadow-inner">
+          <Wallet2 className="h-6 w-6" />
+        </div>
+        <div>
+          <h2 className="text-2xl font-black uppercase font-headline tracking-tight">Gestão de Precificação</h2>
+          <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Configuração global de custos de licença</p>
+        </div>
+      </div>
+
+      <Card className="rounded-[2.5rem] border-none shadow-xl bg-card/60 backdrop-blur-sm overflow-hidden">
+         <CardHeader className="p-10 pb-4">
+           <CardTitle className="text-xl font-black uppercase font-headline">Plano Basic</CardTitle>
+           <CardDescription className="text-[10px] font-bold uppercase tracking-widest">O plano padrão para todas as empresas parceiras</CardDescription>
+         </CardHeader>
+         <CardContent className="p-10 pt-4 space-y-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+               <div className="space-y-3">
+                  <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Mensalidade Fixa (R$)</Label>
+                  <div className="relative">
+                    <span className="absolute left-5 top-1/2 -translate-y-1/2 font-black text-lg text-muted-foreground opacity-40">R$</span>
+                    <Input 
+                      placeholder="0,00" 
+                      className="h-16 rounded-2xl bg-background border-none shadow-inner font-black text-2xl pl-14 focus-visible:ring-primary/20" 
+                      value={monthlyPrice} 
+                      onChange={e => setMonthlyPrice(e.target.value)}
+                    />
+                  </div>
+                  <p className="text-[9px] font-bold text-muted-foreground uppercase px-1 leading-tight">Valor recorrente cobrado a cada 30 dias para usuários do ciclo mensal.</p>
+               </div>
+               <div className="space-y-3">
+                  <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Taxa Diária (R$)</Label>
+                  <div className="relative">
+                    <span className="absolute left-5 top-1/2 -translate-y-1/2 font-black text-lg text-muted-foreground opacity-40">R$</span>
+                    <Input 
+                      placeholder="0,00" 
+                      className="h-16 rounded-2xl bg-background border-none shadow-inner font-black text-2xl pl-14 focus-visible:ring-primary/20" 
+                      value={dailyPrice} 
+                      onChange={e => setDailyPrice(e.target.value)}
+                    />
+                  </div>
+                  <p className="text-[9px] font-bold text-muted-foreground uppercase px-1 leading-tight">Custo por dia de uso efetivo do sistema para empresas em modelo pré-pago ou variável.</p>
+               </div>
+            </div>
+
+            <div className="pt-4 border-t border-dashed">
+               <Button 
+                className="w-full h-16 rounded-2xl font-black uppercase text-sm tracking-widest shadow-xl shadow-primary/20 gap-3" 
+                onClick={handleSave} 
+                disabled={isSaving}
+               >
+                {isSaving ? <Loader2 className="animate-spin h-5 w-5" /> : <Save className="h-5 w-5" />}
+                Salvar Alterações de Preço
+               </Button>
+            </div>
+         </CardContent>
+      </Card>
+      
+      <div className="p-6 bg-primary/5 rounded-3xl border border-dashed border-primary/20 flex items-start gap-4">
+         <Zap className="h-5 w-5 text-primary shrink-0 mt-0.5" />
+         <div className="space-y-1">
+            <p className="text-[11px] font-black uppercase tracking-tight">Dica de Gestão</p>
+            <p className="text-[10px] font-bold text-muted-foreground uppercase leading-relaxed">
+              Alterar estes valores não altera contratos já assinados retroativamente, mas serve como base para o cálculo de novas licenças e renovações automáticas através do faturamento recorrente.
+            </p>
+         </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── MASTER ADMIN VIEW ───────────────────────────────────────────────────────
-function MasterAdminDashboard({ profile }: { profile: User }) {
+function MasterAdminDashboard({ profile, searchParams }: { profile: User, searchParams: any }) {
   const db = useFirestore();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   
+  const activeTab = searchParams?.tab || 'companies';
+
   // Estado para o comprovante e edição
   const [certCompany, setCertCompany] = useState<Company | null>(null);
   const [editingCompany, setEditingCompany] = useState<Company | null>(null);
@@ -217,6 +335,10 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
       toast({ variant: "destructive", title: "Erro ao excluir", description: "Ocorreu um problema ao tentar remover o registro." });
     }
   };
+
+  if (activeTab === 'plans') {
+    return <PlanManagementView />;
+  }
 
   return (
     <div className="space-y-8">
@@ -551,7 +673,7 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
               </div>
             </div>
             <div className="space-y-2">
-              <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Senha de Acesso (6 dígitos)</Label>
+              <Label className="text-[10px) font-black uppercase tracking-widest text-muted-foreground ml-1">Senha de Acesso (6 dígitos)</Label>
               <div className="relative">
                 <Lock className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground opacity-40" />
                 <Input 
@@ -870,8 +992,8 @@ function CompanyAdminDashboard({ profile }: { profile: User }) {
 }
 
 export default function AdminDashboardPage(props: { params: Promise<any>, searchParams: Promise<any> }) {
-  use(props.params || Promise.resolve({}));
-  use(props.searchParams || Promise.resolve({}));
+  const params = use(props.params || Promise.resolve({}));
+  const searchParams = use(props.searchParams || Promise.resolve({}));
   const { user } = useUser();
   const db = useFirestore();
 
@@ -884,7 +1006,7 @@ export default function AdminDashboardPage(props: { params: Promise<any>, search
   return (
     <div className="p-4 md:p-6 lg:p-8">
       {profile.role === 'master' ? (
-        <MasterAdminDashboard profile={profile} />
+        <MasterAdminDashboard profile={profile} searchParams={searchParams} />
       ) : (
         <CompanyAdminDashboard profile={profile} />
       )}
