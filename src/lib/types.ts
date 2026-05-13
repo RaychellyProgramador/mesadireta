@@ -56,6 +56,9 @@ export interface SystemConfig {
   maintenanceMode: boolean;
   announcement?: string;
   supportEmail: string;
+  backupEnabled: boolean;
+  backupEmail: string;
+  termsOfUse: string;
   plans: {
     basic: PlanPricing;
   };
