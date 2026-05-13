@@ -34,7 +34,9 @@ import {
   ClipboardCheck,
   Zap,
   Wallet2,
-  Save
+  Save,
+  ShieldAlert,
+  Timer
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
@@ -162,7 +164,7 @@ function PlanManagementView() {
                       onChange={e => setDailyPrice(e.target.value)}
                     />
                   </div>
-                  <p className="text-[9px] font-bold text-muted-foreground uppercase px-1 leading-tight">Custo por dia de uso efetivo do sistema para empresas em modelo pré-pago ou variável.</p>
+                  <p className="text-[9px] font-bold text-muted-foreground uppercase px-1 leading-tight">Custo por dia de acesso. O sistema bloqueia funções operacionais após o período contratado.</p>
                </div>
             </div>
 
@@ -182,9 +184,9 @@ function PlanManagementView() {
       <div className="p-6 bg-primary/5 rounded-3xl border border-dashed border-primary/20 flex items-start gap-4">
          <Zap className="h-5 w-5 text-primary shrink-0 mt-0.5" />
          <div className="space-y-1">
-            <p className="text-[11px] font-black uppercase tracking-tight">Dica de Gestão</p>
+            <p className="text-[11px] font-black uppercase tracking-tight">Regra de Bloqueio por Expiração</p>
             <p className="text-[10px] font-bold text-muted-foreground uppercase leading-relaxed">
-              Alterar estes valores não altera contratos já assinados retroativamente, mas serve como base para o cálculo de novas licenças e renovações automáticas através do faturamento recorrente.
+              O sistema calcula a data de expiração com base nos dias contratados. Quando expirado, os cargos "Garçom" e "Cozinha" perdem acesso imediato às telas de pedido e produção até que a licença seja renovada pelo Master Admin.
             </p>
          </div>
       </div>
@@ -211,12 +213,14 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
   const [newCompanyEmail, setNewCompanyEmail] = useState('');
   const [newCompanyCode, setNewCompanyCode] = useState('');
   const [newCompanyCycle, setNewCompanyCycle] = useState<'daily' | 'monthly'>('monthly');
+  const [newCompanyDays, setNewCompanyDays] = useState('30');
 
   // Estados do formulário de edição
   const [editName, setEditName] = useState('');
   const [editEmail, setEditEmail] = useState('');
   const [editCode, setEditCode] = useState('');
   const [editCycle, setEditCycle] = useState<'daily' | 'monthly'>('monthly');
+  const [editDays, setEditDays] = useState('30');
 
   // Listagem de todas as empresas
   const companiesQuery = useMemoFirebase(() => {
@@ -245,7 +249,6 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
     let secondaryApp;
     try {
       // 1. Criar Usuário no Firebase Authentication de forma isolada
-      // Usamos uma instância secundária para não deslogar o Master Admin atual
       const appName = `SecondaryAuth_${Date.now()}`;
       secondaryApp = initializeApp(firebaseConfig, appName);
       const secondaryAuth = getAuth(secondaryApp);
@@ -263,6 +266,9 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
         .replace(/[\s_-]+/g, '-')
         .replace(/^-+|-+$/g, '');
 
+      const days = parseInt(newCompanyDays) || 30;
+      const expiresAt = Date.now() + (days * 24 * 60 * 60 * 1000);
+
       // 3. Salvar Empresa no Firestore
       const companyData: Omit<Company, 'id'> = {
         name: newCompanyName,
@@ -274,6 +280,7 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
         billingCycle: newCompanyCycle,
         active: true,
         createdAt: Date.now(),
+        expiresAt: expiresAt,
         settings: {
           currency: 'BRL',
           maxTables: 20,
@@ -306,6 +313,7 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
       setNewCompanyName(''); 
       setNewCompanyEmail('');
       setNewCompanyCode('');
+      setNewCompanyDays('30');
       
     } catch (error: any) {
       console.error("Erro no cadastro:", error);
@@ -331,11 +339,15 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
 
     setIsSubmitting(true);
     try {
+      const days = parseInt(editDays) || 30;
+      const expiresAt = Date.now() + (days * 24 * 60 * 60 * 1000);
+
       await updateDoc(doc(db, 'companies', editingCompany.id), {
         name: editName,
         email: editEmail,
         accessCode: editCode,
-        billingCycle: editCycle
+        billingCycle: editCycle,
+        expiresAt: expiresAt
       });
       toast({ title: "Empresa Atualizada!" });
       setEditingCompany(null);
@@ -352,6 +364,9 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
     setEditEmail(company.email || '');
     setEditCode(company.accessCode || '');
     setEditCycle(company.billingCycle);
+    
+    const remainingDays = company.expiresAt ? Math.max(0, Math.ceil((company.expiresAt - Date.now()) / (24 * 60 * 60 * 1000))) : 0;
+    setEditDays(remainingDays.toString());
   };
 
   const toggleCompanyStatus = async (company: Company) => {
@@ -411,6 +426,34 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
                   required 
                 />
               </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Ciclo de Cobrança</Label>
+                  <Select value={newCompanyCycle} onValueChange={(v: any) => setNewCompanyCycle(v)}>
+                    <SelectTrigger className="h-14 rounded-2xl bg-muted/30 border-none shadow-inner font-bold text-xs uppercase">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="monthly" className="text-xs font-bold uppercase">Mensal</SelectItem>
+                      <SelectItem value="daily" className="text-xs font-bold uppercase">Diário (Variável)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Dias de Licença</Label>
+                  <div className="relative">
+                    <Timer className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground opacity-40" />
+                    <Input 
+                      type="number"
+                      min="1"
+                      className="h-14 rounded-2xl bg-muted/30 border-none shadow-inner font-bold pl-12 text-center" 
+                      value={newCompanyDays} 
+                      onChange={e => setNewCompanyDays(e.target.value)}
+                      required 
+                    />
+                  </div>
+                </div>
+              </div>
               <div className="space-y-2">
                 <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">E-mail de Contato</Label>
                 <div className="relative">
@@ -442,18 +485,7 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
                 </div>
                 <p className="text-[9px] font-bold text-muted-foreground uppercase px-1">Esta será a senha para o primeiro login da empresa.</p>
               </div>
-              <div className="space-y-2">
-                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Ciclo de Cobrança</Label>
-                <Select value={newCompanyCycle} onValueChange={(v: any) => setNewCompanyCycle(v)}>
-                  <SelectTrigger className="h-14 rounded-2xl bg-muted/30 border-none shadow-inner font-bold">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="monthly">Mensal</SelectItem>
-                    <SelectItem value="daily">Diário (Variável)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+              
               <Button type="submit" className="w-full h-16 rounded-2xl font-black uppercase text-sm mt-4 shadow-lg shadow-primary/20" disabled={isSubmitting}>
                 {isSubmitting ? <Loader2 className="animate-spin" /> : 'Finalizar Cadastro'}
               </Button>
@@ -522,82 +554,101 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
               <thead className="bg-muted/10 border-b">
                 <tr className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
                   <th className="px-8 py-5">Nome da Empresa</th>
-                  <th className="px-8 py-5">Plano / Ciclo</th>
+                  <th className="px-8 py-5">Expiração</th>
                   <th className="px-8 py-5">Status</th>
                   <th className="px-8 py-5 text-right">Ações</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/40">
-                {filteredCompanies?.map(company => (
-                  <tr key={company.id} className="group hover:bg-primary/5 transition-colors">
-                    <td className="px-8 py-5">
-                      <div className="flex flex-col">
-                        <span className="font-black text-base uppercase tracking-tight">{company.name}</span>
-                        <span className="text-[10px] font-mono text-muted-foreground">slug: /{company.slug}</span>
-                        {company.email && (
-                          <span className="text-[10px] font-bold text-primary/60 truncate max-w-[200px]">{company.email}</span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-8 py-5">
-                      <div className="flex items-center gap-2">
-                        <Badge className="bg-primary/10 text-primary border-none font-black text-[9px] uppercase">{company.plan}</Badge>
-                        <Badge variant="outline" className="text-[9px] font-black uppercase">{company.billingCycle}</Badge>
-                      </div>
-                    </td>
-                    <td className="px-8 py-5">
-                       <Badge className={cn(
-                         "text-[9px] font-black uppercase border-none px-3",
-                         company.active ? "bg-emerald-500/10 text-emerald-600" : "bg-destructive/10 text-destructive"
-                       )}>
-                         {company.active ? 'Ativa' : 'Bloqueada'}
-                       </Badge>
-                    </td>
-                    <td className="px-8 py-5 text-right">
-                      <div className="flex justify-end gap-2">
-                         <Button 
-                          variant="ghost" 
-                          size="icon" 
-                          className="h-10 w-10 rounded-xl hover:bg-primary/10 text-primary"
-                          onClick={() => setCertCompany(company)}
-                          title="Comprovante de Cadastro"
-                        >
-                          <FileText className="h-4 w-4" />
-                        </Button>
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
-                          className="h-10 w-10 rounded-xl hover:bg-primary/10 text-primary"
-                          onClick={() => handleEditClick(company)}
-                          title="Editar Cadastro"
-                        >
-                          <Edit2 className="h-4 w-4" />
-                        </Button>
-                         <Button 
-                          variant="ghost" 
-                          size="icon" 
-                          className={cn(
-                            "h-10 w-10 rounded-xl transition-all",
-                            company.active ? "text-destructive hover:bg-destructive/10" : "text-emerald-500 hover:bg-emerald-500/10"
+                {filteredCompanies?.map(company => {
+                  const isExpired = company.expiresAt ? Date.now() > company.expiresAt : false;
+                  return (
+                    <tr key={company.id} className="group hover:bg-primary/5 transition-colors">
+                      <td className="px-8 py-5">
+                        <div className="flex flex-col">
+                          <span className="font-black text-base uppercase tracking-tight">{company.name}</span>
+                          <span className="text-[10px] font-mono text-muted-foreground">slug: /{company.slug}</span>
+                        </div>
+                      </td>
+                      <td className="px-8 py-5">
+                        <div className="flex flex-col gap-1">
+                          <div className="flex items-center gap-2">
+                             <Badge variant="outline" className={cn(
+                               "text-[9px] font-black uppercase border-none",
+                               isExpired ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary"
+                             )}>
+                               {company.billingCycle}
+                             </Badge>
+                             {company.expiresAt && (
+                               <span className={cn(
+                                 "text-[10px] font-bold",
+                                 isExpired ? "text-destructive" : "text-muted-foreground"
+                               )}>
+                                 {new Date(company.expiresAt).toLocaleDateString('pt-BR')}
+                               </span>
+                             )}
+                          </div>
+                          {isExpired && (
+                            <span className="text-[8px] font-black uppercase text-destructive animate-pulse flex items-center gap-1">
+                               <ShieldAlert className="h-2 w-2" /> ACESSO BLOQUEADO
+                            </span>
                           )}
-                          onClick={() => toggleCompanyStatus(company)}
-                          title={company.active ? 'Desativar Empresa' : 'Ativar Empresa'}
-                        >
-                          <Power className="h-4 w-4" />
-                        </Button>
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
-                          className="h-10 w-10 rounded-xl hover:bg-destructive/10 text-destructive/40 hover:text-destructive"
-                          onClick={() => deleteCompany(company)}
-                          title="Excluir Empresa"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                        </div>
+                      </td>
+                      <td className="px-8 py-5">
+                         <Badge className={cn(
+                           "text-[9px] font-black uppercase border-none px-3",
+                           company.active && !isExpired ? "bg-emerald-500/10 text-emerald-600" : "bg-destructive/10 text-destructive"
+                         )}>
+                           {company.active ? (isExpired ? 'Expirada' : 'Ativa') : 'Bloqueada'}
+                         </Badge>
+                      </td>
+                      <td className="px-8 py-5 text-right">
+                        <div className="flex justify-end gap-2">
+                           <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-10 w-10 rounded-xl hover:bg-primary/10 text-primary"
+                            onClick={() => setCertCompany(company)}
+                            title="Comprovante de Cadastro"
+                          >
+                            <FileText className="h-4 w-4" />
+                          </Button>
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-10 w-10 rounded-xl hover:bg-primary/10 text-primary"
+                            onClick={() => handleEditClick(company)}
+                            title="Editar Cadastro / Renovar"
+                          >
+                            <Edit2 className="h-4 w-4" />
+                          </Button>
+                           <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className={cn(
+                              "h-10 w-10 rounded-xl transition-all",
+                              company.active ? "text-destructive hover:bg-destructive/10" : "text-emerald-500 hover:bg-emerald-500/10"
+                            )}
+                            onClick={() => toggleCompanyStatus(company)}
+                            title={company.active ? 'Desativar Empresa' : 'Ativar Empresa'}
+                          >
+                            <Power className="h-4 w-4" />
+                          </Button>
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-10 w-10 rounded-xl hover:bg-destructive/10 text-destructive/40 hover:text-destructive"
+                            onClick={() => deleteCompany(company)}
+                            title="Excluir Empresa"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
                 {filteredCompanies?.length === 0 && (
                   <tr>
                     <td colSpan={5} className="py-20 text-center opacity-30">
@@ -648,10 +699,12 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
                    <p className="text-lg font-bold">{certCompany?.email}</p>
                  </div>
                  <div className="space-y-1">
-                   <Label className="text-[10px] font-black uppercase opacity-40">Plano / Ciclo</Label>
+                   <Label className="text-[10px] font-black uppercase opacity-40">Plano / Expiração</Label>
                    <div className="flex items-center gap-2">
                      <Badge className="bg-black text-white rounded-lg font-black text-[9px] uppercase">{certCompany?.plan}</Badge>
-                     <Badge variant="outline" className="border-black font-black text-[9px] uppercase">{certCompany?.billingCycle}</Badge>
+                     <Badge variant="outline" className="border-black font-black text-[9px] uppercase">
+                       {certCompany?.expiresAt ? new Date(certCompany.expiresAt).toLocaleDateString('pt-BR') : 'Sem expiração'}
+                     </Badge>
                    </div>
                  </div>
                </div>
@@ -688,7 +741,7 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
         <DialogContent className="sm:max-w-lg rounded-[2.5rem] p-8 border-none shadow-2xl">
           <DialogHeader>
             <DialogTitle className="text-2xl font-black uppercase font-headline">Editar Parceiro</DialogTitle>
-            <DialogDescription className="text-[10px] font-bold uppercase tracking-widest">Atualize as informações da licença</DialogDescription>
+            <DialogDescription className="text-[10px] font-bold uppercase tracking-widest">Atualize as informações e renove a licença</DialogDescription>
           </DialogHeader>
           <form onSubmit={handleUpdateCompany} className="space-y-5 py-4">
             <div className="space-y-2">
@@ -701,6 +754,35 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
                 required 
               />
             </div>
+            
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Ciclo de Cobrança</Label>
+                <Select value={editCycle} onValueChange={(v: any) => setEditCycle(v)}>
+                  <SelectTrigger className="h-14 rounded-2xl bg-muted/30 border-none shadow-inner font-bold text-xs uppercase">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="monthly" className="text-xs font-bold uppercase">Mensal</SelectItem>
+                    <SelectItem value="daily" className="text-xs font-bold uppercase">Diário (Variável)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Adicionar Dias</Label>
+                <div className="relative">
+                  <Timer className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground opacity-40" />
+                  <Input 
+                    type="number"
+                    className="h-14 rounded-2xl bg-muted/30 border-none shadow-inner font-bold pl-12 text-center" 
+                    value={editDays} 
+                    onChange={e => setEditDays(e.target.value)}
+                    required 
+                  />
+                </div>
+              </div>
+            </div>
+
             <div className="space-y-2">
               <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">E-mail de Contato</Label>
               <div className="relative">
@@ -731,18 +813,7 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
                 />
               </div>
             </div>
-            <div className="space-y-2">
-              <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Ciclo de Cobrança</Label>
-              <Select value={editCycle} onValueChange={(v: any) => setEditCycle(v)}>
-                <SelectTrigger className="h-14 rounded-2xl bg-muted/30 border-none shadow-inner font-bold">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="monthly">Mensal</SelectItem>
-                  <SelectItem value="daily">Diário (Variável)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+            
             <div className="grid grid-cols-2 gap-3 pt-2">
               <Button type="button" variant="ghost" className="h-16 rounded-2xl font-black uppercase text-sm" onClick={() => setEditingCompany(null)}>Cancelar</Button>
               <Button type="submit" className="h-16 rounded-2xl font-black uppercase text-sm shadow-lg shadow-primary/20" disabled={isSubmitting}>

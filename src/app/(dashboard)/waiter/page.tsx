@@ -20,7 +20,8 @@ import {
   Search,
   Filter,
   CheckCircle2,
-  BellRing
+  BellRing,
+  ShieldAlert
 } from "lucide-react";
 import { Table, User as AppUser, Notification, Company, Order } from "@/lib/types";
 import { useUser, useDoc, useFirestore, useAuth, useCollection, useMemoFirebase } from '@/firebase';
@@ -42,8 +43,38 @@ const fmt = (v: number) =>
 const formatTime = (ts: number) => 
   new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
-const formatDate = (ts: number) => 
-  new Date(ts).toLocaleDateString('pt-BR');
+function ExpiredLicenseView({ companyName }: { companyName: string }) {
+  return (
+    <div className="flex flex-col items-center justify-center min-h-[80vh] p-8 text-center space-y-8 animate-in fade-in duration-700">
+      <div className="relative">
+        <div className="absolute -inset-4 bg-destructive/20 rounded-full blur-2xl animate-pulse" />
+        <div className="relative h-32 w-32 rounded-[2.5rem] bg-destructive text-white flex items-center justify-center shadow-2xl rotate-3">
+          <ShieldAlert className="h-16 w-16 -rotate-3" />
+        </div>
+      </div>
+      
+      <div className="max-w-md space-y-4">
+        <h1 className="text-4xl font-black uppercase font-headline tracking-tighter">Acesso Suspenso</h1>
+        <p className="text-lg font-bold text-muted-foreground uppercase tracking-tight">
+          A licença da empresa <span className="text-foreground">{companyName}</span> expirou ou atingiu o limite de dias contratados.
+        </p>
+        <div className="p-6 bg-destructive/5 rounded-3xl border-2 border-dashed border-destructive/20">
+          <p className="text-xs font-black uppercase text-destructive tracking-widest leading-relaxed">
+            As funções de operação (Garçom e Cozinha) foram bloqueadas automaticamente para preservar a integridade do faturamento.
+          </p>
+        </div>
+      </div>
+      
+      <div className="space-y-4">
+        <p className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">O que fazer agora?</p>
+        <p className="text-sm font-medium">Contate o administrador do sistema para renovar seu plano.</p>
+        <Button variant="outline" className="h-14 rounded-2xl border-2 font-black uppercase text-[10px] tracking-widest px-8" onClick={() => window.location.reload()}>
+          Tentar Novamente
+        </Button>
+      </div>
+    </div>
+  );
+}
 
 function WaiterContent() {
   const router = useRouter();
@@ -70,6 +101,8 @@ function WaiterContent() {
 
   const companyRef = useMemo(() => db && profile?.companyId ? doc(db, 'companies', profile.companyId) : null, [db, profile?.companyId]);
   const { data: company, loading: loadingCompany } = useDoc<Company>(companyRef);
+
+  const isExpired = company?.expiresAt ? Date.now() > company.expiresAt : false;
 
   // Consulta de Mesas
   const tablesQuery = useMemoFirebase(() => {
@@ -110,22 +143,17 @@ function WaiterContent() {
     return { total, orders };
   }, [myClosedOrders]);
 
-  // Filtros de Mesas - AGORA COM GARANTIA DE NÃO REPETIR NÚMERO NA VIEW
+  // Filtros de Mesas
   const filteredTables = useMemo(() => {
     if (!allTables) return [];
     const maxTables = company?.settings?.maxTables || 999;
     
-    // Usamos um Map para garantir que exibimos apenas uma instância de cada número de mesa (priorizando a correta se houver duplicata no banco)
     const uniqueTablesMap = new Map<number, Table>();
-    
     allTables.forEach(t => {
       if (t.number <= maxTables) {
         const expectedId = `${profile?.companyId}_table_${t.number}`;
         const existing = uniqueTablesMap.get(t.number);
-        
-        // Se já existe e a atual não é o ID esperado, mas a existente é, mantemos a existente
         if (existing && existing.id === expectedId) return;
-        
         uniqueTablesMap.set(t.number, t);
       }
     });
@@ -173,7 +201,7 @@ function WaiterContent() {
     } catch (e) {}
   };
 
-  if (loadingAuth || loadingProfile || (user && (loadingTables || loadingCompany))) {
+  if (loadingAuth || loadingProfile || loadingCompany || loadingTables) {
     return (
       <div className="flex h-[70vh] flex-col items-center justify-center gap-4">
         <Loader2 className="animate-spin text-primary h-12 w-12" />
@@ -207,6 +235,11 @@ function WaiterContent() {
         </Dialog>
       </div>
     );
+  }
+
+  // Verifica expiração APÓS login
+  if (isExpired && profile?.role !== 'master' && profile?.role !== 'admin') {
+    return <ExpiredLicenseView companyName={company?.name || 'sua empresa'} />;
   }
 
   return (

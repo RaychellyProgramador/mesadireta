@@ -21,9 +21,10 @@ import {
   User as UserIcon,
   PackageCheck,
   Zap,
-  Timer
+  Timer,
+  ShieldAlert
 } from "lucide-react";
-import { Order, User as AppUser, OrderStatus, OrderItem } from "@/lib/types";
+import { Order, User as AppUser, OrderStatus, OrderItem, Company } from "@/lib/types";
 import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { doc, updateDoc, query, collection, where, addDoc, orderBy, limit, writeBatch } from 'firebase/firestore';
 import { signInWithEmailAndPassword } from 'firebase/auth';
@@ -38,6 +39,39 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 // Helper de formatação de hora
 const formatTime = (ts: number) => 
   new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+function ExpiredLicenseView({ companyName }: { companyName: string }) {
+  return (
+    <div className="flex flex-col items-center justify-center min-h-[80vh] p-8 text-center space-y-8 animate-in fade-in duration-700">
+      <div className="relative">
+        <div className="absolute -inset-4 bg-destructive/20 rounded-full blur-2xl animate-pulse" />
+        <div className="relative h-32 w-32 rounded-[2.5rem] bg-destructive text-white flex items-center justify-center shadow-2xl rotate-3">
+          <ShieldAlert className="h-16 w-16 -rotate-3" />
+        </div>
+      </div>
+      
+      <div className="max-w-md space-y-4">
+        <h1 className="text-4xl font-black uppercase font-headline tracking-tighter">Acesso Suspenso</h1>
+        <p className="text-lg font-bold text-muted-foreground uppercase tracking-tight">
+          A licença da empresa <span className="text-foreground">{companyName}</span> expirou ou atingiu o limite de dias contratados.
+        </p>
+        <div className="p-6 bg-destructive/5 rounded-3xl border-2 border-dashed border-destructive/20">
+          <p className="text-xs font-black uppercase text-destructive tracking-widest leading-relaxed">
+            As funções de operação (Cozinha e Garçom) foram bloqueadas automaticamente para preservar a integridade do faturamento.
+          </p>
+        </div>
+      </div>
+      
+      <div className="space-y-4">
+        <p className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">O que fazer agora?</p>
+        <p className="text-sm font-medium">Contate o administrador do sistema para renovar seu plano.</p>
+        <Button variant="outline" className="h-14 rounded-2xl border-2 font-black uppercase text-[10px] tracking-widest px-8" onClick={() => window.location.reload()}>
+          Tentar Novamente
+        </Button>
+      </div>
+    </div>
+  );
+}
 
 function KitchenContent() {
   const router = useRouter();
@@ -65,6 +99,11 @@ function KitchenContent() {
   }, [db, user?.uid]);
   
   const { data: profile, loading: loadingProfile } = useDoc<AppUser>(userDocRef);
+
+  const companyRef = useMemo(() => db && profile?.companyId ? doc(db, 'companies', profile.companyId) : null, [db, profile?.companyId]);
+  const { data: company, loading: loadingCompany } = useDoc<Company>(companyRef);
+
+  const isExpired = company?.expiresAt ? Date.now() > company.expiresAt : false;
 
   // Consulta Geral de Pedidos
   const ordersQuery = useMemoFirebase(() => {
@@ -177,7 +216,7 @@ function KitchenContent() {
     }, 250);
   };
 
-  if (loadingAuth || loadingProfile) return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin text-primary" /></div>;
+  if (loadingAuth || loadingProfile || loadingCompany) return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin text-primary" /></div>;
 
   if (!user) {
     return (
@@ -213,6 +252,11 @@ function KitchenContent() {
         </Dialog>
       </div>
     );
+  }
+
+  // Verifica expiração APÓS login
+  if (isExpired && profile?.role !== 'master' && profile?.role !== 'admin') {
+    return <ExpiredLicenseView companyName={company?.name || 'sua empresa'} />;
   }
 
   return (
