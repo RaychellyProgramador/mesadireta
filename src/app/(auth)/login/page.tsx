@@ -1,3 +1,4 @@
+
 "use client"
 
 import { useState, useEffect } from 'react';
@@ -11,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Utensils, Mail, Lock, Loader2, Sparkles } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { User } from '@/lib/types';
-import { cn } from "@/lib/utils";
+import Link from 'next/link';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -175,6 +176,12 @@ export default function LoginPage() {
             {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : 'Entrar no Sistema'}
           </Button>
         </form>
+
+        <div className="mt-8 text-center relative z-10 animate-in fade-in duration-1000 delay-800 fill-mode-both">
+          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">
+            Não tem uma licença? <Link href="/register" className="text-primary hover:underline font-black">Cadastre sua Empresa</Link>
+          </p>
+        </div>
 
         <div className="relative z-10 my-8 flex items-center gap-4 animate-in fade-in duration-1000 delay-800 fill-mode-both">
           <div className="h-px flex-1 bg-white/5" />
