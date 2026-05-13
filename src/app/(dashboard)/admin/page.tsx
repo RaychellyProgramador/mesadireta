@@ -656,8 +656,8 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
             <DialogDescription>Documento contendo os dados de acesso e ciclo de cobrança da empresa parceira.</DialogDescription>
           </DialogHeader>
 
-          <div className="p-10 space-y-8 print:p-0">
-            <div className="flex flex-col items-center text-center gap-4 border-b border-dashed pb-8">
+          <div className="p-10 space-y-8 print:p-0 thermal-print-voucher" id="license-voucher-print">
+            <div className="flex flex-col items-center text-center gap-4 border-b border-dashed border-black pb-8">
               <div className="h-20 w-20 rounded-[2rem] bg-black flex items-center justify-center text-white shadow-xl rotate-3">
                 <ClipboardCheck className="h-10 w-10 -rotate-3" />
               </div>
@@ -668,7 +668,7 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
             </div>
 
             <div className="space-y-6">
-               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 thermal-voucher-grid">
                  <div className="space-y-1">
                    <Label className="text-[10px] font-black uppercase opacity-40">Nome da Empresa</Label>
                    <p className="text-xl font-black uppercase tracking-tight">{certCompany?.name}</p>
@@ -692,8 +692,8 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
                  </div>
                </div>
 
-               <div className="p-8 bg-black/5 rounded-[2rem] border-2 border-dashed border-black/10 flex flex-col items-center justify-center text-center gap-3">
-                  <div className="flex items-center gap-2 text-primary">
+               <div className="p-8 bg-black/5 rounded-[2rem] border-2 border-dashed border-black flex flex-col items-center justify-center text-center gap-3">
+                  <div className="flex items-center gap-2 text-black">
                     <Zap className="h-4 w-4 fill-current" />
                     <span className="text-[10px] font-black uppercase tracking-widest">Senha de Primeiro Acesso</span>
                   </div>
@@ -702,7 +702,7 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
                </div>
             </div>
 
-            <div className="pt-8 border-t border-dashed flex flex-col items-center gap-6">
+            <div className="pt-8 border-t border-dashed border-black flex flex-col items-center gap-6">
               <p className="text-[9px] font-bold uppercase opacity-30 text-center italic">Gerado em {new Date().toLocaleString('pt-BR')} por Master Admin</p>
               
               <div className="grid grid-cols-2 gap-3 w-full print:hidden">
@@ -710,7 +710,7 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
                   <X className="h-4 w-4" /> Fechar
                 </Button>
                 <Button className="h-14 rounded-2xl gap-2 font-black uppercase text-[10px] tracking-widest bg-black hover:bg-black/90 shadow-xl" onClick={() => window.print()}>
-                  <Printer className="h-4 w-4" /> Imprimir / PDF
+                  <Printer className="h-4 w-4" /> Imprimir Comprovante
                 </Button>
               </div>
             </div>
@@ -807,22 +807,34 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
 
       <style jsx global>{`
         @media print {
+          @page { margin: 0; size: 80mm auto; }
+          body { 
+            background-color: white !important; 
+            margin: 0 !important; 
+            padding: 0 !important; 
+            color: black !important; 
+          }
           body * {
             visibility: hidden !important;
           }
-          [role="dialog"], [role="dialog"] * {
+          #license-voucher-print, #license-voucher-print * {
             visibility: visible !important;
+            display: block !important;
           }
-          [role="dialog"] {
+          #license-voucher-print {
             position: absolute !important;
             left: 0 !important;
             top: 0 !important;
-            width: 100% !important;
+            width: 72mm !important;
             margin: 0 !important;
-            padding: 0 !important;
+            padding: 4mm !important;
             box-shadow: none !important;
             border: none !important;
+            background: white !important;
+            font-family: 'Courier New', Courier, monospace !important;
           }
+          .thermal-voucher-grid { display: block !important; }
+          .thermal-voucher-grid > div { margin-bottom: 3mm; }
           .print\:hidden {
             display: none !important;
           }

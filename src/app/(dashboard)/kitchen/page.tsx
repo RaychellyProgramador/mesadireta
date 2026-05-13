@@ -453,46 +453,41 @@ function KitchenContent() {
         </div>
       )}
 
-      {/* Recibo de Impressão de Cozinha */}
+      {/* Recibo de Impressão de Cozinha - Otimizado para Térmica */}
       {printingOrder && (
         <div id="kitchen-receipt-print" className="kitchen-print-container">
-           <div className="p-2 font-mono text-black bg-white">
-              <div className="text-center border-b-2 border-black pb-4 mb-4">
-                <p className="text-[12px] font-black uppercase tracking-[0.3em] opacity-50 mb-2">Comanda Cozinha</p>
-                <p className="text-8xl font-black leading-none my-1">#{printingOrder.tableNumber}</p>
-                <div className="h-2 bg-black w-full my-2"></div>
+           <div className="print-thermal-wrapper">
+              <div className="thermal-header">
+                <p className="thermal-title">COMANDA COZINHA</p>
+                <p className="thermal-table-big">#{printingOrder.tableNumber}</p>
+                <div className="thermal-divider-heavy"></div>
               </div>
               
-              <div className="grid grid-cols-2 gap-2 text-[10px] font-black uppercase mb-4 border-b-2 border-black pb-4">
-                <div className="flex flex-col">
-                  <span className="opacity-60 text-[8px]">Atendente</span>
-                  <span className="truncate text-sm">{printingOrder.waiterName || '-'}</span>
-                </div>
-                <div className="flex flex-col items-end">
-                  <span className="opacity-60 text-[8px]">Hora do Pedido</span>
-                  <span className="text-sm">{formatTime(printingOrder.createdAt)}</span>
-                </div>
+              <div className="thermal-info-grid">
+                <p><strong>ATENDENTE:</strong> {printingOrder.waiterName || '-'}</p>
+                <p><strong>HORA:</strong> {formatTime(printingOrder.createdAt)}</p>
+                <p><strong>DATA:</strong> {currentDate}</p>
               </div>
 
-              <div className="space-y-6">
-                {printingOrder.items.map((item, idx) => (
-                  <div key={item.id} className={cn("pb-4", idx !== printingOrder.items.length - 1 && "border-b border-dashed border-black/40")}>
-                    <div className="flex items-start gap-4">
-                      <span className="text-6xl font-black leading-none">{item.quantity}x</span>
-                      <span className="text-3xl font-black uppercase leading-tight flex-1">{item.productName}</span>
+              <div className="thermal-items-list">
+                {printingOrder.items.map((item) => (
+                  <div key={item.id} className="thermal-item-block">
+                    <div className="thermal-item-row-big">
+                      <span className="thermal-item-qty">{item.quantity}x</span>
+                      <span className="thermal-item-name">{item.productName}</span>
                     </div>
                     {item.observation && (
-                      <div className="mt-3 p-3 bg-black text-white rounded-lg">
-                        <span className="text-[10px] font-black uppercase tracking-widest block mb-1">OBSERVAÇÃO:</span>
-                        <span className="text-xl font-black uppercase leading-tight">{item.observation}</span>
+                      <div className="thermal-observation">
+                        * OBS: {item.observation.toUpperCase()}
                       </div>
                     )}
                   </div>
                 ))}
               </div>
 
-              <div className="text-center border-t-2 border-black pt-4 mt-8 opacity-40">
-                <p className="text-[9px] font-black uppercase tracking-[0.4em]">MesaDireta Systems</p>
+              <div className="thermal-footer">
+                <div className="thermal-divider-heavy"></div>
+                <p>MESADIRETA INTELLIGENCE</p>
               </div>
            </div>
         </div>
@@ -513,30 +508,114 @@ function KitchenContent() {
         }
 
         @media print {
-          @page { margin: 0; size: auto; }
-          body { background-color: white !important; margin: 0 !important; padding: 0 !important; color: black !important; }
-          body * { visibility: hidden !important; }
+          @page { 
+            margin: 0; 
+            size: 80mm auto;
+          }
+          body { 
+            background-color: white !important; 
+            margin: 0 !important; 
+            padding: 0 !important; 
+            color: black !important; 
+          }
+          body * { 
+            visibility: hidden !important; 
+          }
           .kitchen-print-container, .kitchen-print-container * { 
             visibility: visible !important; 
             display: block !important;
           }
           .kitchen-print-container { 
-            position: fixed !important; 
+            position: absolute !important; 
             top: 0 !important; 
             left: 0 !important; 
             width: 72mm !important; 
             margin: 0 !important; 
-            padding: 4mm !important; 
-            border: none !important; 
+            padding: 2mm !important; 
             background: white !important; 
             color: black !important; 
             font-family: 'Courier New', Courier, monospace !important;
             z-index: 9999 !important;
           }
-          .text-8xl { font-size: 80px !important; }
-          .text-6xl { font-size: 56px !important; }
-          .text-3xl { font-size: 28px !important; }
-          .text-xl { font-size: 18px !important; }
+
+          .print-thermal-wrapper {
+            width: 100%;
+          }
+
+          .thermal-header {
+            text-align: center;
+            margin-bottom: 5mm;
+          }
+
+          .thermal-title {
+            font-size: 10px;
+            font-weight: 900;
+            letter-spacing: 1mm;
+          }
+
+          .thermal-table-big {
+            font-size: 42px;
+            font-weight: 900;
+            margin: 2mm 0;
+            line-height: 1;
+          }
+
+          .thermal-divider-heavy {
+            height: 1.5mm;
+            background: black;
+            width: 100%;
+            margin: 2mm 0;
+          }
+
+          .thermal-info-grid {
+            font-size: 11px;
+            margin-bottom: 5mm;
+            line-height: 1.2;
+          }
+
+          .thermal-items-list {
+            width: 100%;
+          }
+
+          .thermal-item-block {
+            margin-bottom: 4mm;
+            border-bottom: 0.2mm dashed #000;
+            padding-bottom: 2mm;
+          }
+
+          .thermal-item-row-big {
+            display: flex;
+            align-items: flex-start;
+            gap: 2mm;
+          }
+
+          .thermal-item-qty {
+            font-size: 24px;
+            font-weight: 900;
+            min-width: 10mm;
+          }
+
+          .thermal-item-name {
+            font-size: 18px;
+            font-weight: 900;
+            line-height: 1.1;
+            text-transform: uppercase;
+          }
+
+          .thermal-observation {
+            font-size: 14px;
+            font-weight: 900;
+            margin-top: 2mm;
+            padding: 1.5mm;
+            border: 0.5mm solid black;
+          }
+
+          .thermal-footer {
+            text-align: center;
+            font-size: 9px;
+            font-weight: 900;
+            margin-top: 8mm;
+          }
         }
       `}</style>
     </div>

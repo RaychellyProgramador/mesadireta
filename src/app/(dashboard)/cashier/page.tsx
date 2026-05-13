@@ -1,4 +1,3 @@
-
 "use client"
 
 import { useState, useMemo, useEffect } from 'react';
@@ -647,7 +646,7 @@ export default function CashierPage() {
                 </div>
                 <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none items-center">
                   <button 
-                    className={cn("px-6 py-3 rounded-2xl text-[10px] font-black uppercase whitespace-nowrap border-2 transition-all", !selectedCat ? "bg-primary text-white border-primary" : "bg-card border-transparent")}
+                    className={cn("px-6 py-3 rounded-2xl text-[10px] font-black uppercase whitespace-nowrap border-2 transition-all", !selectedCat ? "bg-primary text-primary-foreground border-primary" : "bg-card border-transparent")}
                     onClick={() => setSelectedCat(null)}
                   >
                     Todos
@@ -655,7 +654,7 @@ export default function CashierPage() {
                   {allCategories?.map(c => (
                     <button 
                       key={c.id}
-                      className={cn("px-6 py-3 rounded-2xl text-[10px] font-black uppercase whitespace-nowrap border-2 transition-all", selectedCat === c.id ? "bg-primary text-white border-primary" : "bg-card border-transparent")}
+                      className={cn("px-6 py-3 rounded-2xl text-[10px] font-black uppercase whitespace-nowrap border-2 transition-all", selectedCat === c.id ? "bg-primary text-primary-foreground border-primary" : "bg-card border-transparent")}
                       onClick={() => setSelectedCat(c.id)}
                     >
                       {c.name}
@@ -879,36 +878,61 @@ export default function CashierPage() {
                 </div>
 
                 <div className="lg:w-80">
-                  <div id="receipt-print" className="rounded-3xl border-2 border-dashed border-black p-6 font-mono text-[11px] bg-white text-black space-y-4 shadow-sm">
-                    <div className="text-center border-b border-dashed border-black pb-4">
-                      <p className="font-black text-sm uppercase tracking-widest">{company?.name || 'MesaDireta'}</p>
-                      <p className="text-[9px] uppercase font-bold opacity-70">{formatDateTime(receiptData.paidAt)}</p>
-                    </div>
-                    <div className="space-y-1.5 py-2">
-                      <div className="flex justify-between uppercase"><span className="opacity-70 font-bold">Mesa</span><span className="font-black">#{receiptData.order.tableNumber}</span></div>
-                      <div className="flex justify-between uppercase"><span className="opacity-70 font-bold">Cliente</span><span className="font-black">{receiptData.order.clientName || 'CONSUMIDOR'}</span></div>
-                      <div className="flex justify-between uppercase"><span className="opacity-70 font-bold">Atendente</span><span className="font-black">{receiptData.order.waiterName || '-'}</span></div>
-                      <div className="flex justify-between uppercase"><span className="opacity-70 font-bold">Método</span><span className="font-black uppercase">{receiptData.method}</span></div>
-                    </div>
-                    <div className="border-t border-dashed border-black pt-4 space-y-2">
-                      <p className="text-[9px] font-black uppercase opacity-70 mb-2">Detalhes do Pedido:</p>
-                      {receiptData.order.items.map(item => (
-                        <div key={item.id} className="flex justify-between text-[10px] uppercase font-bold">
-                          <span>{item.quantity}x {item.productName}</span>
-                          <span>{fmt(item.price * item.quantity)}</span>
+                  <div id="receipt-print" className="receipt-thermal-wrapper">
+                    <div className="thermal-content">
+                      <div className="thermal-header">
+                        <p className="thermal-co-name">{company?.name?.toUpperCase() || 'MESADIRETA'}</p>
+                        <p className="thermal-sub">COMPROVANTE DE PAGAMENTO</p>
+                        <p className="thermal-date">{formatDateTime(receiptData.paidAt)}</p>
+                      </div>
+
+                      <div className="thermal-divider-dots"></div>
+
+                      <div className="thermal-details">
+                        <div className="thermal-row-flex"><span>MESA:</span> <strong>#{receiptData.order.tableNumber}</strong></div>
+                        <div className="thermal-row-flex"><span>CLIENTE:</span> <strong>{receiptData.order.clientName?.toUpperCase() || 'CONSUMIDOR'}</strong></div>
+                        <div className="thermal-row-flex"><span>ATENDENTE:</span> <strong>{receiptData.order.waiterName?.toUpperCase() || '-'}</strong></div>
+                        <div className="thermal-row-flex"><span>METODO:</span> <strong>{receiptData.method.toUpperCase()}</strong></div>
+                      </div>
+
+                      <div className="thermal-divider-dots"></div>
+
+                      <div className="thermal-items">
+                        <div className="thermal-row-flex thermal-item-head"><span>ITEM</span><span>TOTAL</span></div>
+                        {receiptData.order.items.map(item => (
+                          <div key={item.id} className="thermal-item-line">
+                            <div className="thermal-item-name">{item.quantity}x {item.productName.toUpperCase()}</div>
+                            <div className="thermal-item-price">{fmt(item.price * item.quantity)}</div>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="thermal-divider-heavy"></div>
+
+                      <div className="thermal-summary">
+                        <div className="thermal-row-flex"><span>CONSUMO:</span> <span>{fmt(receiptData.totalItems)}</span></div>
+                        <div className="thermal-row-flex"><span>GORJETA:</span> <span>{fmt(receiptData.serviceCharge)}</span></div>
+                        <div className="thermal-row-flex thermal-total-line">
+                          <span>TOTAL PAGO:</span> 
+                          <span>{fmt(receiptData.order.total)}</span>
                         </div>
-                      ))}
-                    </div>
-                    <div className="border-t-2 border-dashed border-black pt-4 flex justify-between items-center text-xl font-black">
-                      <span className="text-[10px] uppercase tracking-widest opacity-70">Total Pago</span>
-                      <span>{fmt(receiptData.order.total)}</span>
-                    </div>
-                    <div className="text-center pt-4 opacity-40">
-                      <p className="text-[8px] uppercase font-bold">Obrigado pela preferência!</p>
+                      </div>
+
+                      {receiptData.method === 'cash' && (
+                        <div className="thermal-cash-details">
+                          <div className="thermal-row-flex"><span>RECEBIDO:</span> <span>{fmt(receiptData.cashReceived || 0)}</span></div>
+                          <div className="thermal-row-flex"><span>TROCO:</span> <span>{fmt(receiptData.cashChange || 0)}</span></div>
+                        </div>
+                      )}
+
+                      <div className="thermal-footer">
+                        <p>OBRIGADO PELA PREFERENCIA!</p>
+                        <p className="thermal-brand">MESADIRETA SYSTEMS</p>
+                      </div>
                     </div>
                   </div>
                   <Button variant="outline" className="w-full h-14 rounded-2xl gap-3 font-black uppercase text-[10px] tracking-widest border-2 mt-4" onClick={() => window.print()}>
-                    <Printer className="h-5 w-5" /> Imprimir Comprovante
+                    <Printer className="h-5 w-5" /> Imprimir Recibo
                   </Button>
                 </div>
               </div>
@@ -917,70 +941,63 @@ export default function CashierPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Relatório de Vendas do Dia para Impressão */}
-      <div id="daily-sales-report" className="hidden print:block p-8 bg-white text-black font-mono">
-        <div className="text-center border-b-2 border-black pb-4 mb-6">
-          <h1 className="text-xl font-black uppercase">{company?.name || 'MesaDireta'}</h1>
-          <p className="text-sm font-bold uppercase">Relatório Diário de Vendas</p>
-          <p className="text-xs uppercase opacity-70">Data: {new Date().toLocaleDateString('pt-BR')}</p>
-        </div>
+      {/* Relatório de Vendas do Dia - Otimizado para Térmica */}
+      <div id="daily-sales-report" className="daily-report-thermal-container">
+        <div className="thermal-report-wrapper">
+          <div className="thermal-header">
+            <p className="thermal-co-name">{company?.name?.toUpperCase() || 'MESADIRETA'}</p>
+            <p className="thermal-sub">RELATORIO DIARIO DE VENDAS</p>
+            <p className="thermal-date">DATA: {new Date().toLocaleDateString('pt-BR')}</p>
+          </div>
 
-        <div className="grid grid-cols-2 gap-8 mb-8">
-          <div className="border-2 border-black p-4 space-y-1">
-            <p className="text-[10px] font-black uppercase opacity-70">Resumo Financeiro</p>
-            <div className="flex justify-between text-lg font-black">
-              <span>TOTAL:</span>
+          <div className="thermal-divider-heavy"></div>
+
+          <div className="thermal-summary-boxes">
+            <div className="thermal-row-flex thermal-total-line">
+              <span>TOTAL GERAL:</span>
               <span>{fmt(totalHoje)}</span>
             </div>
+            <div className="thermal-method-summary">
+              {Object.entries(summaryByMethod).map(([method, total]) => (
+                <div key={method} className="thermal-row-flex">
+                  <span className="capitalize">{method}:</span>
+                  <span>{fmt(total)}</span>
+                </div>
+              ))}
+            </div>
           </div>
-          <div className="border-2 border-black p-4 space-y-1">
-            <p className="text-[10px] font-black uppercase opacity-70">Por Método</p>
-            {Object.entries(summaryByMethod).map(([method, total]) => (
-              <div key={method} className="flex justify-between text-xs font-bold uppercase">
-                <span>{method}:</span>
-                <span>{fmt(total)}</span>
+
+          <div className="thermal-divider-dots"></div>
+
+          <div className="thermal-orders-table">
+            <div className="thermal-row-flex thermal-table-head">
+              <span>MESA</span>
+              <span>HORA</span>
+              <span>VALOR</span>
+            </div>
+            {closedOrders.map(o => (
+              <div key={o.id} className="thermal-row-flex thermal-table-row">
+                <span>#{o.tableNumber}</span>
+                <span>{o.closedAt ? formatTime(o.closedAt) : '--'}</span>
+                <span>{fmt(o.total)}</span>
               </div>
             ))}
           </div>
-        </div>
 
-        <table className="w-full text-left text-xs mb-8">
-          <thead className="border-b-2 border-black">
-            <tr className="uppercase font-black">
-              <th className="py-2">Mesa</th>
-              <th className="py-2">Hora</th>
-              <th className="py-2">Método</th>
-              <th className="py-2 text-right">Valor</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-black/10">
-            {closedOrders.map(o => (
-              <tr key={o.id} className="font-bold">
-                <td className="py-2">#{o.tableNumber}</td>
-                <td className="py-2">{o.closedAt ? formatTime(o.closedAt) : '--'}</td>
-                <td className="py-2 uppercase">{o.paymentMethod}</td>
-                <td className="py-2 text-right">{fmt(o.total)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-
-        <div className="mt-12 flex justify-between items-end border-t border-black pt-4">
-           <div className="text-[8px] uppercase opacity-50">
-             Gerado em: {new Date().toLocaleString('pt-BR')}
-           </div>
-           <div className="text-center">
-             <div className="h-px w-48 bg-black mb-1"></div>
-             <p className="text-[9px] font-black uppercase">Responsável pelo Caixa</p>
-           </div>
+          <div className="thermal-footer">
+            <div className="thermal-divider-heavy"></div>
+            <p>GERADO EM {new Date().toLocaleString('pt-BR')}</p>
+            <div className="thermal-sig-line"></div>
+            <p>ASSINATURA RESPONSAVEL</p>
+          </div>
         </div>
       </div>
 
       <style jsx global>{`
         @media print {
           @page {
-            margin: 10mm;
-            size: auto;
+            margin: 0;
+            size: 80mm auto;
           }
           body {
             background-color: white !important;
@@ -996,31 +1013,41 @@ export default function CashierPage() {
             visibility: visible !important; 
             display: block !important;
           }
-          #daily-sales-report {
-            position: absolute !important;
-            top: 0 !important;
-            left: 0 !important;
-            width: 100% !important;
-            visibility: visible !important;
-          }
-          #daily-sales-report table { display: table !important; }
-          #daily-sales-report table * { display: table-cell !important; }
-          #daily-sales-report tr { display: table-row !important; }
-          #receipt-print { 
+          
+          #receipt-print, #daily-sales-report { 
             position: absolute !important; 
             top: 0 !important; 
             left: 0 !important; 
             width: 72mm !important; 
             margin: 0 !important; 
-            padding: 5mm !important; 
-            border: none !important; 
+            padding: 4mm !important; 
             background: white !important; 
             color: black !important; 
             font-family: 'Courier New', Courier, monospace !important;
-            font-size: 12px !important;
-            line-height: 1.2 !important;
             box-shadow: none !important;
           }
+
+          .thermal-header { text-align: center; margin-bottom: 4mm; }
+          .thermal-co-name { font-size: 16px; font-weight: 900; }
+          .thermal-sub { font-size: 10px; font-weight: 900; margin: 1mm 0; }
+          .thermal-date { font-size: 9px; opacity: 0.8; }
+          
+          .thermal-divider-dots { border-top: 0.5mm dotted black; margin: 3mm 0; width: 100%; }
+          .thermal-divider-heavy { border-top: 1mm solid black; margin: 3mm 0; width: 100%; }
+
+          .thermal-row-flex { display: flex; justify-content: space-between; width: 100%; font-size: 11px; font-weight: 900; margin: 1mm 0; }
+          .thermal-total-line { font-size: 14px; border: 0.5mm solid black; padding: 2mm; margin-top: 2mm; }
+          
+          .thermal-items { margin: 2mm 0; }
+          .thermal-item-line { display: flex; flex-direction: column; margin-bottom: 2mm; }
+          .thermal-item-name { font-size: 11px; font-weight: 900; }
+          .thermal-item-price { font-size: 11px; text-align: right; }
+          
+          .thermal-footer { text-align: center; font-size: 9px; font-weight: 900; margin-top: 6mm; }
+          .thermal-brand { margin-top: 2mm; font-size: 8px; opacity: 0.5; }
+          
+          .thermal-sig-line { border-top: 0.2mm solid black; width: 50mm; margin: 8mm auto 2mm auto; }
+          .thermal-table-head { border-bottom: 0.2mm solid black; padding-bottom: 1mm; margin-bottom: 1mm; }
         }
       `}</style>
     </div>
