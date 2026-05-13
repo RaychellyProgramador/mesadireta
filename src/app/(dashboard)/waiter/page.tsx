@@ -78,14 +78,14 @@ function ExpiredLicenseView({ companyName }: { companyName: string }) {
 
 function WaiterContent() {
   const router = useRouter();
-  const searchParamsRaw = useSearchParams();
+  const searchParams = useSearchParams();
   const { user, loading: loadingAuth } = useUser();
   const auth = useAuth();
   const db = useFirestore();
   const { toast } = useToast();
 
-  const [loginEmail] = useState(searchParamsRaw.get('email') || '');
-  const [loginName] = useState(searchParamsRaw.get('name') || '');
+  const [loginEmail] = useState(searchParams.get('email') || '');
+  const [loginName] = useState(searchParams.get('name') || '');
   const [loginCode, setLoginCode] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [showTipsDialog, setShowTipsDialog] = useState(false);
@@ -147,7 +147,6 @@ function WaiterContent() {
     
     const uniqueTablesMap = new Map<number, Table>();
     allTables.forEach(t => {
-      // REGRA: Exibe apenas se o número da mesa estiver dentro do limite cadastrado
       if (t.number <= maxTables) {
         const expectedId = `${profile?.companyId}_table_${t.number}`;
         const existing = uniqueTablesMap.get(t.number);
@@ -334,6 +333,8 @@ function WaiterContent() {
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8 gap-5">
           {filteredTables.map(table => {
             const isReady = waiterNotifs?.some(n => n.tableNumber === table.number);
+            const isOccupied = table.status === 'occupied';
+            const isBilling = table.status === 'billing';
             
             return (
               <Card
@@ -341,7 +342,8 @@ function WaiterContent() {
                 className={cn(
                   "relative cursor-pointer rounded-[3rem] transition-all duration-300 active:scale-90 border-4 min-h-[160px] flex flex-col items-center justify-center shadow-xl group", 
                   table.status === 'available' ? "border-transparent bg-card/40 hover:border-primary/30" : 
-                  table.status === 'billing' ? "border-amber-500/40 bg-amber-500/10 animate-pulse" : "border-primary/20 bg-primary/5 shadow-primary/10"
+                  isBilling ? "border-amber-500/40 bg-amber-500 text-white animate-pulse" : 
+                  "border-primary bg-primary text-primary-foreground shadow-primary/20"
                 )}
                 onClick={() => router.push(`/waiter/table/${table.number}`)}
               >
@@ -352,10 +354,10 @@ function WaiterContent() {
                     className={cn(
                       "text-[9px] px-4 py-1 uppercase font-black tracking-widest border-none shadow-sm",
                       table.status === 'available' ? "bg-muted/80 text-muted-foreground" : 
-                      table.status === 'billing' ? "bg-amber-500 text-white" : "bg-primary text-primary-foreground"
+                      isBilling ? "bg-white text-amber-500" : "bg-white text-primary"
                     )}
                   >
-                    {table.status === 'available' ? 'Livre' : table.status === 'billing' ? 'Conta' : 'Ocupada'}
+                    {table.status === 'available' ? 'Livre' : isBilling ? 'Conta' : 'Ocupada'}
                   </Badge>
                 </CardContent>
                 
