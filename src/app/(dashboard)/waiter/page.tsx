@@ -1,7 +1,6 @@
-
 "use client"
 
-import { useState, useEffect, Suspense, useMemo } from 'react';
+import { useState, useEffect, Suspense, useMemo, use } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -386,6 +385,8 @@ function WaiterContent() {
   );
 }
 
-export default function WaiterPage() {
-  return <Suspense fallback={<div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin text-primary h-12 w-12" /></div>}><WaiterContent /></Suspense>;
+export default function WaiterPage(props: { params: Promise<any>, searchParams: Promise<any> }) {
+  use(props.params || Promise.resolve({}));
+  use(props.searchParams || Promise.resolve({}));
+  return <Suspense fallback={<div className="flex h-[70vh] flex-col items-center justify-center gap-4"><Loader2 className="animate-spin text-primary h-12 w-12" /><p className="text-sm font-black text-muted-foreground animate-pulse uppercase tracking-[0.2em]">Sincronizando Salão...</p></div>}><WaiterContent /></Suspense>;
 }

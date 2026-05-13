@@ -1,4 +1,3 @@
-
 "use client"
 
 import { useState, useMemo, useEffect, use } from 'react';
@@ -27,8 +26,15 @@ import { useToast } from '@/hooks/use-toast';
 
 const fmt = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
-export default function TablePage({ params }: { params: Promise<{ id: string }> }) {
+export default function TablePage({ 
+  params, 
+  searchParams 
+}: { 
+  params: Promise<{ id: string }>, 
+  searchParams: Promise<any> 
+}) {
   const resolvedParams = use(params);
+  const resolvedSearchParams = use(searchParams);
   const router = useRouter();
   const tableNumber = Number(resolvedParams.id);
   const { user } = useUser();

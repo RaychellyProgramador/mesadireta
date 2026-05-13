@@ -1,7 +1,6 @@
-
 "use client"
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, use } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { 
@@ -360,7 +359,6 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
                   <th className="px-8 py-5">Nome da Empresa</th>
                   <th className="px-8 py-5">Plano / Ciclo</th>
                   <th className="px-8 py-5">Status</th>
-                  <th className="px-8 py-5">Cadastro</th>
                   <th className="px-8 py-5 text-right">Ações</th>
                 </tr>
               </thead>
@@ -389,9 +387,6 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
                        )}>
                          {company.active ? 'Ativa' : 'Bloqueada'}
                        </Badge>
-                    </td>
-                    <td className="px-8 py-5">
-                      <span className="text-xs font-bold text-muted-foreground">{new Date(company.createdAt).toLocaleDateString('pt-BR')}</span>
                     </td>
                     <td className="px-8 py-5 text-right">
                       <div className="flex justify-end gap-2">
@@ -874,7 +869,9 @@ function CompanyAdminDashboard({ profile }: { profile: User }) {
   );
 }
 
-export default function AdminDashboardPage() {
+export default function AdminDashboardPage(props: { params: Promise<any>, searchParams: Promise<any> }) {
+  use(props.params || Promise.resolve({}));
+  use(props.searchParams || Promise.resolve({}));
   const { user } = useUser();
   const db = useFirestore();
 
