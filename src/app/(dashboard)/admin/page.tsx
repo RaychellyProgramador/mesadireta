@@ -1,7 +1,7 @@
 
 "use client"
 
-import { useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { 
@@ -18,12 +18,20 @@ import {
   CheckCircle2,
   BookOpen,
   Receipt,
-  AlertCircle
+  Plus,
+  Loader2,
+  Trash2,
+  Power,
+  ShieldCheck,
+  Calendar,
+  Search,
+  MoreVertical,
+  Edit2
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, orderBy, limit, doc, updateDoc } from 'firebase/firestore';
-import { User, Order, Table } from '@/lib/types';
+import { collection, query, where, orderBy, limit, doc, updateDoc, addDoc, serverTimestamp } from 'firebase/firestore';
+import { User, Order, Table as TableType, Company } from '@/lib/types';
 import { 
   BarChart, 
   Bar, 
@@ -37,30 +45,315 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 const fmt = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
-export default function AdminDashboardPage() {
-  const router = useRouter();
-  const { user } = useUser();
+// ─── MASTER ADMIN VIEW ───────────────────────────────────────────────────────
+function MasterAdminDashboard({ profile }: { profile: User }) {
   const db = useFirestore();
   const { toast } = useToast();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
 
-  // Perfil do Admin
-  const adminDocRef = useMemo(() => db && user ? doc(db, 'users', user.uid) : null, [db, user?.uid]);
-  const { data: profile } = useDoc<User>(adminDocRef);
+  // Estados do formulário de nova empresa
+  const [newCompanyName, setNewCompanyName] = useState('');
+  const [newCompanySlug, setNewCompanySlug] = useState('');
+  const [newCompanyOwner, setNewCompanyOwner] = useState('');
+  const [newCompanyCycle, setNewCompanyCycle] = useState<'daily' | 'monthly'>('monthly');
+
+  // Listagem de todas as empresas
+  const companiesQuery = useMemoFirebase(() => {
+    if (!db) return null;
+    return query(collection(db, 'companies'), orderBy('createdAt', 'desc'));
+  }, [db]);
+  const { data: companies, loading: companiesLoading } = useCollection<Company>(companiesQuery);
+
+  const filteredCompanies = companies?.filter(c => 
+    c.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+    c.slug.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  const handleCreateCompany = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!db) return;
+    setIsSubmitting(true);
+
+    const companyData: Omit<Company, 'id'> = {
+      name: newCompanyName,
+      slug: newCompanySlug.toLowerCase().replace(/\s+/g, '-'),
+      ownerId: newCompanyOwner, // ID do usuário que será dono
+      plan: 'basic',
+      billingCycle: newCompanyCycle,
+      active: true,
+      createdAt: Date.now(),
+      settings: {
+        currency: 'BRL',
+        maxTables: 20,
+        serviceCharge: 10,
+        paymentMethods: { pix: true, card: true, cash: true }
+      }
+    };
+
+    try {
+      await addDoc(collection(db, 'companies'), companyData);
+      toast({ title: "Empresa Cadastrada!", description: `${newCompanyName} agora tem acesso ao sistema.` });
+      setIsDialogOpen(false);
+      setNewCompanyName(''); setNewCompanySlug(''); setNewCompanyOwner('');
+    } catch (error) {
+      toast({ variant: "destructive", title: "Erro ao cadastrar", description: "Verifique os dados e tente novamente." });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const toggleCompanyStatus = async (company: Company) => {
+    if (!db) return;
+    try {
+      await updateDoc(doc(db, 'companies', company.id), {
+        active: !company.active
+      });
+      toast({ title: `Empresa ${company.active ? 'Desativada' : 'Ativada'}` });
+    } catch (e) {
+      toast({ variant: "destructive", title: "Erro na operação" });
+    }
+  };
+
+  return (
+    <div className="space-y-8">
+      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-black text-primary font-headline uppercase tracking-tighter">Gestão de Empresas</h1>
+          <p className="text-sm text-muted-foreground font-medium uppercase tracking-widest mt-1">Controle global de parceiros e faturamento</p>
+        </div>
+        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+          <DialogTrigger asChild>
+            <Button className="h-14 rounded-2xl gap-3 font-black uppercase text-xs tracking-widest shadow-xl shadow-primary/20">
+              <Plus className="h-5 w-5" /> Nova Empresa
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="sm:max-w-lg rounded-[2.5rem] p-8 border-none shadow-2xl">
+            <DialogHeader>
+              <DialogTitle className="text-2xl font-black uppercase font-headline">Cadastrar Parceiro</DialogTitle>
+              <DialogDescription className="text-[10px] font-bold uppercase tracking-widest">Inicie uma nova licença no ecossistema MesaDireta</DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleCreateCompany} className="space-y-5 py-4">
+              <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Nome Comercial</Label>
+                <Input 
+                  placeholder="Ex: Pizzaria do Bairro" 
+                  className="h-14 rounded-2xl bg-muted/30 border-none shadow-inner font-bold" 
+                  value={newCompanyName} 
+                  onChange={e => setNewCompanyName(e.target.value)}
+                  required 
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Identificador (Slug)</Label>
+                  <Input 
+                    placeholder="ex: pizzaria-bairro" 
+                    className="h-14 rounded-2xl bg-muted/30 border-none shadow-inner font-bold" 
+                    value={newCompanySlug} 
+                    onChange={e => setNewCompanySlug(e.target.value)}
+                    required 
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Ciclo de Cobrança</Label>
+                  <Select value={newCompanyCycle} onValueChange={(v: any) => setNewCompanyCycle(v)}>
+                    <SelectTrigger className="h-14 rounded-2xl bg-muted/30 border-none shadow-inner font-bold">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="monthly">Mensal</SelectItem>
+                      <SelectItem value="daily">Diário (Variável)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">ID do Proprietário (UID)</Label>
+                <Input 
+                  placeholder="Cole o UID do usuário admin" 
+                  className="h-14 rounded-2xl bg-muted/30 border-none shadow-inner font-mono text-xs" 
+                  value={newCompanyOwner} 
+                  onChange={e => setNewCompanyOwner(e.target.value)}
+                  required 
+                />
+              </div>
+              <Button type="submit" className="w-full h-16 rounded-2xl font-black uppercase text-sm mt-4 shadow-lg shadow-primary/20" disabled={isSubmitting}>
+                {isSubmitting ? <Loader2 className="animate-spin" /> : 'Finalizar Cadastro'}
+              </Button>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </header>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <Card className="rounded-[2rem] border-none bg-primary text-primary-foreground shadow-2xl shadow-primary/20">
+          <CardHeader className="pb-2">
+            <div className="flex justify-between items-center">
+              <span className="text-[10px] font-black uppercase tracking-[0.2em] opacity-70">Empresas Ativas</span>
+              <Building2 className="h-5 w-5 opacity-50" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="text-4xl font-black font-headline">{companies?.filter(c => c.active).length || 0}</div>
+            <p className="text-[9px] font-bold uppercase tracking-widest opacity-60 mt-2">Total na base: {companies?.length || 0}</p>
+          </CardContent>
+        </Card>
+        
+        <Card className="rounded-[2rem] border-none bg-emerald-500 text-white shadow-2xl shadow-emerald-500/20">
+          <CardHeader className="pb-2">
+            <div className="flex justify-between items-center">
+              <span className="text-[10px] font-black uppercase tracking-[0.2em] opacity-70">MRR Estimado</span>
+              <TrendingUp className="h-5 w-5 opacity-50" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="text-4xl font-black font-headline">{fmt((companies?.filter(c => c.billingCycle === 'monthly').length || 0) * 199.90)}</div>
+            <p className="text-[9px] font-bold uppercase tracking-widest opacity-60 mt-2">Baseado no plano Basic (R$ 199,90)</p>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-[2rem] border-none bg-muted/20 shadow-sm border border-border/50">
+          <CardHeader className="pb-2">
+            <div className="flex justify-between items-center">
+              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">Novas (30 dias)</span>
+              <Calendar className="h-5 w-5 text-muted-foreground/40" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="text-4xl font-black font-headline">+{companies?.filter(c => c.createdAt > (Date.now() - 30 * 24 * 60 * 60 * 1000)).length || 0}</div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card className="rounded-[2.5rem] border-none shadow-xl overflow-hidden bg-card/60 backdrop-blur-sm">
+        <CardHeader className="p-8 pb-4 flex flex-row items-center justify-between">
+          <div className="relative w-full max-w-md">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+            <Input 
+              placeholder="Buscar por nome ou slug..." 
+              className="pl-12 h-14 rounded-2xl bg-background border-none shadow-inner font-bold"
+              value={searchTerm}
+              onChange={e => setSearchTerm(e.target.value)}
+            />
+          </div>
+        </CardHeader>
+        <CardContent className="p-0 overflow-x-auto">
+          {companiesLoading ? (
+            <div className="py-20 flex justify-center"><Loader2 className="animate-spin text-primary h-10 w-10" /></div>
+          ) : (
+            <table className="w-full text-left text-sm">
+              <thead className="bg-muted/10 border-b">
+                <tr className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                  <th className="px-8 py-5">Nome da Empresa</th>
+                  <th className="px-8 py-5">Plano / Ciclo</th>
+                  <th className="px-8 py-5">Status</th>
+                  <th className="px-8 py-5">Cadastro</th>
+                  <th className="px-8 py-5 text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/40">
+                {filteredCompanies?.map(company => (
+                  <tr key={company.id} className="group hover:bg-primary/5 transition-colors">
+                    <td className="px-8 py-5">
+                      <div className="flex flex-col">
+                        <span className="font-black text-base uppercase tracking-tight">{company.name}</span>
+                        <span className="text-[10px] font-mono text-muted-foreground">slug: /{company.slug}</span>
+                      </div>
+                    </td>
+                    <td className="px-8 py-5">
+                      <div className="flex items-center gap-2">
+                        <Badge className="bg-primary/10 text-primary border-none font-black text-[9px] uppercase">{company.plan}</Badge>
+                        <Badge variant="outline" className="text-[9px] font-black uppercase">{company.billingCycle}</Badge>
+                      </div>
+                    </td>
+                    <td className="px-8 py-5">
+                       <Badge className={cn(
+                         "text-[9px] font-black uppercase border-none px-3",
+                         company.active ? "bg-emerald-500/10 text-emerald-600" : "bg-destructive/10 text-destructive"
+                       )}>
+                         {company.active ? 'Ativa' : 'Bloqueada'}
+                       </Badge>
+                    </td>
+                    <td className="px-8 py-5">
+                      <span className="text-xs font-bold text-muted-foreground">{new Date(company.createdAt).toLocaleDateString('pt-BR')}</span>
+                    </td>
+                    <td className="px-8 py-5 text-right">
+                      <div className="flex justify-end gap-2">
+                         <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className={cn(
+                            "h-10 w-10 rounded-xl transition-all",
+                            company.active ? "text-destructive hover:bg-destructive/10" : "text-emerald-500 hover:bg-emerald-500/10"
+                          )}
+                          onClick={() => toggleCompanyStatus(company)}
+                          title={company.active ? 'Desativar Empresa' : 'Ativar Empresa'}
+                        >
+                          <Power className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="icon" className="h-10 w-10 rounded-xl hover:bg-primary/10">
+                          <Edit2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {filteredCompanies?.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="py-20 text-center opacity-30">
+                       <Building2 className="h-12 w-12 mx-auto mb-4" />
+                       <p className="font-black uppercase text-xs">Nenhuma empresa encontrada</p>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+// ─── COMPANY ADMIN VIEW ──────────────────────────────────────────────────────
+function CompanyAdminDashboard({ profile }: { profile: User }) {
+  const router = useRouter();
+  const db = useFirestore();
+  const { toast } = useToast();
 
   // Mesas Ativas
   const tablesQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
     return query(collection(db, 'tables'), where('companyId', '==', profile.companyId));
   }, [db, profile?.companyId]);
-  const { data: allTables } = useCollection<Table>(tablesQuery);
+  const { data: allTables } = useCollection<TableType>(tablesQuery);
 
   const activeTables = allTables?.filter(t => t.status !== 'available') || [];
   const billingTables = allTables?.filter(t => t.status === 'billing') || [];
 
-  // Pedidos de Hoje (para receita e KPIs)
+  // Pedidos de Hoje
   const ordersQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
     const startOfDay = new Date(); startOfDay.setHours(0,0,0,0);
@@ -73,7 +366,6 @@ export default function AdminDashboardPage() {
   }, [db, profile?.companyId]);
   const { data: todayOrders } = useCollection<Order>(ordersQuery);
 
-  // Dados para Gráfico (Últimos 10 Pedidos por valor)
   const chartData = useMemo(() => {
     if (!todayOrders) return [];
     return [...todayOrders]
@@ -88,7 +380,7 @@ export default function AdminDashboardPage() {
   const totalRevenue = todayOrders?.reduce((acc, o) => acc + (o.status === 'closed' ? o.total : 0), 0) ?? 0;
   const pendingRevenue = todayOrders?.reduce((acc, o) => acc + (o.status !== 'closed' ? o.total : 0), 0) ?? 0;
 
-  const releaseTable = async (table: Table) => {
+  const releaseTable = async (table: TableType) => {
     if (!db) return;
     try {
       await updateDoc(doc(db, 'tables', table.id), {
@@ -113,7 +405,7 @@ export default function AdminDashboardPage() {
   ];
 
   return (
-    <div className="p-4 md:p-6 lg:p-8 space-y-6">
+    <div className="space-y-6">
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold md:text-3xl text-primary font-headline uppercase tracking-tight">Painel Executivo</h1>
@@ -127,7 +419,6 @@ export default function AdminDashboardPage() {
         </div>
       </header>
 
-      {/* Alertas Urgentes: Mesas pedindo conta */}
       {billingTables.length > 0 && (
         <div className="grid grid-cols-1 gap-4">
           {billingTables.map(table => (
@@ -155,7 +446,6 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* KPIs Rápidos */}
       <div className="grid grid-cols-2 gap-3 md:gap-6 lg:grid-cols-4">
         <Card className="rounded-2xl border-none shadow-sm bg-primary/5">
           <CardHeader className="pb-2 p-4 flex flex-row items-center justify-between">
@@ -199,7 +489,6 @@ export default function AdminDashboardPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Gráfico de Vendas */}
         <Card className="lg:col-span-2 rounded-2xl border-border/50 shadow-sm overflow-hidden">
           <CardHeader>
             <CardTitle className="text-base uppercase tracking-wider font-bold">Fluxo de Vendas (Hoje)</CardTitle>
@@ -225,7 +514,6 @@ export default function AdminDashboardPage() {
           </CardContent>
         </Card>
 
-        {/* Status de Mesas Ativas */}
         <Card className="rounded-2xl border-border/50 shadow-sm">
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
@@ -282,7 +570,6 @@ export default function AdminDashboardPage() {
         </Card>
       </div>
 
-      {/* Atalhos Rápidos */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {menu.map((item) => (
           <button 
@@ -300,6 +587,27 @@ export default function AdminDashboardPage() {
           </button>
         ))}
       </div>
+    </div>
+  );
+}
+
+export default function AdminDashboardPage() {
+  const { user } = useUser();
+  const db = useFirestore();
+
+  const adminDocRef = useMemo(() => db && user ? doc(db, 'users', user.uid) : null, [db, user?.uid]);
+  const { data: profile, loading } = useDoc<User>(adminDocRef);
+
+  if (loading) return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin text-primary" /></div>;
+  if (!profile) return null;
+
+  return (
+    <div className="p-4 md:p-6 lg:p-8">
+      {profile.role === 'master' ? (
+        <MasterAdminDashboard profile={profile} />
+      ) : (
+        <CompanyAdminDashboard profile={profile} />
+      )}
     </div>
   );
 }
