@@ -24,6 +24,7 @@ export interface Company {
   email?: string;
   slug: string;
   ownerId: string;
+  accessCode?: string;
   plan: 'basic';
   billingCycle: 'daily' | 'monthly';
   active: boolean;
@@ -131,8 +132,8 @@ export interface Order {
 export interface Notification {
   id: string;
   companyId: string;
-  type: 'table_activated' | 'order_ready' | 'payment_requested' | 'tip_received';
-  targetRole: 'cashier' | 'waiter' | 'kitchen';
+  type: 'table_activated' | 'order_ready' | 'payment_requested' | 'tip_received' | 'new_order';
+  targetRole: 'cashier' | 'waiter' | 'kitchen' | 'admin';
   targetUserId?: string;
   tableNumber: number;
   tableId: string;

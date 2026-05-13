@@ -27,7 +27,8 @@ import {
   Search,
   MoreVertical,
   Edit2,
-  Mail
+  Mail,
+  Lock
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
@@ -77,6 +78,7 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
   // Estados do formulário de nova empresa
   const [newCompanyName, setNewCompanyName] = useState('');
   const [newCompanyEmail, setNewCompanyEmail] = useState('');
+  const [newCompanyCode, setNewCompanyCode] = useState('');
   const [newCompanyCycle, setNewCompanyCycle] = useState<'daily' | 'monthly'>('monthly');
 
   // Listagem de todas as empresas
@@ -95,6 +97,12 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
   const handleCreateCompany = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!db) return;
+    
+    if (newCompanyCode.length !== 6) {
+      toast({ variant: "destructive", title: "Senha inválida", description: "A senha deve ter exatamente 6 dígitos." });
+      return;
+    }
+
     setIsSubmitting(true);
 
     // Geração automática de slug a partir do nome
@@ -111,7 +119,8 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
       name: newCompanyName,
       email: newCompanyEmail,
       slug: generatedSlug,
-      ownerId: 'pending', // ID será vinculado quando o dono se cadastrar via link
+      ownerId: 'pending', 
+      accessCode: newCompanyCode,
       plan: 'basic',
       billingCycle: newCompanyCycle,
       active: true,
@@ -130,6 +139,7 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
       setIsDialogOpen(false);
       setNewCompanyName(''); 
       setNewCompanyEmail('');
+      setNewCompanyCode('');
     } catch (error) {
       toast({ variant: "destructive", title: "Erro ao cadastrar", description: "Verifique os dados e tente novamente." });
     } finally {
@@ -188,6 +198,22 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
                     className="h-14 rounded-2xl bg-muted/30 border-none shadow-inner font-bold pl-12" 
                     value={newCompanyEmail} 
                     onChange={e => setNewCompanyEmail(e.target.value)}
+                    required 
+                  />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Senha de Acesso (6 dígitos)</Label>
+                <div className="relative">
+                  <Lock className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground opacity-40" />
+                  <Input 
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={6}
+                    placeholder="••••••" 
+                    className="h-14 rounded-2xl bg-muted/30 border-none shadow-inner font-bold pl-12 text-center text-2xl tracking-[0.3em]" 
+                    value={newCompanyCode} 
+                    onChange={e => setNewCompanyCode(e.target.value.replace(/\D/g, ''))}
                     required 
                   />
                 </div>
