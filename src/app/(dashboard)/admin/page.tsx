@@ -80,14 +80,21 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   
-  // Estado para o comprovante
+  // Estado para o comprovante e edição
   const [certCompany, setCertCompany] = useState<Company | null>(null);
+  const [editingCompany, setEditingCompany] = useState<Company | null>(null);
 
   // Estados do formulário de nova empresa
   const [newCompanyName, setNewCompanyName] = useState('');
   const [newCompanyEmail, setNewCompanyEmail] = useState('');
   const [newCompanyCode, setNewCompanyCode] = useState('');
   const [newCompanyCycle, setNewCompanyCycle] = useState<'daily' | 'monthly'>('monthly');
+
+  // Estados do formulário de edição
+  const [editName, setEditName] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [editCode, setEditCode] = useState('');
+  const [editCycle, setEditCycle] = useState<'daily' | 'monthly'>('monthly');
 
   // Listagem de todas as empresas
   const companiesQuery = useMemoFirebase(() => {
@@ -152,6 +159,40 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleUpdateCompany = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!db || !editingCompany) return;
+    
+    if (editCode.length !== 6) {
+      toast({ variant: "destructive", title: "Senha inválida", description: "A senha deve ter exatamente 6 dígitos." });
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      await updateDoc(doc(db, 'companies', editingCompany.id), {
+        name: editName,
+        email: editEmail,
+        accessCode: editCode,
+        billingCycle: editCycle
+      });
+      toast({ title: "Empresa Atualizada!" });
+      setEditingCompany(null);
+    } catch (error) {
+      toast({ variant: "destructive", title: "Erro ao atualizar" });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleEditClick = (company: Company) => {
+    setEditingCompany(company);
+    setEditName(company.name);
+    setEditEmail(company.email || '');
+    setEditCode(company.accessCode || '');
+    setEditCycle(company.billingCycle);
   };
 
   const toggleCompanyStatus = async (company: Company) => {
@@ -363,6 +404,15 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
                         >
                           <FileText className="h-4 w-4" />
                         </Button>
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="h-10 w-10 rounded-xl hover:bg-primary/10 text-primary"
+                          onClick={() => handleEditClick(company)}
+                          title="Editar Cadastro"
+                        >
+                          <Edit2 className="h-4 w-4" />
+                        </Button>
                          <Button 
                           variant="ghost" 
                           size="icon" 
@@ -470,6 +520,76 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
               </div>
             </div>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal de Edição de Empresa */}
+      <Dialog open={!!editingCompany} onOpenChange={(open) => !open && setEditingCompany(null)}>
+        <DialogContent className="sm:max-w-lg rounded-[2.5rem] p-8 border-none shadow-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-2xl font-black uppercase font-headline">Editar Parceiro</DialogTitle>
+            <DialogDescription className="text-[10px] font-bold uppercase tracking-widest">Atualize as informações da licença</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleUpdateCompany} className="space-y-5 py-4">
+            <div className="space-y-2">
+              <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Nome Comercial</Label>
+              <Input 
+                placeholder="Ex: Pizzaria do Bairro" 
+                className="h-14 rounded-2xl bg-muted/30 border-none shadow-inner font-bold" 
+                value={editName} 
+                onChange={e => setEditName(e.target.value)}
+                required 
+              />
+            </div>
+            <div className="space-y-2">
+              <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">E-mail de Contato</Label>
+              <div className="relative">
+                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground opacity-40" />
+                <Input 
+                  type="email"
+                  placeholder="email@empresa.com" 
+                  className="h-14 rounded-2xl bg-muted/30 border-none shadow-inner font-bold pl-12" 
+                  value={editEmail} 
+                  onChange={e => setEditEmail(e.target.value)}
+                  required 
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Senha de Acesso (6 dígitos)</Label>
+              <div className="relative">
+                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground opacity-40" />
+                <Input 
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="••••••" 
+                  className="h-14 rounded-2xl bg-muted/30 border-none shadow-inner font-bold pl-12 text-center text-2xl tracking-[0.3em]" 
+                  value={editCode} 
+                  onChange={e => setEditCode(e.target.value.replace(/\D/g, ''))}
+                  required 
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Ciclo de Cobrança</Label>
+              <Select value={editCycle} onValueChange={(v: any) => setEditCycle(v)}>
+                <SelectTrigger className="h-14 rounded-2xl bg-muted/30 border-none shadow-inner font-bold">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="monthly">Mensal</SelectItem>
+                  <SelectItem value="daily">Diário (Variável)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-2 gap-3 pt-2">
+              <Button type="button" variant="ghost" className="h-16 rounded-2xl font-black uppercase text-sm" onClick={() => setEditingCompany(null)}>Cancelar</Button>
+              <Button type="submit" className="h-16 rounded-2xl font-black uppercase text-sm shadow-lg shadow-primary/20" disabled={isSubmitting}>
+                {isSubmitting ? <Loader2 className="animate-spin" /> : 'Salvar Alterações'}
+              </Button>
+            </div>
+          </form>
         </DialogContent>
       </Dialog>
 
