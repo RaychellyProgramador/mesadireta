@@ -1,8 +1,8 @@
 
 "use client"
 
-import { useState, useMemo, useEffect } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useState, useMemo, useEffect, use } from 'react';
+import { useRouter } from 'next/navigation';
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,10 +27,10 @@ import { useToast } from '@/hooks/use-toast';
 
 const fmt = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
-export default function TablePage() {
-  const params = useParams();
+export default function TablePage({ params }: { params: Promise<{ id: string }> }) {
+  const resolvedParams = use(params);
   const router = useRouter();
-  const tableNumber = Number(params.id);
+  const tableNumber = Number(resolvedParams.id);
   const { user } = useUser();
   const db = useFirestore();
   const { toast } = useToast();
@@ -39,7 +39,7 @@ export default function TablePage() {
   const { data: profile } = useDoc<User>(userDocRef);
 
   const tableQuery = useMemoFirebase(() => {
-    if (!db || !profile?.companyId) return null;
+    if (!db || !profile?.companyId || !tableNumber) return null;
     return query(collection(db, 'tables'), where('companyId', '==', profile.companyId), where('number', '==', tableNumber));
   }, [db, profile?.companyId, tableNumber]);
   const { data: tables, loading: tableLoading } = useCollection<Table>(tableQuery);
@@ -239,7 +239,7 @@ export default function TablePage() {
       toast({ title: 'Pedido de conta enviado!', description: 'O caixa foi notificado.' });
       router.push('/waiter');
     } catch (e) {
-      toast({ variant: 'destructive', title: 'Erro ao solicitar conta' });
+      toast({ variant: "destructive", title: "Erro ao solicitar conta" });
     } finally {
       setIsSubmitting(false);
       setShowBillingConfirm(false);
@@ -274,7 +274,7 @@ export default function TablePage() {
       toast({ title: 'Atendimento cancelado', description: 'A mesa foi liberada com sucesso.' });
       router.push('/waiter');
     } catch (e) {
-      toast({ variant: 'destructive', title: 'Erro ao cancelar atendimento' });
+      toast({ variant: "destructive", title: "Erro ao cancelar atendimento" });
     } finally {
       setIsSubmitting(false);
       setShowCancelConfirm(false);
@@ -296,7 +296,7 @@ export default function TablePage() {
 
       toast({ title: 'Item cancelado', description: `${itemToCancel.productName} removido do pedido.` });
     } catch (e) {
-      toast({ variant: 'destructive', title: 'Erro ao cancelar item' });
+      toast({ variant: "destructive", title: "Erro ao cancelar item" });
     } finally {
       setIsSubmitting(false);
       setItemToCancel(null);
