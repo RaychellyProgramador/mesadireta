@@ -1,4 +1,3 @@
-
 "use client"
 
 import { useState, useEffect, useMemo } from 'react';
@@ -12,7 +11,7 @@ import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase } from '@
 import { doc, updateDoc, collection, query, where, writeBatch, deleteDoc, orderBy } from 'firebase/firestore';
 import { Company, User, Table } from '@/lib/types';
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Save, LayoutGrid, Trash2, CheckCircle2, AlertCircle, Percent, Eraser, ShieldAlert, Sparkles } from "lucide-react";
+import { Loader2, Save, LayoutGrid, Trash2, Percent, Eraser, ShieldAlert, Sparkles } from "lucide-react";
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { cn } from "@/lib/utils";
@@ -30,7 +29,6 @@ export default function CompanySettingsPage() {
   const companyRef = db && profile?.companyId ? doc(db, 'companies', profile.companyId) : null;
   const { data: company, loading: companyLoading } = useDoc<Company>(companyRef);
 
-  // Listagem de mesas em tempo real
   const tablesQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
     return query(collection(db, 'tables'), where('companyId', '==', profile.companyId), orderBy('number', 'asc'));
@@ -54,7 +52,6 @@ export default function CompanySettingsPage() {
     }
   }, [company]);
 
-  // Identifica mesas que não seguem o padrão determinístico ou são duplicadas
   const irregularTables = useMemo(() => {
     if (!tables || !profile?.companyId) return [];
     const seenNumbers = new Set();
@@ -68,6 +65,12 @@ export default function CompanySettingsPage() {
       return isDuplicate || isWrongId || isOverLimit;
     });
   }, [tables, profile?.companyId, tableCount]);
+
+  // Mesas que devem ser exibidas como "Ativas" baseadas no limite atual
+  const activeSequenceTables = useMemo(() => {
+    if (!tables) return [];
+    return tables.filter(t => t.number <= tableCount && !irregularTables.some(it => it.id === t.id));
+  }, [tables, tableCount, irregularTables]);
 
   const handleSaveSettings = async () => {
     if (!db || !companyRef) return;
@@ -96,7 +99,6 @@ export default function CompanySettingsPage() {
       const batch = writeBatch(db);
       let created = 0;
 
-      // Cria apenas o que falta usando ID determinístico
       for (let i = 1; i <= tableCount; i++) {
         const tableId = `${profile.companyId}_table_${i}`;
         const tableDocRef = doc(db, 'tables', tableId);
@@ -156,23 +158,6 @@ export default function CompanySettingsPage() {
     }
   };
 
-  const releaseTable = async (table: Table) => {
-    if (!db) return;
-    try {
-      await updateDoc(doc(db, 'tables', table.id), {
-        status: 'available',
-        currentOrderId: null,
-        guestsCount: 0,
-        waiterId: null,
-        waiterName: null,
-        lastUpdated: Date.now()
-      });
-      toast({ title: `Mesa #${table.number} liberada!` });
-    } catch (e) {
-      toast({ variant: "destructive", title: "Erro ao liberar mesa" });
-    }
-  };
-
   const deleteTable = async (table: Table) => {
     if (!db) return;
     if (!confirm(`Deseja realmente excluir a Mesa #${table.number}?`)) return;
@@ -194,7 +179,6 @@ export default function CompanySettingsPage() {
       </header>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Coluna Configurações */}
         <div className="lg:col-span-4 space-y-6">
           <Card className="rounded-2xl border-border/50 shadow-sm overflow-hidden">
             <CardHeader className="bg-muted/30">
@@ -252,11 +236,11 @@ export default function CompanySettingsPage() {
                 <LayoutGrid className="h-5 w-5 text-primary" />
                 Sincronizar Sequência
               </CardTitle>
-              <CardDescription>Garante mesas de 1 até #{tableCount} sem repetições.</CardDescription>
+              <CardDescription>Define quantas mesas seu salão possui.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label className="text-[10px] font-bold uppercase text-muted-foreground">Limite Máximo de Mesas</Label>
+                <Label className="text-[10px] font-bold uppercase text-muted-foreground">Quantidade de Mesas</Label>
                 <div className="flex gap-2">
                   <Input type="number" value={tableCount} onChange={e => setTableCount(Number(e.target.value))} min={1} max={100} className="h-12 text-lg font-black" />
                   <Button 
@@ -291,7 +275,6 @@ export default function CompanySettingsPage() {
           </Card>
         </div>
 
-        {/* Coluna Gestão de Mesas */}
         <div className="lg:col-span-8">
           <Card className="rounded-2xl border-border/50 shadow-sm overflow-hidden h-full">
             <CardHeader className="bg-muted/30 flex flex-row items-center justify-between">
@@ -299,7 +282,7 @@ export default function CompanySettingsPage() {
                 <CardTitle className="text-lg font-bold">Mapa de Mesas Ativo</CardTitle>
                 <CardDescription>Visualização técnica de todos os registros de mesa.</CardDescription>
               </div>
-              <Badge variant="outline" className="font-black text-[10px] px-3 py-1">{tables?.length || 0} Registros</Badge>
+              <Badge variant="outline" className="font-black text-[10px] px-3 py-1">{activeSequenceTables?.length || 0} Mesas Ativas</Badge>
             </CardHeader>
             <CardContent className="p-0">
               <div className="overflow-x-auto">
@@ -313,7 +296,7 @@ export default function CompanySettingsPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y">
-                    {tables?.map((table) => {
+                    {tables?.filter(t => t.number <= tableCount || irregularTables.some(it => it.id === t.id)).map((table) => {
                       const isIrregular = irregularTables.some(it => it.id === table.id);
                       return (
                         <tr key={table.id} className={cn("hover:bg-muted/5 transition-colors", isIrregular && "bg-destructive/5")}>

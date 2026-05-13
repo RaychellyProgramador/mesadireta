@@ -10,7 +10,6 @@ import {
   Loader2, 
   Utensils, 
   Table as TableIcon,
-  AlertTriangle,
   User as UserIcon,
   Coins,
   Printer,
@@ -21,7 +20,8 @@ import {
   Filter,
   CheckCircle2,
   BellRing,
-  ShieldAlert
+  ShieldAlert,
+  Timer
 } from "lucide-react";
 import { Table, User as AppUser, Notification, Company, Order } from "@/lib/types";
 import { useUser, useDoc, useFirestore, useAuth, useCollection, useMemoFirebase } from '@/firebase';
@@ -78,14 +78,14 @@ function ExpiredLicenseView({ companyName }: { companyName: string }) {
 
 function WaiterContent() {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const searchParamsRaw = useSearchParams();
   const { user, loading: loadingAuth } = useUser();
   const auth = useAuth();
   const db = useFirestore();
   const { toast } = useToast();
 
-  const [loginEmail] = useState(searchParams.get('email') || '');
-  const [loginName] = useState(searchParams.get('name') || '');
+  const [loginEmail] = useState(searchParamsRaw.get('email') || '');
+  const [loginName] = useState(searchParamsRaw.get('name') || '');
   const [loginCode, setLoginCode] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [showTipsDialog, setShowTipsDialog] = useState(false);
@@ -104,7 +104,6 @@ function WaiterContent() {
 
   const isExpired = company?.expiresAt ? Date.now() > company.expiresAt : false;
 
-  // Consulta de Mesas
   const tablesQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
     return query(
@@ -115,7 +114,6 @@ function WaiterContent() {
 
   const { data: allTables, loading: loadingTables } = useCollection<Table>(tablesQuery);
 
-  // Consulta de Gorjetas
   const tipsQuery = useMemoFirebase(() => {
     if (!db || !user?.uid || !profile?.companyId) return null;
     return query(
@@ -143,13 +141,13 @@ function WaiterContent() {
     return { total, orders };
   }, [myClosedOrders]);
 
-  // Filtros de Mesas
   const filteredTables = useMemo(() => {
     if (!allTables) return [];
     const maxTables = company?.settings?.maxTables || 999;
     
     const uniqueTablesMap = new Map<number, Table>();
     allTables.forEach(t => {
+      // REGRA: Exibe apenas se o número da mesa estiver dentro do limite cadastrado
       if (t.number <= maxTables) {
         const expectedId = `${profile?.companyId}_table_${t.number}`;
         const existing = uniqueTablesMap.get(t.number);
@@ -167,7 +165,6 @@ function WaiterContent() {
       .sort((a, b) => a.number - b.number);
   }, [allTables, company?.settings?.maxTables, searchTerm, statusFilter, profile?.companyId]);
 
-  // Notificações
   const waiterNotifsQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId || !user?.uid) return null;
     return query(
@@ -201,7 +198,7 @@ function WaiterContent() {
     } catch (e) {}
   };
 
-  if (loadingAuth || loadingProfile || loadingCompany || loadingTables) {
+  if (loadingAuth || loadingProfile || (user && (loadingCompany || loadingTables))) {
     return (
       <div className="flex h-[70vh] flex-col items-center justify-center gap-4">
         <Loader2 className="animate-spin text-primary h-12 w-12" />
@@ -237,14 +234,12 @@ function WaiterContent() {
     );
   }
 
-  // Verifica expiração APÓS login
   if (isExpired && profile?.role !== 'master' && profile?.role !== 'admin') {
     return <ExpiredLicenseView companyName={company?.name || 'sua empresa'} />;
   }
 
   return (
     <div className="p-4 md:p-6 lg:p-10 space-y-8 bg-background min-h-screen">
-      {/* Header */}
       <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="space-y-1">
           <div className="flex items-center gap-3">
@@ -276,7 +271,6 @@ function WaiterContent() {
         </Card>
       </header>
 
-      {/* Alertas */}
       {waiterNotifs && waiterNotifs.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 animate-in slide-in-from-top-4 duration-500">
           {waiterNotifs.map(notif => (
@@ -298,7 +292,6 @@ function WaiterContent() {
         </div>
       )}
 
-      {/* Ferramentas de Busca */}
       <div className="flex flex-col md:flex-row gap-4 items-center justify-between bg-muted/20 p-4 rounded-[2.5rem] border border-dashed border-muted-foreground/30">
         <div className="relative w-full md:max-w-xs">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
@@ -332,7 +325,6 @@ function WaiterContent() {
         </div>
       </div>
 
-      {/* Grade de Mesas */}
       {filteredTables.length === 0 ? (
         <div className="flex h-[40vh] flex-col items-center justify-center text-center p-6 gap-6 border-4 border-dashed rounded-[4rem] bg-muted/5 opacity-40">
           <TableIcon className="h-24 w-24 text-muted-foreground" />
@@ -378,7 +370,6 @@ function WaiterContent() {
         </div>
       )}
 
-      {/* Diálogo de Ganhos */}
       <Dialog open={showTipsDialog} onOpenChange={setShowTipsDialog}>
         <DialogContent className="sm:max-w-2xl rounded-[3rem] p-0 overflow-hidden border-none shadow-2xl bg-background max-h-[90vh] flex flex-col">
           <DialogHeader className="p-10 pb-6 bg-emerald-500/10 border-b-2 border-emerald-500/20">
@@ -418,8 +409,9 @@ function WaiterContent() {
   );
 }
 
-export default function WaiterPage(props: { params: Promise<any>, searchParams: Promise<any> }) {
-  use(props.params || Promise.resolve({}));
-  use(props.searchParams || Promise.resolve({}));
-  return <Suspense fallback={<div className="flex h-[70vh] flex-col items-center justify-center gap-4"><Loader2 className="animate-spin text-primary h-12 w-12" /><p className="text-sm font-black text-muted-foreground animate-pulse uppercase tracking-[0.2em]">Sincronizando Salão...</p></div>}><WaiterContent /></Suspense>;
+export default function WaiterPage(props: { params?: Promise<any>, searchParams?: Promise<any> }) {
+  if (props.params) use(props.params);
+  if (props.searchParams) use(props.searchParams);
+  
+  return <Suspense fallback={<div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin text-primary h-12 w-12" /></div>}><WaiterContent /></Suspense>;
 }

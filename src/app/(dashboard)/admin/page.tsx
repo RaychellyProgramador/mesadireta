@@ -21,10 +21,8 @@ import {
   Loader2,
   Trash2,
   Power,
-  ShieldCheck,
   Calendar,
   Search,
-  MoreVertical,
   Edit2,
   Mail,
   Lock,
@@ -40,7 +38,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, orderBy, limit, doc, updateDoc, addDoc, serverTimestamp, deleteDoc, setDoc } from 'firebase/firestore';
+import { collection, query, where, orderBy, doc, updateDoc, addDoc, deleteDoc, setDoc } from 'firebase/firestore';
 import { User, Order, Table as TableType, Company, SystemConfig } from '@/lib/types';
 import { 
   BarChart, 
@@ -73,14 +71,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-// Imports para criação de Auth sem deslogar o Master Admin
-import { initializeApp, deleteApp, getApp, getApps } from 'firebase/app';
+import { initializeApp, deleteApp } from 'firebase/app';
 import { getAuth, createUserWithEmailAndPassword } from 'firebase/auth';
 import { firebaseConfig } from '@/firebase/config';
 
 const fmt = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
-// ─── PLAN MANAGEMENT VIEW ───────────────────────────────────────────────────
 function PlanManagementView() {
   const db = useFirestore();
   const { toast } = useToast();
@@ -194,7 +190,6 @@ function PlanManagementView() {
   );
 }
 
-// ─── MASTER ADMIN VIEW ───────────────────────────────────────────────────────
 function MasterAdminDashboard({ profile, searchParams }: { profile: User, searchParams: any }) {
   const db = useFirestore();
   const { toast } = useToast();
@@ -204,25 +199,21 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
   
   const activeTab = searchParams?.tab || 'companies';
 
-  // Estado para o comprovante e edição
   const [certCompany, setCertCompany] = useState<Company | null>(null);
   const [editingCompany, setEditingCompany] = useState<Company | null>(null);
 
-  // Estados do formulário de nova empresa
   const [newCompanyName, setNewCompanyName] = useState('');
   const [newCompanyEmail, setNewCompanyEmail] = useState('');
   const [newCompanyCode, setNewCompanyCode] = useState('');
   const [newCompanyCycle, setNewCompanyCycle] = useState<'daily' | 'monthly'>('monthly');
   const [newCompanyDays, setNewCompanyDays] = useState('30');
 
-  // Estados do formulário de edição
   const [editName, setEditName] = useState('');
   const [editEmail, setEditEmail] = useState('');
   const [editCode, setEditCode] = useState('');
   const [editCycle, setEditCycle] = useState<'daily' | 'monthly'>('monthly');
   const [editDays, setEditDays] = useState('30');
 
-  // Listagem de todas as empresas
   const companiesQuery = useMemoFirebase(() => {
     if (!db) return null;
     return query(collection(db, 'companies'), orderBy('createdAt', 'desc'));
@@ -248,7 +239,6 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
 
     let secondaryApp;
     try {
-      // 1. Criar Usuário no Firebase Authentication de forma isolada
       const appName = `SecondaryAuth_${Date.now()}`;
       secondaryApp = initializeApp(firebaseConfig, appName);
       const secondaryAuth = getAuth(secondaryApp);
@@ -256,7 +246,6 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
       const authResult = await createUserWithEmailAndPassword(secondaryAuth, newCompanyEmail, newCompanyCode);
       const newOwnerId = authResult.user.uid;
 
-      // 2. Gerar Slug e Dados da Empresa
       const generatedSlug = newCompanyName
         .toLowerCase()
         .trim()
@@ -269,7 +258,6 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
       const days = parseInt(newCompanyDays) || 30;
       const expiresAt = Date.now() + (days * 24 * 60 * 60 * 1000);
 
-      // 3. Salvar Empresa no Firestore
       const companyData: Omit<Company, 'id'> = {
         name: newCompanyName,
         email: newCompanyEmail,
@@ -291,7 +279,6 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
 
       const companyRef = await addDoc(collection(db, 'companies'), companyData);
 
-      // 4. Criar o documento de Usuário (Admin) vinculado à empresa
       await setDoc(doc(db, 'users', newOwnerId), {
         id: newOwnerId,
         name: newCompanyName + " Admin",
@@ -308,7 +295,6 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
         description: `${newCompanyName} já pode acessar o sistema com o e-mail e senha configurados.` 
       });
 
-      // Limpeza e fechamento
       setIsDialogOpen(false);
       setNewCompanyName(''); 
       setNewCompanyEmail('');
@@ -651,7 +637,7 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
                 })}
                 {filteredCompanies?.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="py-20 text-center opacity-30">
+                    <td colSpan={4} className="py-20 text-center opacity-30">
                        <Building2 className="h-12 w-12 mx-auto mb-4" />
                        <p className="font-black uppercase text-xs">Nenhuma empresa encontrada</p>
                     </td>
@@ -663,7 +649,6 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
         </CardContent>
       </Card>
 
-      {/* Modal de Comprovante de Cadastro */}
       <Dialog open={!!certCompany} onOpenChange={() => setCertCompany(null)}>
         <DialogContent className="sm:max-w-2xl rounded-[2.5rem] p-0 border-none shadow-2xl overflow-hidden bg-white text-black">
           <DialogHeader className="sr-only">
@@ -672,7 +657,6 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
           </DialogHeader>
 
           <div className="p-10 space-y-8 print:p-0">
-            {/* Cabeçalho do Comprovante */}
             <div className="flex flex-col items-center text-center gap-4 border-b border-dashed pb-8">
               <div className="h-20 w-20 rounded-[2rem] bg-black flex items-center justify-center text-white shadow-xl rotate-3">
                 <ClipboardCheck className="h-10 w-10 -rotate-3" />
@@ -683,7 +667,6 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
               </div>
             </div>
 
-            {/* Corpo do Comprovante */}
             <div className="space-y-6">
                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                  <div className="space-y-1">
@@ -719,7 +702,6 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
                </div>
             </div>
 
-            {/* Rodapé e Ações */}
             <div className="pt-8 border-t border-dashed flex flex-col items-center gap-6">
               <p className="text-[9px] font-bold uppercase opacity-30 text-center italic">Gerado em {new Date().toLocaleString('pt-BR')} por Master Admin</p>
               
@@ -736,7 +718,6 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
         </DialogContent>
       </Dialog>
 
-      {/* Modal de Edição de Empresa */}
       <Dialog open={!!editingCompany} onOpenChange={(open) => !open && setEditingCompany(null)}>
         <DialogContent className="sm:max-w-lg rounded-[2.5rem] p-8 border-none shadow-2xl">
           <DialogHeader>
@@ -851,23 +832,25 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
   );
 }
 
-// ─── COMPANY ADMIN VIEW ──────────────────────────────────────────────────────
 function CompanyAdminDashboard({ profile }: { profile: User }) {
   const router = useRouter();
   const db = useFirestore();
   const { toast } = useToast();
 
-  // Mesas Ativas
+  const companyRef = useMemo(() => db && profile?.companyId ? doc(db, 'companies', profile.companyId) : null, [db, profile?.companyId]);
+  const { data: company } = useDoc<Company>(companyRef);
+
   const tablesQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
     return query(collection(db, 'tables'), where('companyId', '==', profile.companyId));
   }, [db, profile?.companyId]);
   const { data: allTables } = useCollection<TableType>(tablesQuery);
 
-  const activeTables = allTables?.filter(t => t.status !== 'available') || [];
-  const billingTables = allTables?.filter(t => t.status === 'billing') || [];
+  const maxTablesLimit = company?.settings?.maxTables || 0;
+  const filteredTables = allTables?.filter(t => t.number <= maxTablesLimit) || [];
+  const activeTables = filteredTables.filter(t => t.status !== 'available');
+  const billingTables = filteredTables.filter(t => t.status === 'billing');
 
-  // Pedidos de Hoje
   const ordersQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
     const startOfDay = new Date(); startOfDay.setHours(0,0,0,0);
@@ -987,7 +970,7 @@ function CompanyAdminDashboard({ profile }: { profile: User }) {
             <TableIcon className="h-4 w-4 text-blue-500" />
           </CardHeader>
           <CardContent className="p-4 pt-0">
-            <div className="text-xl font-bold md:text-2xl">{activeTables.length} / {allTables?.length || 0}</div>
+            <div className="text-xl font-bold md:text-2xl">{activeTables.length} / {maxTablesLimit}</div>
           </CardContent>
         </Card>
 
@@ -1106,7 +1089,6 @@ function CompanyAdminDashboard({ profile }: { profile: User }) {
 }
 
 export default function AdminDashboardPage(props: { params: Promise<any>, searchParams: Promise<any> }) {
-  const params = use(props.params || Promise.resolve({}));
   const searchParams = use(props.searchParams || Promise.resolve({}));
   const { user } = useUser();
   const db = useFirestore();
