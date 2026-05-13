@@ -71,6 +71,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
+// Imports para criação de Auth sem deslogar o Master Admin
+import { initializeApp, deleteApp, getApp, getApps } from 'firebase/app';
+import { getAuth, createUserWithEmailAndPassword } from 'firebase/auth';
+import { firebaseConfig } from '@/firebase/config';
+
 const fmt = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 // ─── PLAN MANAGEMENT VIEW ───────────────────────────────────────────────────
@@ -237,43 +242,80 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
 
     setIsSubmitting(true);
 
-    const generatedSlug = newCompanyName
-      .toLowerCase()
-      .trim()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^\w\s-]/g, '')
-      .replace(/[\s_-]+/g, '-')
-      .replace(/^-+|-+$/g, '');
-
-    const companyData: Omit<Company, 'id'> = {
-      name: newCompanyName,
-      email: newCompanyEmail,
-      slug: generatedSlug,
-      ownerId: 'pending', 
-      accessCode: newCompanyCode,
-      plan: 'basic',
-      billingCycle: newCompanyCycle,
-      active: true,
-      createdAt: Date.now(),
-      settings: {
-        currency: 'BRL',
-        maxTables: 20,
-        serviceCharge: 10,
-        paymentMethods: { pix: true, card: true, cash: true }
-      }
-    };
-
+    let secondaryApp;
     try {
-      await addDoc(collection(db, 'companies'), companyData);
-      toast({ title: "Empresa Cadastrada!", description: `${newCompanyName} agora tem acesso ao sistema.` });
+      // 1. Criar Usuário no Firebase Authentication de forma isolada
+      // Usamos uma instância secundária para não deslogar o Master Admin atual
+      const appName = `SecondaryAuth_${Date.now()}`;
+      secondaryApp = initializeApp(firebaseConfig, appName);
+      const secondaryAuth = getAuth(secondaryApp);
+      
+      const authResult = await createUserWithEmailAndPassword(secondaryAuth, newCompanyEmail, newCompanyCode);
+      const newOwnerId = authResult.user.uid;
+
+      // 2. Gerar Slug e Dados da Empresa
+      const generatedSlug = newCompanyName
+        .toLowerCase()
+        .trim()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^\w\s-]/g, '')
+        .replace(/[\s_-]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+
+      // 3. Salvar Empresa no Firestore
+      const companyData: Omit<Company, 'id'> = {
+        name: newCompanyName,
+        email: newCompanyEmail,
+        slug: generatedSlug,
+        ownerId: newOwnerId, 
+        accessCode: newCompanyCode,
+        plan: 'basic',
+        billingCycle: newCompanyCycle,
+        active: true,
+        createdAt: Date.now(),
+        settings: {
+          currency: 'BRL',
+          maxTables: 20,
+          serviceCharge: 10,
+          paymentMethods: { pix: true, card: true, cash: true }
+        }
+      };
+
+      const companyRef = await addDoc(collection(db, 'companies'), companyData);
+
+      // 4. Criar o documento de Usuário (Admin) vinculado à empresa
+      await setDoc(doc(db, 'users', newOwnerId), {
+        id: newOwnerId,
+        name: newCompanyName + " Admin",
+        email: newCompanyEmail,
+        role: 'admin',
+        companyId: companyRef.id,
+        accessCode: newCompanyCode,
+        active: true,
+        createdAt: Date.now()
+      });
+
+      toast({ 
+        title: "Empresa Cadastrada!", 
+        description: `${newCompanyName} já pode acessar o sistema com o e-mail e senha configurados.` 
+      });
+
+      // Limpeza e fechamento
       setIsDialogOpen(false);
       setNewCompanyName(''); 
       setNewCompanyEmail('');
       setNewCompanyCode('');
-    } catch (error) {
-      toast({ variant: "destructive", title: "Erro ao cadastrar", description: "Verifique os dados e tente novamente." });
+      
+    } catch (error: any) {
+      console.error("Erro no cadastro:", error);
+      let msg = "Verifique os dados e tente novamente.";
+      if (error.code === 'auth/email-already-in-use') msg = "Este e-mail já está sendo usado no sistema.";
+      if (error.code === 'auth/invalid-email') msg = "E-mail inválido.";
+      
+      toast({ variant: "destructive", title: "Erro ao cadastrar", description: msg });
     } finally {
+      if (secondaryApp) await deleteApp(secondaryApp);
       setIsSubmitting(false);
     }
   };
@@ -398,6 +440,7 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
                     required 
                   />
                 </div>
+                <p className="text-[9px] font-bold text-muted-foreground uppercase px-1">Esta será a senha para o primeiro login da empresa.</p>
               </div>
               <div className="space-y-2">
                 <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Ciclo de Cobrança</Label>
