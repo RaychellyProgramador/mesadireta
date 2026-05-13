@@ -26,7 +26,8 @@ import {
   Calendar,
   Search,
   MoreVertical,
-  Edit2
+  Edit2,
+  Mail
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
@@ -75,6 +76,7 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
 
   // Estados do formulário de nova empresa
   const [newCompanyName, setNewCompanyName] = useState('');
+  const [newCompanyEmail, setNewCompanyEmail] = useState('');
   const [newCompanySlug, setNewCompanySlug] = useState('');
   const [newCompanyOwner, setNewCompanyOwner] = useState('');
   const [newCompanyCycle, setNewCompanyCycle] = useState<'daily' | 'monthly'>('monthly');
@@ -88,7 +90,8 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
 
   const filteredCompanies = companies?.filter(c => 
     c.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-    c.slug.toLowerCase().includes(searchTerm.toLowerCase())
+    c.slug.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    c.email?.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   const handleCreateCompany = async (e: React.FormEvent) => {
@@ -98,6 +101,7 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
 
     const companyData: Omit<Company, 'id'> = {
       name: newCompanyName,
+      email: newCompanyEmail,
       slug: newCompanySlug.toLowerCase().replace(/\s+/g, '-'),
       ownerId: newCompanyOwner, // ID do usuário que será dono
       plan: 'basic',
@@ -116,7 +120,10 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
       await addDoc(collection(db, 'companies'), companyData);
       toast({ title: "Empresa Cadastrada!", description: `${newCompanyName} agora tem acesso ao sistema.` });
       setIsDialogOpen(false);
-      setNewCompanyName(''); setNewCompanySlug(''); setNewCompanyOwner('');
+      setNewCompanyName(''); 
+      setNewCompanyEmail('');
+      setNewCompanySlug(''); 
+      setNewCompanyOwner('');
     } catch (error) {
       toast({ variant: "destructive", title: "Erro ao cadastrar", description: "Verifique os dados e tente novamente." });
     } finally {
@@ -164,6 +171,20 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
                   onChange={e => setNewCompanyName(e.target.value)}
                   required 
                 />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">E-mail de Contato</Label>
+                <div className="relative">
+                  <Mail className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground opacity-40" />
+                  <Input 
+                    type="email"
+                    placeholder="email@empresa.com" 
+                    className="h-14 rounded-2xl bg-muted/30 border-none shadow-inner font-bold pl-12" 
+                    value={newCompanyEmail} 
+                    onChange={e => setNewCompanyEmail(e.target.value)}
+                    required 
+                  />
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
@@ -252,7 +273,7 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
           <div className="relative w-full max-w-md">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
             <Input 
-              placeholder="Buscar por nome ou slug..." 
+              placeholder="Buscar por nome, slug ou e-mail..." 
               className="pl-12 h-14 rounded-2xl bg-background border-none shadow-inner font-bold"
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
@@ -280,6 +301,9 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
                       <div className="flex flex-col">
                         <span className="font-black text-base uppercase tracking-tight">{company.name}</span>
                         <span className="text-[10px] font-mono text-muted-foreground">slug: /{company.slug}</span>
+                        {company.email && (
+                          <span className="text-[10px] font-bold text-primary/60 truncate max-w-[200px]">{company.email}</span>
+                        )}
                       </div>
                     </td>
                     <td className="px-8 py-5">

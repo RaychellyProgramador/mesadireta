@@ -21,6 +21,7 @@ export interface PlanPricing {
 export interface Company {
   id: string;
   name: string;
+  email?: string;
   slug: string;
   ownerId: string;
   plan: 'basic';
