@@ -78,7 +78,6 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
   const [newCompanyName, setNewCompanyName] = useState('');
   const [newCompanyEmail, setNewCompanyEmail] = useState('');
   const [newCompanySlug, setNewCompanySlug] = useState('');
-  const [newCompanyOwner, setNewCompanyOwner] = useState('');
   const [newCompanyCycle, setNewCompanyCycle] = useState<'daily' | 'monthly'>('monthly');
 
   // Listagem de todas as empresas
@@ -103,7 +102,7 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
       name: newCompanyName,
       email: newCompanyEmail,
       slug: newCompanySlug.toLowerCase().replace(/\s+/g, '-'),
-      ownerId: newCompanyOwner, // ID do usuário que será dono
+      ownerId: 'pending', // ID será vinculado quando o dono se cadastrar via link
       plan: 'basic',
       billingCycle: newCompanyCycle,
       active: true,
@@ -123,7 +122,6 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
       setNewCompanyName(''); 
       setNewCompanyEmail('');
       setNewCompanySlug(''); 
-      setNewCompanyOwner('');
     } catch (error) {
       toast({ variant: "destructive", title: "Erro ao cadastrar", description: "Verifique os dados e tente novamente." });
     } finally {
@@ -209,16 +207,6 @@ function MasterAdminDashboard({ profile }: { profile: User }) {
                     </SelectContent>
                   </Select>
                 </div>
-              </div>
-              <div className="space-y-2">
-                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">ID do Proprietário (UID)</Label>
-                <Input 
-                  placeholder="Cole o UID do usuário admin" 
-                  className="h-14 rounded-2xl bg-muted/30 border-none shadow-inner font-mono text-xs" 
-                  value={newCompanyOwner} 
-                  onChange={e => setNewCompanyOwner(e.target.value)}
-                  required 
-                />
               </div>
               <Button type="submit" className="w-full h-16 rounded-2xl font-black uppercase text-sm mt-4 shadow-lg shadow-primary/20" disabled={isSubmitting}>
                 {isSubmitting ? <Loader2 className="animate-spin" /> : 'Finalizar Cadastro'}
