@@ -1,3 +1,4 @@
+
 "use client"
 
 import { useState, useMemo, use, useEffect } from 'react';
@@ -35,7 +36,8 @@ import {
   Save,
   ShieldAlert,
   Timer,
-  Eraser
+  Eraser,
+  RefreshCw
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
@@ -86,13 +88,13 @@ function PlanManagementView() {
   const configRef = db ? doc(db, 'system', 'config') : null;
   const { data: config, loading } = useDoc<SystemConfig>(configRef);
   
-  const [monthlyPrice, setMonthlyPrice] = useState('199.90');
-  const [dailyPrice, setDailyPrice] = useState('9.90');
+  const [monthlyPrice, setMonthlyPrice] = useState('199,90');
+  const [dailyPrice, setDailyPrice] = useState('9,90');
 
   useEffect(() => {
     if (config?.plans?.basic) {
-      setMonthlyPrice(config.plans.basic.monthly.toString());
-      setDailyPrice(config.plans.basic.daily.toString());
+      setMonthlyPrice(config.plans.basic.monthly.toString().replace('.', ','));
+      setDailyPrice(config.plans.basic.daily.toString().replace('.', ','));
     }
   }, [config]);
 
@@ -108,84 +110,123 @@ function PlanManagementView() {
           }
         }
       }, { merge: true });
-      toast({ title: "Planos Atualizados!", description: "Os novos valores serão aplicados em futuras faturas." });
+      toast({ 
+        title: "Planos Atualizados!", 
+        description: "Os novos valores de licença foram salvos com sucesso." 
+      });
     } catch (e) {
-      toast({ variant: "destructive", title: "Erro ao salvar", description: "Não foi possível atualizar os valores dos planos." });
+      toast({ 
+        variant: "destructive", 
+        title: "Erro ao salvar", 
+        description: "Não foi possível atualizar os valores dos planos." 
+      });
     } finally {
       setIsSaving(false);
     }
   };
 
-  if (loading) return <div className="py-20 flex justify-center"><Loader2 className="animate-spin text-primary h-10 w-10" /></div>;
+  if (loading) return (
+    <div className="py-20 flex flex-col items-center justify-center gap-4">
+      <Loader2 className="animate-spin text-primary h-12 w-12" />
+      <p className="text-xs font-black uppercase tracking-widest text-muted-foreground animate-pulse">Carregando Configurações...</p>
+    </div>
+  );
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
-      <div className="flex items-center gap-4 mb-2">
-        <div className="h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary shadow-inner">
-          <Wallet2 className="h-6 w-6" />
+    <div className="max-w-4xl mx-auto space-y-10 animate-in fade-in slide-in-from-bottom-4 duration-700">
+      <header className="flex flex-col items-center text-center gap-4">
+        <div className="h-20 w-20 rounded-[2rem] bg-primary/10 flex items-center justify-center text-primary shadow-inner rotate-3">
+          <Wallet2 className="h-10 w-10 -rotate-3" />
         </div>
         <div>
-          <h2 className="text-2xl font-black uppercase font-headline tracking-tight">Gestão de Precificação</h2>
-          <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Configuração global de custos de licença</p>
+          <h2 className="text-4xl font-black uppercase font-headline tracking-tighter">Gestão de Precificação</h2>
+          <p className="text-xs font-bold uppercase tracking-[0.3em] text-muted-foreground mt-1">Configuração central de custos e faturamento</p>
         </div>
+      </header>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <Card className="rounded-[3rem] border-none shadow-2xl bg-card/40 backdrop-blur-xl overflow-hidden group hover:bg-card transition-all duration-500">
+           <CardHeader className="p-10 pb-6 border-b border-dashed">
+             <div className="flex justify-between items-start">
+                <div>
+                  <CardTitle className="text-2xl font-black uppercase font-headline leading-none">Plano Basic</CardTitle>
+                  <CardDescription className="text-[10px] font-black uppercase tracking-widest text-primary mt-2">CICLO MENSAL</CardDescription>
+                </div>
+                <Badge className="bg-primary/20 text-primary border-none font-black text-[10px]">PADRÃO</Badge>
+             </div>
+           </CardHeader>
+           <CardContent className="p-10 space-y-6">
+              <div className="space-y-3">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Valor da Mensalidade</Label>
+                <div className="relative">
+                  <span className="absolute left-6 top-1/2 -translate-y-1/2 font-black text-2xl text-muted-foreground opacity-30">R$</span>
+                  <Input 
+                    placeholder="0,00" 
+                    className="h-20 rounded-3xl bg-background border-none shadow-inner font-black text-4xl pl-16 focus-visible:ring-primary/20 transition-all" 
+                    value={monthlyPrice} 
+                    onChange={e => setMonthlyPrice(e.target.value)}
+                  />
+                </div>
+                <div className="p-4 bg-muted/30 rounded-2xl border border-dashed">
+                  <p className="text-[10px] font-bold text-muted-foreground uppercase leading-relaxed">
+                    Cobrança recorrente a cada 30 dias. Ideal para estabelecimentos com fluxo constante de clientes.
+                  </p>
+                </div>
+              </div>
+           </CardContent>
+        </Card>
+
+        <Card className="rounded-[3rem] border-none shadow-2xl bg-card/40 backdrop-blur-xl overflow-hidden group hover:bg-card transition-all duration-500">
+           <CardHeader className="p-10 pb-6 border-b border-dashed">
+             <div className="flex justify-between items-start">
+                <div>
+                  <CardTitle className="text-2xl font-black uppercase font-headline leading-none">Diária Variável</CardTitle>
+                  <CardDescription className="text-[10px] font-black uppercase tracking-widest text-accent mt-2">SISTEMA PRÉ-PAGO</CardDescription>
+                </div>
+                <Badge className="bg-accent/20 text-accent border-none font-black text-[10px]">FLEX</Badge>
+             </div>
+           </CardHeader>
+           <CardContent className="p-10 space-y-6">
+              <div className="space-y-3">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Valor por Dia de Uso</Label>
+                <div className="relative">
+                  <span className="absolute left-6 top-1/2 -translate-y-1/2 font-black text-2xl text-muted-foreground opacity-30">R$</span>
+                  <Input 
+                    placeholder="0,00" 
+                    className="h-20 rounded-3xl bg-background border-none shadow-inner font-black text-4xl pl-16 focus-visible:ring-primary/20 transition-all" 
+                    value={dailyPrice} 
+                    onChange={e => setDailyPrice(e.target.value)}
+                  />
+                </div>
+                <div className="p-4 bg-muted/30 rounded-2xl border border-dashed">
+                  <p className="text-[10px] font-bold text-muted-foreground uppercase leading-relaxed">
+                    Custo calculado por 24h de licença ativa. Bloqueia Garçom e Cozinha automaticamente após expirar.
+                  </p>
+                </div>
+              </div>
+           </CardContent>
+        </Card>
       </div>
 
-      <Card className="rounded-[2.5rem] border-none shadow-xl bg-card/60 backdrop-blur-sm overflow-hidden">
-         <CardHeader className="p-10 pb-4">
-           <CardTitle className="textxl font-black uppercase font-headline">Plano Basic</CardTitle>
-           <CardDescription className="text-[10px] font-bold uppercase tracking-widest">O plano padrão para todas as empresas parceiras</CardDescription>
-         </CardHeader>
-         <CardContent className="p-10 pt-4 space-y-8">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-               <div className="space-y-3">
-                  <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Mensalidade Fixa (R$)</Label>
-                  <div className="relative">
-                    <span className="absolute left-5 top-1/2 -translate-y-1/2 font-black text-lg text-muted-foreground opacity-40">R$</span>
-                    <Input 
-                      placeholder="0,00" 
-                      className="h-16 rounded-2xl bg-background border-none shadow-inner font-black text-2xl pl-14 focus-visible:ring-primary/20" 
-                      value={monthlyPrice} 
-                      onChange={e => setMonthlyPrice(e.target.value)}
-                    />
-                  </div>
-                  <p className="text-[9px] font-bold text-muted-foreground uppercase px-1 leading-tight">Valor recorrente cobrado a cada 30 dias para usuários do ciclo mensal.</p>
-               </div>
-               <div className="space-y-3">
-                  <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Taxa Diária (R$)</Label>
-                  <div className="relative">
-                    <span className="absolute left-5 top-1/2 -translate-y-1/2 font-black text-lg text-muted-foreground opacity-40">R$</span>
-                    <Input 
-                      placeholder="0,00" 
-                      className="h-16 rounded-2xl bg-background border-none shadow-inner font-black text-2xl pl-14 focus-visible:ring-primary/20" 
-                      value={dailyPrice} 
-                      onChange={e => setDailyPrice(e.target.value)}
-                    />
-                  </div>
-                  <p className="text-[9px] font-bold text-muted-foreground uppercase px-1 leading-tight">Custo por dia de acesso. O sistema bloqueia funções operacionais após o período contratado.</p>
-               </div>
-            </div>
+      <div className="flex flex-col gap-6">
+        <Button 
+          className="w-full h-24 rounded-[2.5rem] font-black uppercase text-lg tracking-[0.2em] shadow-2xl shadow-primary/20 gap-4 transition-all hover:scale-[1.01] active:scale-95 bg-primary hover:bg-primary/90" 
+          onClick={handleSave} 
+          disabled={isSaving}
+        >
+          {isSaving ? <Loader2 className="animate-spin h-8 w-8" /> : <Save className="h-8 w-8" />}
+          Salvar Alterações de Mercado
+        </Button>
 
-            <div className="pt-4 border-t border-dashed">
-               <Button 
-                className="w-full h-16 rounded-2xl font-black uppercase text-sm tracking-widest shadow-xl shadow-primary/20 gap-3 transition-all hover:scale-[1.01] active:scale-95" 
-                onClick={handleSave} 
-                disabled={isSaving}
-               >
-                {isSaving ? <Loader2 className="animate-spin h-5 w-5" /> : <Save className="h-5 w-5" />}
-                Salvar Alterações de Preço
-               </Button>
-            </div>
-         </CardContent>
-      </Card>
-      
-      <div className="p-6 bg-primary/5 rounded-3xl border border-dashed border-primary/20 flex items-start gap-4">
-         <Zap className="h-5 w-5 text-primary shrink-0 mt-0.5" />
-         <div className="space-y-1">
-            <p className="text-[11px] font-black uppercase tracking-tight">Regra de Bloqueio por Expiração</p>
-            <p className="text-[10px] font-bold text-muted-foreground uppercase leading-relaxed">
-              O sistema calcula a data de expiração com base nos dias contratados. Quando expirado, os cargos "Garçom" e "Cozinha" perdem acesso imediato às telas de pedido e produção até que a licença seja renovada pelo Master Admin.
-            </p>
-         </div>
+        <div className="p-8 bg-amber-500/5 rounded-[2.5rem] border-2 border-dashed border-amber-500/20 flex items-start gap-6">
+           <ShieldAlert className="h-8 w-8 text-amber-500 shrink-0 mt-1" />
+           <div className="space-y-2">
+              <p className="text-sm font-black uppercase tracking-tight text-amber-700">Atenção às Regras de Bloqueio</p>
+              <p className="text-[11px] font-bold text-amber-600/80 uppercase leading-relaxed">
+                As alterações de preço não afetam licenças já pagas, apenas novas renovações. O bloqueio operacional (Cozinha/Garçom) é ativado no momento exato em que o timestamp de expiração da empresa é menor que a hora atual do servidor.
+              </p>
+           </div>
+        </div>
       </div>
     </div>
   );
@@ -215,6 +256,9 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
   const [editCycle, setEditCycle] = useState<'daily' | 'monthly'>('monthly');
   const [editDays, setEditDays] = useState('30');
 
+  const configRef = db ? doc(db, 'system', 'config') : null;
+  const { data: systemConfig } = useDoc<SystemConfig>(configRef);
+
   const companiesQuery = useMemoFirebase(() => {
     if (!db) return null;
     return query(collection(db, 'companies'), orderBy('createdAt', 'desc'));
@@ -226,6 +270,13 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
     c.slug.toLowerCase().includes(searchTerm.toLowerCase()) ||
     c.email?.toLowerCase().includes(searchTerm.toLowerCase())
   );
+
+  const totalMRR = useMemo(() => {
+    if (!companies || !systemConfig) return 0;
+    const monthlyCompanies = companies.filter(c => c.active && c.billingCycle === 'monthly').length;
+    const price = systemConfig.plans?.basic?.monthly || 199.90;
+    return monthlyCompanies * price;
+  }, [companies, systemConfig]);
 
   const handleCreateCompany = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -326,17 +377,21 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
 
     setIsSubmitting(true);
     try {
-      const days = parseInt(editDays) || 30;
-      const expiresAt = Date.now() + (days * 24 * 60 * 60 * 1000);
+      const daysToAdd = parseInt(editDays) || 0;
+      const currentExpiry = editingCompany.expiresAt || Date.now();
+      
+      // Se a licença já expirou, começamos do agora, senão somamos ao que resta
+      const baseTime = currentExpiry > Date.now() ? currentExpiry : Date.now();
+      const newExpiry = baseTime + (daysToAdd * 24 * 60 * 60 * 1000);
 
       await updateDoc(doc(db, 'companies', editingCompany.id), {
         name: editName,
         email: editEmail,
         accessCode: editCode,
         billingCycle: editCycle,
-        expiresAt: expiresAt
+        expiresAt: newExpiry
       });
-      toast({ title: "Empresa Atualizada!" });
+      toast({ title: "Licença Renovada!", description: `${editName} agora tem acesso garantido.` });
       setEditingCompany(null);
     } catch (error) {
       toast({ variant: "destructive", title: "Erro ao atualizar" });
@@ -351,9 +406,7 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
     setEditEmail(company.email || '');
     setEditCode(company.accessCode || '');
     setEditCycle(company.billingCycle);
-    
-    const remainingDays = company.expiresAt ? Math.max(0, Math.ceil((company.expiresAt - Date.now()) / (24 * 60 * 60 * 1000))) : 0;
-    setEditDays(remainingDays.toString());
+    setEditDays('30'); // Sugestão padrão de renovação
   };
 
   const toggleCompanyStatus = async (company: Company) => {
@@ -362,7 +415,7 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
       await updateDoc(doc(db, 'companies', company.id), {
         active: !company.active
       });
-      toast({ title: `Empresa ${company.active ? 'Desativada' : 'Ativada'}` });
+      toast({ title: `Empresa ${company.active ? 'Bloqueada' : 'Desbloqueada'}` });
     } catch (e) {
       toast({ variant: "destructive", title: "Erro na operação" });
     }
@@ -385,16 +438,16 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 animate-in fade-in duration-700">
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-black text-primary font-headline uppercase tracking-tighter">Gestão de Empresas</h1>
-          <p className="text-sm text-muted-foreground font-medium uppercase tracking-widest mt-1">Controle global de parceiros e faturamento</p>
+          <h1 className="text-3xl font-black text-primary font-headline uppercase tracking-tighter">Gestão de Parceiros</h1>
+          <p className="text-sm text-muted-foreground font-medium uppercase tracking-widest mt-1">Controle global de licenças e faturamento</p>
         </div>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
-            <Button className="h-14 rounded-2xl gap-3 font-black uppercase text-xs tracking-widest shadow-xl shadow-primary/20 transition-all hover:scale-105">
-              <Plus className="h-5 w-5" /> Nova Empresa
+            <Button className="h-14 rounded-2xl gap-3 font-black uppercase text-xs tracking-widest shadow-xl shadow-primary/20 transition-all hover:scale-105 active:scale-95">
+              <Plus className="h-5 w-5" /> Novo Parceiro
             </Button>
           </DialogTrigger>
           <DialogContent className="sm:max-w-lg rounded-[2.5rem] p-8 border-none shadow-2xl bg-background">
@@ -503,8 +556,8 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
             </div>
           </CardHeader>
           <CardContent>
-            <div className="text-4xl font-black font-headline">{fmt((companies?.filter(c => c.billingCycle === 'monthly').length || 0) * 199.90)}</div>
-            <p className="text-[9px] font-bold uppercase tracking-widest opacity-60 mt-2">Baseado no plano Basic (R$ 199,90)</p>
+            <div className="text-4xl font-black font-headline">{fmt(totalMRR)}</div>
+            <p className="text-[9px] font-bold uppercase tracking-widest opacity-60 mt-2">Baseado no plano configurado</p>
           </CardContent>
         </Card>
 
@@ -618,7 +671,7 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
                               company.active ? "text-destructive hover:bg-destructive/10" : "text-emerald-500 hover:bg-emerald-500/10"
                             )}
                             onClick={() => toggleCompanyStatus(company)}
-                            title={company.active ? 'Desativar Empresa' : 'Ativar Empresa'}
+                            title={company.active ? 'Bloquear Empresa' : 'Desbloquear Empresa'}
                           >
                             <Power className="h-4 w-4" />
                           </Button>
@@ -753,7 +806,7 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
               <div className="space-y-2">
                 <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Adicionar Dias</Label>
                 <div className="relative">
-                  <Timer className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground opacity-40" />
+                  <RefreshCw className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground opacity-40" />
                   <Input 
                     type="number"
                     className="h-14 rounded-2xl bg-muted/30 border-none shadow-inner font-bold pl-12 text-center" 
@@ -799,7 +852,7 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
             <div className="grid grid-cols-2 gap-3 pt-2">
               <Button type="button" variant="ghost" className="h-16 rounded-2xl font-black uppercase text-sm" onClick={() => setEditingCompany(null)}>Cancelar</Button>
               <Button type="submit" className="h-16 rounded-2xl font-black uppercase text-sm shadow-lg shadow-primary/20 transition-all hover:bg-primary/90" disabled={isSubmitting}>
-                {isSubmitting ? <Loader2 className="animate-spin h-5 w-5" /> : 'Salvar Alterações'}
+                {isSubmitting ? <Loader2 className="animate-spin h-5 w-5" /> : 'Salvar e Renovar'}
               </Button>
             </div>
           </form>
@@ -915,6 +968,8 @@ function CompanyAdminDashboard({ profile }: { profile: User }) {
     { title: "Empresa", icon: Settings, path: "/admin/company-settings", color: "text-amber-500", bg: "bg-amber-500/10" },
   ];
 
+  const isExpired = company?.expiresAt ? Date.now() > company.expiresAt : false;
+
   return (
     <div className="space-y-6">
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -922,13 +977,36 @@ function CompanyAdminDashboard({ profile }: { profile: User }) {
           <h1 className="text-2xl font-bold md:text-3xl text-primary font-headline uppercase tracking-tight">Painel Executivo</h1>
           <p className="text-sm text-muted-foreground mt-1">Bem-vindo, {profile?.name}. Aqui está o resumo de hoje.</p>
         </div>
-        <div className="flex items-center gap-2">
-           <Badge variant="outline" className="px-3 py-1 bg-emerald-500/10 text-emerald-500 border-emerald-500/20 font-bold">
-            <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse mr-2" />
-            SISTEMA ONLINE
+        <div className="flex items-center gap-3">
+           <Badge variant="outline" className={cn(
+             "px-4 py-2 border-none font-black text-[10px]",
+             isExpired ? "bg-destructive/10 text-destructive" : "bg-emerald-500/10 text-emerald-500"
+           )}>
+            <div className={cn("h-2 w-2 rounded-full mr-2 animate-pulse", isExpired ? "bg-destructive" : "bg-emerald-500")} />
+            {isExpired ? 'LICENÇA EXPIRADA' : 'LICENÇA ATIVA'}
+           </Badge>
+           <Badge variant="outline" className="px-4 py-2 bg-primary/10 text-primary border-none font-black text-[10px]">
+             {company?.billingCycle?.toUpperCase()}
            </Badge>
         </div>
       </header>
+
+      {isExpired && (
+        <Card className="rounded-[2rem] bg-destructive/10 border-2 border-dashed border-destructive/20 p-8 flex flex-col md:flex-row items-center justify-between gap-6 animate-in shake-1">
+           <div className="flex items-center gap-6">
+              <div className="h-16 w-16 rounded-[1.5rem] bg-destructive text-white flex items-center justify-center shadow-xl rotate-3">
+                <ShieldAlert className="h-8 w-8 -rotate-3" />
+              </div>
+              <div className="space-y-1">
+                 <h3 className="text-xl font-black uppercase font-headline tracking-tighter">Sua Licença Expirou</h3>
+                 <p className="text-xs font-bold text-destructive/80 uppercase">Funções operacionais de Garçom e Cozinha estão bloqueadas.</p>
+              </div>
+           </div>
+           <Button className="h-14 rounded-2xl bg-destructive hover:bg-destructive/90 font-black uppercase text-[10px] tracking-widest px-8">
+             Regularizar Agora
+           </Button>
+        </Card>
+      )}
 
       {billingTables.length > 0 && (
         <div className="grid grid-cols-1 gap-4">
@@ -963,7 +1041,7 @@ function CompanyAdminDashboard({ profile }: { profile: User }) {
             <CardTitle className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Faturamento Pago</CardTitle>
             <TrendingUp className="h-4 w-4 text-primary" />
           </CardHeader>
-          <CardContent className="p-4 pt-0">
+          <CardContent>
             <div className="text-xl font-bold md:text-2xl">{fmt(totalRevenue)}</div>
           </CardContent>
         </Card>
@@ -973,7 +1051,7 @@ function CompanyAdminDashboard({ profile }: { profile: User }) {
             <CardTitle className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Em Aberto</CardTitle>
             <ShoppingCart className="h-4 w-4 text-amber-500" />
           </CardHeader>
-          <CardContent className="p-4 pt-0">
+          <CardContent>
             <div className="text-xl font-bold md:text-2xl">{fmt(pendingRevenue)}</div>
           </CardContent>
         </Card>
@@ -983,7 +1061,7 @@ function CompanyAdminDashboard({ profile }: { profile: User }) {
             <CardTitle className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Mesas Ativas</CardTitle>
             <TableIcon className="h-4 w-4 text-blue-500" />
           </CardHeader>
-          <CardContent className="p-4 pt-0">
+          <CardContent>
             <div className="text-xl font-bold md:text-2xl">{activeTables.length} / {maxTablesLimit}</div>
           </CardContent>
         </Card>
@@ -993,7 +1071,7 @@ function CompanyAdminDashboard({ profile }: { profile: User }) {
             <CardTitle className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground">Novos Pedidos</CardTitle>
             <Clock className="h-4 w-4 text-purple-500" />
           </CardHeader>
-          <CardContent className="p-4 pt-0">
+          <CardContent>
             <div className="text-xl font-bold md:text-2xl">{todayOrders?.length || 0}</div>
           </CardContent>
         </Card>
