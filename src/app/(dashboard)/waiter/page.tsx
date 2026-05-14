@@ -1,3 +1,4 @@
+
 "use client"
 
 import { useState, useEffect, Suspense, useMemo, use } from 'react';
@@ -147,19 +148,24 @@ function WaiterContent() {
     if (!allTables) return [];
     const maxTables = company?.settings?.maxTables || 999;
     
-    const uniqueTablesMap = new Map<number, Table>();
+    // Usamos um Map para garantir que não mostramos IDs duplicados por erro de sync, 
+    // priorizando o ID correto da sequência se houver conflito.
+    const tablesMap = new Map<number, Table>();
     allTables.forEach(t => {
       if (t.number <= maxTables) {
+        const current = tablesMap.get(t.number);
         const expectedId = `${profile?.companyId}_table_${t.number}`;
-        const existing = uniqueTablesMap.get(t.number);
-        if (existing && existing.id === expectedId) return;
-        uniqueTablesMap.set(t.number, t);
+        // Se já existe e o novo não é o ID esperado, ignoramos o novo.
+        // Se o novo é o ID esperado, ele ganha.
+        if (!current || t.id === expectedId) {
+          tablesMap.set(t.number, t);
+        }
       }
     });
 
-    return Array.from(uniqueTablesMap.values())
+    return Array.from(tablesMap.values())
       .filter(t => {
-        const matchesSearch = t.number.toString().includes(searchTerm);
+        const matchesSearch = searchTerm === '' || t.number.toString().includes(searchTerm);
         const matchesStatus = statusFilter === 'all' || t.status === statusFilter;
         return matchesSearch && matchesStatus;
       })
@@ -328,18 +334,18 @@ function WaiterContent() {
         <div className="flex items-center gap-2 overflow-x-auto w-full md:w-auto pb-1 md:pb-0 scrollbar-none">
           <Filter className="h-4 w-4 text-muted-foreground shrink-0 hidden md:block" />
           {[
-            { id: 'all', label: 'Todas', color: 'bg-muted' },
-            { id: 'available', label: 'Livre', color: 'bg-emerald-500' },
-            { id: 'occupied', label: 'Ocupada', color: 'bg-primary' },
-            { id: 'billing', label: 'Conta', color: 'bg-amber-500' },
-            { id: 'cleaning', label: 'Limpeza', color: 'bg-muted-foreground' }
+            { id: 'all', label: 'Todas' },
+            { id: 'available', label: 'Livre' },
+            { id: 'occupied', label: 'Ocupada' },
+            { id: 'billing', label: 'Conta' },
+            { id: 'cleaning', label: 'Limpeza' }
           ].map(f => (
             <button
               key={f.id}
               onClick={() => setStatusFilter(f.id as any)}
               className={cn(
                 "px-6 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest whitespace-nowrap transition-all border-2",
-                statusFilter === f.id ? "bg-primary text-primary-foreground border-primary" : "bg-card border-transparent text-muted-foreground hover:bg-muted"
+                statusFilter === f.id ? "bg-primary text-primary-foreground border-primary shadow-lg shadow-primary/10" : "bg-card border-transparent text-muted-foreground hover:bg-muted"
               )}
             >
               {f.label}
@@ -352,6 +358,7 @@ function WaiterContent() {
         <div className="flex h-[40vh] flex-col items-center justify-center text-center p-6 gap-6 border-4 border-dashed rounded-[4rem] bg-muted/5 opacity-40">
           <TableIcon className="h-24 w-24 text-muted-foreground" />
           <h2 className="text-2xl font-black uppercase font-headline tracking-tighter">Nenhuma mesa encontrada</h2>
+          <Button variant="ghost" className="uppercase font-black text-[10px] tracking-widest" onClick={() => { setStatusFilter('all'); setSearchTerm(''); }}>Limpar Filtros</Button>
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8 gap-5">
