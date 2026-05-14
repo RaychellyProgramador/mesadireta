@@ -200,7 +200,6 @@ function WaiterContent() {
   };
 
   const handleTableSelection = (table: Table) => {
-    // Se a mesa estiver ocupada e o garçom atual NÃO for o responsável, bloqueia a seleção
     if (table.status === 'occupied' && table.waiterId && table.waiterId !== user?.uid && profile?.role !== 'admin' && profile?.role !== 'master') {
       toast({
         variant: "destructive",
@@ -210,7 +209,6 @@ function WaiterContent() {
       return;
     }
 
-    // Se estiver pedindo conta, também bloqueia edição por outros garçons
     if (table.status === 'billing' && table.waiterId && table.waiterId !== user?.uid && profile?.role !== 'admin' && profile?.role !== 'master') {
        toast({
         variant: "destructive",
@@ -369,7 +367,7 @@ function WaiterContent() {
                 className={cn(
                   "relative cursor-pointer rounded-[3rem] transition-all duration-300 active:scale-90 border-4 min-h-[160px] flex flex-col items-center justify-center shadow-xl group", 
                   table.status === 'available' ? "border-transparent bg-card/40 hover:border-primary/30" : 
-                  isBilling ? "border-amber-500/40 bg-amber-500 text-white animate-pulse" : 
+                  isBilling ? "border-amber-500 bg-amber-500 text-white animate-pulse shadow-amber-500/20" : 
                   "border-primary bg-primary text-primary-foreground shadow-primary/20"
                 )}
                 onClick={() => handleTableSelection(table)}
@@ -381,7 +379,7 @@ function WaiterContent() {
                     className={cn(
                       "text-[9px] px-4 py-1 uppercase font-black tracking-widest border-none shadow-sm",
                       table.status === 'available' ? "bg-muted/80 text-muted-foreground" : 
-                      isBilling ? "bg-white text-amber-500" : "bg-white text-primary"
+                      "bg-white text-foreground"
                     )}
                   >
                     {table.status === 'available' ? 'LIVRE' : isBilling ? 'CONTA' : 'OCUPADA'}
