@@ -128,6 +128,7 @@ export default function TablePage({
       const currentTableSnap = await getDoc(doc(db, 'tables', table.id));
       const tableData = currentTableSnap.data() as Table;
 
+      // Proteção contra abertura simultânea
       if (!currentOrder && tableData.status !== 'available') {
         setConcurrencyError(true);
         setIsSubmitting(false);
@@ -135,6 +136,8 @@ export default function TablePage({
       }
 
       const now = Date.now();
+      const batch = writeBatch(db);
+
       const newItems: OrderItem[] = cart.map(item => ({
         id: `${item.product.id}-${now}-${Math.random().toString(36).slice(2)}`,
         productId: item.product.id,
@@ -146,19 +149,28 @@ export default function TablePage({
         createdAt: now,
       }));
 
-      const total = newItems.reduce((acc, i) => acc + i.price * i.quantity, 0);
+      const addedTotal = newItems.reduce((acc, i) => acc + i.price * i.quantity, 0);
 
       if (currentOrder) {
+        // Atualiza pedido existente
         const updatedItems = [...currentOrder.items, ...newItems];
         const updatedTotal = updatedItems.reduce((acc, i) => acc + i.price * i.quantity, 0);
-        await updateDoc(doc(db, 'orders', currentOrder.id), {
+        
+        batch.update(doc(db, 'orders', currentOrder.id), {
           items: updatedItems,
           total: updatedTotal,
           updatedAt: now,
         });
 
-        // Notificação de Itens Adicionados
-        await addDoc(collection(db, 'notifications'), {
+        // Força mesa como OCUPADA (importante se estivesse em outro estado)
+        batch.update(doc(db, 'tables', table.id), {
+          status: 'occupied',
+          lastUpdated: now
+        });
+
+        // Notificação
+        const notifRef = doc(collection(db, 'notifications'));
+        batch.set(notifRef, {
           companyId: profile.companyId,
           type: 'new_order',
           targetRole: 'admin',
@@ -170,7 +182,9 @@ export default function TablePage({
           createdAt: now,
         });
       } else {
-        const orderRef = await addDoc(collection(db, 'orders'), {
+        // Cria novo pedido
+        const newOrderRef = doc(collection(db, 'orders'));
+        const orderData = {
           tableId: table.id,
           tableNumber: table.number,
           clientName,
@@ -180,14 +194,17 @@ export default function TablePage({
           items: newItems,
           status: 'open',
           paymentStatus: 'pending',
-          total,
+          total: addedTotal,
           createdAt: now,
           updatedAt: now,
-        });
+        };
 
-        await updateDoc(doc(db, 'tables', table.id), {
+        batch.set(newOrderRef, orderData);
+
+        // Marca mesa como OCUPADA
+        batch.update(doc(db, 'tables', table.id), {
           status: 'occupied',
-          currentOrderId: orderRef.id,
+          currentOrderId: newOrderRef.id,
           waiterId: profile.id,
           waiterName: profile.name,
           clientName,
@@ -195,24 +212,28 @@ export default function TablePage({
           lastUpdated: now,
         });
 
-        // Notificação de Mesa Ativada
-        await addDoc(collection(db, 'notifications'), {
+        // Notificação
+        const notifRef = doc(collection(db, 'notifications'));
+        batch.set(notifRef, {
           companyId: profile.companyId,
           type: 'table_activated',
           targetRole: 'cashier',
           tableNumber: table.number,
           tableId: table.id,
-          orderId: orderRef.id,
+          orderId: newOrderRef.id,
           message: `✨ Mesa ${table.number} ativada por ${profile.name.split(' ')[0]}.`,
           read: false,
           createdAt: now,
         });
       }
 
+      await batch.commit();
+
       setCart([]);
       setShowCart(false);
-      toast({ title: 'Pedido enviado!', description: 'A cozinha e o caixa foram alertados.' });
+      toast({ title: 'Pedido enviado!', description: 'A mesa agora consta como OCUPADA no mapa.' });
     } catch (e) {
+      console.error("Erro ao salvar pedido:", e);
       toast({ variant: 'destructive', title: 'Erro ao enviar pedido' });
     } finally {
       setIsSubmitting(false);
