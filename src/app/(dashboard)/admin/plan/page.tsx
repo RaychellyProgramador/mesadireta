@@ -36,7 +36,8 @@ export default function MyPlanPage() {
   const companyRef = useMemo(() => db && profile?.companyId ? doc(db, 'companies', profile.companyId) : null, [db, profile?.companyId]);
   const { data: company, loading: companyLoading } = useDoc<Company>(companyRef);
 
-  const configRef = db ? doc(db, 'system', 'config') : null;
+  // Aguarda o usuário estar autenticado para evitar erro de permissão no config
+  const configRef = useMemo(() => db && user ? doc(db, 'system', 'config') : null, [db, user?.uid]);
   const { data: systemConfig } = useDoc<SystemConfig>(configRef);
 
   if (companyLoading) return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin text-primary" /></div>;

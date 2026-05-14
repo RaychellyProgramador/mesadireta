@@ -1,14 +1,14 @@
 
 "use client"
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { useDoc, useFirestore } from '@/firebase';
+import { useDoc, useFirestore, useUser } from '@/firebase';
 import { doc, setDoc } from 'firebase/firestore';
 import { SystemConfig } from '@/lib/types';
 import { useToast } from "@/hooks/use-toast";
@@ -25,11 +25,13 @@ import {
 import { cn } from "@/lib/utils";
 
 export default function GlobalSettingsPage() {
+  const { user } = useUser();
   const db = useFirestore();
   const { toast } = useToast();
   const [isSaving, setIsSaving] = useState(false);
 
-  const configRef = db ? doc(db, 'system', 'config') : null;
+  // Aguarda login para evitar erro de permissão prematuro
+  const configRef = useMemo(() => db && user ? doc(db, 'system', 'config') : null, [db, user?.uid]);
   const { data: systemConfig, loading } = useDoc<SystemConfig>(configRef);
 
   const [formData, setFormData] = useState<Partial<SystemConfig>>({
