@@ -38,10 +38,12 @@ import {
   Percent,
   Coins,
   ChevronLeft,
-  FileText
+  FileText,
+  Sparkles,
+  Eraser
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Order, User, Company, Notification, Product, Category, OrderItem } from '@/lib/types';
+import { Order, User, Company, Notification, Product, Category, OrderItem, Table } from '@/lib/types';
 import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { doc, updateDoc, query, collection, where, addDoc, writeBatch } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
@@ -106,6 +108,13 @@ export default function CashierPage() {
     return [...pendingOrdersRaw].sort((a, b) => b.updatedAt - a.updatedAt);
   }, [pendingOrdersRaw]);
 
+  // Mesas em limpeza
+  const cleaningTablesQuery = useMemoFirebase(() => {
+    if (!db || !profile?.companyId) return null;
+    return query(collection(db, 'tables'), where('companyId', '==', profile.companyId), where('status', '==', 'cleaning'));
+  }, [db, profile?.companyId]);
+  const { data: cleaningTables } = useCollection<Table>(cleaningTablesQuery);
+
   // Pedidos fechados
   const closedQueryRaw = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
@@ -157,6 +166,7 @@ export default function CashierPage() {
   const [cashReceived, setCashReceived] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
   const [includeServiceCharge, setIncludeServiceCharge] = useState(true);
+  const [setToCleaning, setSetToCleaning] = useState(false);
   const [receiptData, setReceiptData] = useState<{
     order: Order; method: PaymentMethod; cashReceived?: number; cashChange?: number; paidAt: number;
     totalItems: number; serviceCharge: number;
@@ -192,6 +202,7 @@ export default function CashierPage() {
     setCashReceived('');
     setIsProcessing(false);
     setIncludeServiceCharge(true);
+    setSetToCleaning(false);
   };
 
   const closeModal = () => {
@@ -199,6 +210,24 @@ export default function CashierPage() {
     setReceiptData(null);
     setModalStep('methods');
     setTempCart([]);
+  };
+
+  const activateTable = async (tableId: string) => {
+    if (!db) return;
+    try {
+      await updateDoc(doc(db, 'tables', tableId), {
+        status: 'available',
+        currentOrderId: null,
+        waiterId: null,
+        waiterName: null,
+        clientName: null,
+        guestsCount: 0,
+        lastUpdated: Date.now()
+      });
+      toast({ title: "Mesa Ativada!", description: "A mesa agora está livre para novos clientes." });
+    } catch (e) {
+      toast({ variant: 'destructive', title: 'Erro ao ativar mesa' });
+    }
   };
 
   const addToTempCart = (p: Product) => {
@@ -280,7 +309,7 @@ export default function CashierPage() {
     }
 
     const tableUpdate = {
-      status: 'available',
+      status: setToCleaning ? 'cleaning' : 'available',
       currentOrderId: null,
       waiterId: null,
       waiterName: null,
@@ -396,6 +425,35 @@ export default function CashierPage() {
               </Button>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Seção de Mesas em Limpeza */}
+      {cleaningTables && cleaningTables.length > 0 && (
+        <div className="space-y-4">
+           <div className="flex items-center gap-2">
+              <Eraser className="h-5 w-5 text-muted-foreground" />
+              <h2 className="text-lg font-black uppercase tracking-tighter font-headline">Aguardando Limpeza</h2>
+           </div>
+           <div className="flex flex-wrap gap-4">
+              {cleaningTables.map(t => (
+                <Card key={t.id} className="rounded-2xl border-none bg-muted/40 p-4 flex items-center gap-6 shadow-sm border border-transparent hover:border-muted-foreground/20 transition-all">
+                  <div className="flex items-center gap-3">
+                    <div className="h-10 w-10 rounded-xl bg-muted-foreground/10 flex items-center justify-center font-black text-base">#{t.number}</div>
+                    <div className="flex flex-col">
+                       <span className="text-[10px] font-black uppercase text-muted-foreground">Em Limpeza</span>
+                       <span className="text-[9px] font-bold text-muted-foreground/60">{formatTime(t.lastUpdated)}</span>
+                    </div>
+                  </div>
+                  <Button 
+                    className="h-10 rounded-xl font-black uppercase text-[9px] tracking-widest gap-2"
+                    onClick={() => activateTable(t.id)}
+                  >
+                    <CheckCircle2 className="h-4 w-4" /> Ativar Mesa
+                  </Button>
+                </Card>
+              ))}
+           </div>
         </div>
       )}
 
@@ -594,8 +652,24 @@ export default function CashierPage() {
 
                 {/* Coluna Direita: Ações e Métodos */}
                 <div className="space-y-6">
+                  <div className="space-y-4">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-2">Fluxo de Mesa</Label>
+                    <div className="flex items-center justify-between p-5 bg-muted/30 rounded-3xl border border-dashed border-border">
+                       <div className="flex items-center gap-3">
+                         <div className="h-10 w-10 rounded-2xl bg-muted-foreground/10 flex items-center justify-center text-muted-foreground">
+                            <Eraser className="h-5 w-5" />
+                         </div>
+                         <div className="flex flex-col">
+                            <span className="text-xs font-black uppercase tracking-tight">Colocar em Limpeza</span>
+                            <span className="text-[9px] font-bold text-muted-foreground uppercase">A mesa não fica livre imediatamente</span>
+                         </div>
+                       </div>
+                       <Switch checked={setToCleaning} onCheckedChange={setSetToCleaning} />
+                    </div>
+                  </div>
+
                   <div className="grid grid-cols-1 gap-4">
-                    <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Métodos de Pagamento</Label>
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-2">Métodos de Pagamento</Label>
                     <button onClick={() => setModalStep('pix')} className="flex items-center gap-5 h-24 rounded-3xl border-2 border-emerald-500/20 bg-emerald-500/5 px-8 transition-all hover:border-emerald-500 hover:bg-emerald-500/10 active:scale-95 group text-left">
                       <div className="h-14 w-14 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shadow-lg"><QrCode className="h-7 w-7" /></div>
                       <div className="flex flex-col"><p className="font-black text-lg uppercase leading-none mb-1">PIX</p><p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Pagamento Instantâneo</p></div>
@@ -872,9 +946,14 @@ export default function CashierPage() {
                       </div>
                    </Card>
                    
-                   <Button className="w-full h-16 rounded-[2rem] font-black uppercase tracking-widest text-xs shadow-xl shadow-primary/20" onClick={closeModal}>
-                      Voltar ao Painel Principal
-                   </Button>
+                   <div className="grid grid-cols-1 gap-3">
+                      <Button className="w-full h-16 rounded-[2rem] font-black uppercase tracking-widest text-xs shadow-xl shadow-primary/20" onClick={closeModal}>
+                        Voltar ao Painel Principal
+                      </Button>
+                      <Button variant="outline" className="w-full h-16 rounded-[2rem] font-black uppercase tracking-widest text-xs border-2 gap-2" onClick={() => activateTable(receiptData.order.tableId)}>
+                        <Sparkles className="h-4 w-4" /> Ativar Mesa Agora (Livre)
+                      </Button>
+                   </div>
                 </div>
 
                 <div className="lg:w-80">

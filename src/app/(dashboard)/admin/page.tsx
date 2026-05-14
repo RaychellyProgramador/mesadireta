@@ -34,7 +34,8 @@ import {
   Wallet2,
   Save,
   ShieldAlert,
-  Timer
+  Timer,
+  Eraser
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
@@ -131,7 +132,7 @@ function PlanManagementView() {
 
       <Card className="rounded-[2.5rem] border-none shadow-xl bg-card/60 backdrop-blur-sm overflow-hidden">
          <CardHeader className="p-10 pb-4">
-           <CardTitle className="text-xl font-black uppercase font-headline">Plano Basic</CardTitle>
+           <CardTitle className="textxl font-black uppercase font-headline">Plano Basic</CardTitle>
            <CardDescription className="text-[10px] font-bold uppercase tracking-widest">O plano padrão para todas as empresas parceiras</CardDescription>
          </CardHeader>
          <CardContent className="p-10 pt-4 space-y-8">
@@ -898,6 +899,7 @@ function CompanyAdminDashboard({ profile }: { profile: User }) {
         guestsCount: 0,
         waiterId: null,
         waiterName: null,
+        clientName: null,
         lastUpdated: Date.now()
       });
       toast({ title: `Mesa #${table.number} liberada!` });
@@ -1033,18 +1035,22 @@ function CompanyAdminDashboard({ profile }: { profile: User }) {
           </CardHeader>
           <CardContent className="p-0">
             <div className="space-y-1">
-              {activeTables.slice(0, 10).map((table) => (
+              {filteredTables.filter(t => t.status !== 'available').slice(0, 10).map((table) => (
                 <div key={table.id} className="flex items-center justify-between px-6 py-3 hover:bg-muted/30 transition-colors group">
                   <div className="flex items-center gap-3">
                     <div className={cn(
                       "flex h-8 w-8 items-center justify-center rounded-lg font-bold text-xs shadow-inner",
-                      table.status === 'billing' ? "bg-amber-500 text-white animate-pulse" : "bg-primary/20 text-primary"
+                      table.status === 'billing' ? "bg-amber-500 text-white animate-pulse" : 
+                      table.status === 'cleaning' ? "bg-muted-foreground/20 text-muted-foreground" :
+                      "bg-primary/20 text-primary"
                     )}>
                       #{table.number}
                     </div>
                     <div>
                       <p className="text-xs font-bold uppercase line-clamp-1">{table.clientName || 'Consumidor'}</p>
-                      <p className="text-[10px] text-muted-foreground font-medium">{table.waiterName || 'Sem garçom'}</p>
+                      <p className="text-[10px] text-muted-foreground font-medium">
+                        {table.status === 'cleaning' ? 'Em Limpeza' : (table.waiterName || 'Sem garçom')}
+                      </p>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
@@ -1052,10 +1058,12 @@ function CompanyAdminDashboard({ profile }: { profile: User }) {
                       variant={table.status === 'billing' ? "default" : "outline"} 
                       className={cn(
                         "text-[9px] font-bold uppercase transition-all",
-                        table.status === 'billing' ? "bg-amber-500 text-white border-none" : "text-muted-foreground"
+                        table.status === 'billing' ? "bg-amber-500 text-white border-none" : 
+                        table.status === 'cleaning' ? "bg-muted-foreground/10 text-muted-foreground border-none" :
+                        "text-muted-foreground"
                       )}
                     >
-                      {table.status === 'occupied' ? 'Servindo' : 'Conta'}
+                      {table.status === 'occupied' ? 'Servindo' : table.status === 'billing' ? 'Conta' : 'Limpeza'}
                     </Badge>
                     <Button 
                       variant="outline" 
@@ -1063,7 +1071,7 @@ function CompanyAdminDashboard({ profile }: { profile: User }) {
                       className="hidden group-hover:flex h-7 rounded-lg text-[9px] font-bold uppercase border-emerald-500/30 text-emerald-500 hover:bg-emerald-500 hover:text-white"
                       onClick={() => releaseTable(table)}
                     >
-                      <CheckCircle2 className="h-3 w-3 mr-1" /> Liberar
+                      {table.status === 'cleaning' ? <><Sparkles className="h-3 w-3 mr-1" /> Ativar</> : <><CheckCircle2 className="h-3 w-3 mr-1" /> Liberar</>}
                     </Button>
                   </div>
                 </div>

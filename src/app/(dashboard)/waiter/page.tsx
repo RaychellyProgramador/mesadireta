@@ -1,4 +1,3 @@
-
 "use client"
 
 import { useState, useEffect, Suspense, useMemo, use } from 'react';
@@ -23,7 +22,8 @@ import {
   BellRing,
   ShieldAlert,
   Timer,
-  Lock
+  Lock,
+  Eraser
 } from "lucide-react";
 import { Table, User as AppUser, Notification, Company, Order } from "@/lib/types";
 import { useUser, useDoc, useFirestore, useAuth, useCollection, useMemoFirebase } from '@/firebase';
@@ -92,7 +92,7 @@ function WaiterContent() {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [showTipsDialog, setShowTipsDialog] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'available' | 'occupied' | 'billing'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'available' | 'occupied' | 'billing' | 'cleaning'>('all');
 
   const userDocRef = useMemo(() => {
     if (!db || !user) return null;
@@ -200,6 +200,14 @@ function WaiterContent() {
   };
 
   const handleTableSelection = (table: Table) => {
+    if (table.status === 'cleaning') {
+      toast({
+        title: "Mesa em Limpeza",
+        description: "Aguarde a finalização da higienização para novos clientes."
+      });
+      return;
+    }
+
     if ((table.status === 'occupied' || table.status === 'billing') && table.waiterId && table.waiterId !== user?.uid && profile?.role !== 'admin' && profile?.role !== 'master') {
       toast({
         variant: "destructive",
@@ -323,7 +331,8 @@ function WaiterContent() {
             { id: 'all', label: 'Todas', color: 'bg-muted' },
             { id: 'available', label: 'Livre', color: 'bg-emerald-500' },
             { id: 'occupied', label: 'Ocupada', color: 'bg-primary' },
-            { id: 'billing', label: 'Conta', color: 'bg-amber-500' }
+            { id: 'billing', label: 'Conta', color: 'bg-amber-500' },
+            { id: 'cleaning', label: 'Limpeza', color: 'bg-muted-foreground' }
           ].map(f => (
             <button
               key={f.id}
@@ -350,7 +359,8 @@ function WaiterContent() {
             const isReady = waiterNotifs?.some(n => n.tableNumber === table.number);
             const isOccupied = table.status === 'occupied';
             const isBilling = table.status === 'billing';
-            const isOtherWaiter = (isOccupied || isBilling) && table.waiterId !== user?.uid;
+            const isCleaning = table.status === 'cleaning';
+            const isOtherWaiter = (isOccupied || isBilling) && table.waiterId && table.waiterId !== user?.uid;
             
             return (
               <Card
@@ -359,6 +369,7 @@ function WaiterContent() {
                   "relative cursor-pointer rounded-[3rem] transition-all duration-300 active:scale-90 border-4 min-h-[160px] flex flex-col items-center justify-center shadow-xl group", 
                   table.status === 'available' ? "border-transparent bg-card/40 hover:border-primary/20 shadow-none" : 
                   isBilling ? "border-amber-500 bg-amber-500 text-white animate-pulse shadow-amber-500/30" : 
+                  isCleaning ? "border-transparent bg-muted/40 opacity-70 grayscale" :
                   "border-primary bg-primary text-primary-foreground shadow-primary/40 scale-[1.02]"
                 )}
                 onClick={() => handleTableSelection(table)}
@@ -370,12 +381,17 @@ function WaiterContent() {
                     className={cn(
                       "text-[10px] px-4 py-1 uppercase font-black tracking-widest border-none shadow-sm",
                       table.status === 'available' ? "bg-muted/80 text-muted-foreground" : 
+                      isCleaning ? "bg-muted-foreground/20 text-muted-foreground" :
                       "bg-white text-foreground"
                     )}
                   >
-                    {table.status === 'available' ? 'LIVRE' : isBilling ? 'CONTA' : 'OCUPADA'}
+                    {table.status === 'available' ? 'LIVRE' : isBilling ? 'CONTA' : isCleaning ? 'LIMPEZA' : 'OCUPADA'}
                   </Badge>
                   
+                  {isCleaning && (
+                    <Eraser className="h-5 w-5 text-muted-foreground mt-2 animate-bounce" />
+                  )}
+
                   {isOtherWaiter && (
                     <div className="absolute inset-0 bg-black/10 rounded-[2.5rem] flex flex-col items-center justify-center backdrop-blur-[1px] opacity-0 group-hover:opacity-100 transition-opacity">
                       <Lock className="h-8 w-8 text-white/80" />
@@ -394,6 +410,17 @@ function WaiterContent() {
           })}
         </div>
       )}
+
+      <style jsx global>{`
+        @keyframes blob {
+          0% { transform: translate(0px, 0px) scale(1); }
+          33% { transform: translate(30px, -50px) scale(1.1); }
+          66% { transform: translate(-20px, 20px) scale(0.9); }
+          100% { transform: translate(0px, 0px) scale(1); }
+        }
+        .animate-blob { animation: blob 7s infinite; }
+        .animation-delay-2000 { animation-delay: 2s; }
+      `}</style>
 
       <Dialog open={showTipsDialog} onOpenChange={setShowTipsDialog}>
         <DialogContent className="sm:max-w-2xl rounded-[3rem] p-0 overflow-hidden border-none shadow-2xl bg-background max-h-[90vh] flex flex-col">
