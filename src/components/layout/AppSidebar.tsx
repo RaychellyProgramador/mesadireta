@@ -26,7 +26,8 @@ import {
   Wallet2,
   BarChart3,
   Users,
-  BookOpen
+  BookOpen,
+  WalletCards
 } from "lucide-react"
 import { useUser, useDoc, useFirestore, useAuth } from "@/firebase"
 import { signOut } from "firebase/auth"
@@ -82,6 +83,7 @@ function AppSidebarInner() {
       { name: 'Atendimento', icon: Utensils, path: '/waiter', roles: ['admin', 'waiter'] },
       { name: 'Cozinha', icon: ChefHat, path: '/kitchen', roles: ['admin', 'kitchen'] },
       { name: 'Caixa', icon: Wallet, path: '/cashier', roles: ['admin', 'cashier'] },
+      { name: 'Meu Plano', icon: WalletCards, path: '/admin/plan', roles: ['admin'] },
       { name: 'Configurações', icon: Settings, path: '/admin/company-settings', roles: ['admin'] },
     ].filter(item => !item.roles || item.roles.includes(profile.role))
   }
