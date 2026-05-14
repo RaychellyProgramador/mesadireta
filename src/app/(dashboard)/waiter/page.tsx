@@ -200,20 +200,11 @@ function WaiterContent() {
   };
 
   const handleTableSelection = (table: Table) => {
-    if (table.status === 'occupied' && table.waiterId && table.waiterId !== user?.uid && profile?.role !== 'admin' && profile?.role !== 'master') {
+    if ((table.status === 'occupied' || table.status === 'billing') && table.waiterId && table.waiterId !== user?.uid && profile?.role !== 'admin' && profile?.role !== 'master') {
       toast({
         variant: "destructive",
         title: "Mesa Bloqueada",
         description: `Esta mesa já está em atendimento por ${table.waiterName || 'outro garçom'}.`
-      });
-      return;
-    }
-
-    if (table.status === 'billing' && table.waiterId && table.waiterId !== user?.uid && profile?.role !== 'admin' && profile?.role !== 'master') {
-       toast({
-        variant: "destructive",
-        title: "Mesa em Fechamento",
-        description: `O garçom ${table.waiterName || 'original'} está finalizando o atendimento.`
       });
       return;
     }
@@ -366,9 +357,9 @@ function WaiterContent() {
                 key={table.id}
                 className={cn(
                   "relative cursor-pointer rounded-[3rem] transition-all duration-300 active:scale-90 border-4 min-h-[160px] flex flex-col items-center justify-center shadow-xl group", 
-                  table.status === 'available' ? "border-transparent bg-card/40 hover:border-primary/30" : 
-                  isBilling ? "border-amber-500 bg-amber-500 text-white animate-pulse shadow-amber-500/20" : 
-                  "border-primary bg-primary text-primary-foreground shadow-primary/20"
+                  table.status === 'available' ? "border-transparent bg-card/40 hover:border-primary/20 shadow-none" : 
+                  isBilling ? "border-amber-500 bg-amber-500 text-white animate-pulse shadow-amber-500/30" : 
+                  "border-primary bg-primary text-primary-foreground shadow-primary/40 scale-[1.02]"
                 )}
                 onClick={() => handleTableSelection(table)}
               >
@@ -377,7 +368,7 @@ function WaiterContent() {
                   <Badge 
                     variant={table.status === 'available' ? 'outline' : 'default'} 
                     className={cn(
-                      "text-[9px] px-4 py-1 uppercase font-black tracking-widest border-none shadow-sm",
+                      "text-[10px] px-4 py-1 uppercase font-black tracking-widest border-none shadow-sm",
                       table.status === 'available' ? "bg-muted/80 text-muted-foreground" : 
                       "bg-white text-foreground"
                     )}
