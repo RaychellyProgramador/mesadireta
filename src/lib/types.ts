@@ -38,6 +38,22 @@ export interface Company {
     serviceCharge: number;
     pixKey?: string;
     pixQrCode?: string;
+    address?: {
+      street?: string;
+      number?: string;
+      neighborhood?: string;
+      city?: string;
+      state?: string;
+      zip?: string;
+    };
+    contact?: {
+      phone?: string;
+      whatsapp?: string;
+    };
+    social?: {
+      instagram?: string;
+      facebook?: string;
+    };
     paymentMethods?: {
       pix: boolean;
       card: boolean;

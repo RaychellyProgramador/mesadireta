@@ -508,6 +508,7 @@ function KitchenContent() {
               </div>
               
               <div className="thermal-info-grid">
+                <div className="thermal-row-flex"><span>ESTABELECIMENTO:</span> <strong>{company?.name?.toUpperCase() || 'MESA DIRETA'}</strong></div>
                 <div className="thermal-row-flex"><span>ATENDENTE:</span> <strong>{printingOrder.waiterName?.toUpperCase() || '-'}</strong></div>
                 <div className="thermal-row-flex"><span>HORA:</span> <strong>{formatTime(printingOrder.createdAt)}</strong></div>
                 <div className="thermal-row-flex"><span>DATA:</span> <strong>{currentDate}</strong></div>

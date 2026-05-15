@@ -41,7 +41,9 @@ import {
   ChevronLeft,
   FileText,
   Sparkles,
-  Eraser
+  Eraser,
+  MapPin,
+  Phone
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Order, User, Company, Notification, Product, Category, OrderItem, Table } from '@/lib/types';
@@ -191,24 +193,6 @@ export default function CashierPage() {
     setReceiptData(null);
     setModalStep('methods');
     setTempCart([]);
-  };
-
-  const activateTable = async (tableId: string) => {
-    if (!db) return;
-    try {
-      await updateDoc(doc(db, 'tables', tableId), {
-        status: 'available',
-        currentOrderId: null,
-        waiterId: null,
-        waiterName: null,
-        clientName: null,
-        guestsCount: 0,
-        lastUpdated: Date.now()
-      });
-      toast({ title: "Mesa Liberada!", description: "A mesa agora está livre para o garçom." });
-    } catch (e) {
-      toast({ variant: 'destructive', title: 'Erro ao ativar mesa' });
-    }
   };
 
   const addToTempCart = (p: Product) => {
@@ -690,7 +674,7 @@ export default function CashierPage() {
                       <Card 
                         key={p.id} 
                         className={cn("rounded-[2rem] border-none shadow-sm transition-all active:scale-95 cursor-pointer", qty > 0 ? "bg-primary/10 ring-2 ring-primary" : "bg-card hover:bg-muted/10")}
-                        onClick={() => addToCart(p)}
+                        onClick={() => addToTempCart(p)}
                       >
                         <CardContent className="p-4 flex flex-col h-full justify-between gap-3">
                           <div>
@@ -902,7 +886,16 @@ export default function CashierPage() {
                   <div id="receipt-print" className="receipt-thermal-wrapper">
                     <div className="thermal-content">
                       <div className="thermal-header">
+                        {company?.settings?.logo && (
+                           <img src={company.settings.logo} style={{ width: '25mm', height: 'auto', marginBottom: '2mm', marginLeft: 'auto', marginRight: 'auto' }} alt="Logo" />
+                        )}
                         <p className="thermal-co-name">{company?.name?.toUpperCase() || 'MESA DIRETA'}</p>
+                        {company?.settings?.address?.street && (
+                           <p className="thermal-date" style={{ fontSize: '8px', opacity: 0.8 }}>
+                              {company.settings.address.street}, {company.settings.address.number} - {company.settings.address.neighborhood}
+                              <br />{company.settings.address.city} - CEP: {company.settings.address.zip}
+                           </p>
+                        )}
                         <p className="thermal-sub">COMPROVANTE DE PAGAMENTO</p>
                         <p className="thermal-date">{formatDateTime(receiptData.paidAt)}</p>
                       </div>
