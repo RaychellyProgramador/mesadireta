@@ -1,3 +1,4 @@
+
 "use client"
 
 import { useState, useEffect, Suspense, useMemo, use } from 'react';
@@ -22,7 +23,8 @@ import {
   PackageCheck,
   Zap,
   Timer,
-  ShieldAlert
+  ShieldAlert,
+  ChefHatIcon
 } from "lucide-react";
 import { Order, User as AppUser, OrderStatus, OrderItem, Company } from "@/lib/types";
 import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
@@ -36,7 +38,6 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { ScrollArea } from '@/components/ui/scroll-area';
 
-// Helper de formatação de hora
 const formatTime = (ts: number) => 
   new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
@@ -256,7 +257,7 @@ function KitchenContent() {
   }
 
   return (
-    <div className="p-4 md:p-6 lg:p-10 space-y-10 min-h-screen bg-background relative">
+    <div className="p-4 md:p-6 lg:p-10 space-y-10 min-h-screen bg-background relative pb-24 md:pb-10">
       <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 border-b-2 border-dashed border-muted pb-8">
         <div className="flex items-center gap-6">
           <div className="flex h-16 w-16 items-center justify-center rounded-[1.5rem] bg-primary text-primary-foreground shadow-2xl shadow-primary/20 rotate-3">
@@ -456,7 +457,6 @@ function KitchenContent() {
         </div>
       )}
 
-      {/* Recibo de Impressão de Cozinha - Otimizado para Térmica */}
       {printingOrder && (
         <div id="kitchen-receipt-print" className="kitchen-print-container">
            <div className="print-thermal-wrapper">

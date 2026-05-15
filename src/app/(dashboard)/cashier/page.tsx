@@ -1,3 +1,4 @@
+
 "use client"
 
 import { useState, useMemo, useEffect } from 'react';
@@ -364,7 +365,7 @@ export default function CashierPage() {
   if (loading) return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin text-primary" /></div>;
 
   return (
-    <div className="p-4 md:p-6 lg:p-8 space-y-8">
+    <div className="p-4 md:p-6 lg:p-8 space-y-8 pb-24 md:pb-10">
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold md:text-3xl text-primary font-headline uppercase tracking-tight">Frente de Caixa</h1>
@@ -689,7 +690,7 @@ export default function CashierPage() {
                       <Card 
                         key={p.id} 
                         className={cn("rounded-[2rem] border-none shadow-sm transition-all active:scale-95 cursor-pointer", qty > 0 ? "bg-primary/10 ring-2 ring-primary" : "bg-card hover:bg-muted/10")}
-                        onClick={() => addToTempCart(p)}
+                        onClick={() => addToCart(p)}
                       >
                         <CardContent className="p-4 flex flex-col h-full justify-between gap-3">
                           <div>
@@ -846,7 +847,7 @@ export default function CashierPage() {
                   </div>
 
                   <Button 
-                    className="w-full h-20 rounded-3xl bg-amber-500 hover:bg-amber-600 font-black uppercase tracking-widest text-sm gap-4 shadow-xl shadow-amber-500/20" 
+                    className="w-full h-20 rounded-3xl bg-amber-500 hover:bg-amber-600 text-white shadow-xl shadow-amber-500/20 uppercase font-black text-sm tracking-widest gap-4" 
                     onClick={() => finalizePayment('cash')} 
                     disabled={isProcessing || !needsChange}
                   >

@@ -24,7 +24,8 @@ import {
   ShieldAlert,
   Timer,
   Lock,
-  Eraser
+  Eraser,
+  Sparkles
 } from "lucide-react";
 import { Table, User as AppUser, Notification, Company, Order } from "@/lib/types";
 import { useUser, useDoc, useFirestore, useAuth, useCollection, useMemoFirebase } from '@/firebase';
@@ -148,15 +149,11 @@ function WaiterContent() {
     if (!allTables) return [];
     const maxTables = company?.settings?.maxTables || 999;
     
-    // Usamos um Map para garantir que não mostramos IDs duplicados por erro de sync, 
-    // priorizando o ID correto da sequência se houver conflito.
     const tablesMap = new Map<number, Table>();
     allTables.forEach(t => {
       if (t.number <= maxTables) {
         const current = tablesMap.get(t.number);
         const expectedId = `${profile?.companyId}_table_${t.number}`;
-        // Se já existe e o novo não é o ID esperado, ignoramos o novo.
-        // Se o novo é o ID esperado, ele ganha.
         if (!current || t.id === expectedId) {
           tablesMap.set(t.number, t);
         }
@@ -267,7 +264,7 @@ function WaiterContent() {
   }
 
   return (
-    <div className="p-4 md:p-6 lg:p-10 space-y-8 bg-background min-h-screen">
+    <div className="p-4 md:p-6 lg:p-10 space-y-8 bg-background min-h-screen pb-24 md:pb-10">
       <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="space-y-1">
           <div className="flex items-center gap-3">

@@ -14,7 +14,7 @@ import {
   Plus, Minus, ShoppingCart, Send, Loader2, ArrowLeft,
   Users, Utensils, CheckCircle2, UserCircle, BookOpen, Search,
   Receipt, ShieldAlert, Trash2, XCircle, X,
-  Clock, Package, FileText, Tag
+  Clock, Package, FileText, Tag, Sparkles
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Order, OrderItem, Product, Category, User, Table } from '@/lib/types';
@@ -128,7 +128,6 @@ export default function TablePage({
       const currentTableSnap = await getDoc(doc(db, 'tables', table.id));
       const tableData = currentTableSnap.data() as Table;
 
-      // Proteção contra abertura simultânea
       if (!currentOrder && tableData.status !== 'available') {
         setConcurrencyError(true);
         setIsSubmitting(false);
@@ -152,7 +151,6 @@ export default function TablePage({
       const addedTotal = newItems.reduce((acc, i) => acc + i.price * i.quantity, 0);
 
       if (currentOrder) {
-        // Atualiza pedido existente
         const updatedItems = [...currentOrder.items, ...newItems];
         const updatedTotal = updatedItems.reduce((acc, i) => acc + i.price * i.quantity, 0);
         
@@ -162,13 +160,11 @@ export default function TablePage({
           updatedAt: now,
         });
 
-        // Força mesa como OCUPADA (importante se estivesse em outro estado)
         batch.update(doc(db, 'tables', table.id), {
           status: 'occupied',
           lastUpdated: now
         });
 
-        // Notificação
         const notifRef = doc(collection(db, 'notifications'));
         batch.set(notifRef, {
           companyId: profile.companyId,
@@ -182,7 +178,6 @@ export default function TablePage({
           createdAt: now,
         });
       } else {
-        // Cria novo pedido
         const newOrderRef = doc(collection(db, 'orders'));
         const orderData = {
           tableId: table.id,
@@ -201,7 +196,6 @@ export default function TablePage({
 
         batch.set(newOrderRef, orderData);
 
-        // Marca mesa como OCUPADA
         batch.update(doc(db, 'tables', table.id), {
           status: 'occupied',
           currentOrderId: newOrderRef.id,
@@ -212,7 +206,6 @@ export default function TablePage({
           lastUpdated: now,
         });
 
-        // Notificação
         const notifRef = doc(collection(db, 'notifications'));
         batch.set(notifRef, {
           companyId: profile.companyId,
@@ -336,8 +329,7 @@ export default function TablePage({
   const isBilling = table.status === 'billing';
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] overflow-hidden bg-background">
-      {/* Header Premium */}
+    <div className="flex flex-col h-[calc(100vh-4rem)] overflow-hidden bg-background pb-20 md:pb-0">
       <div className="flex items-center justify-between px-4 py-4 border-b bg-card/40 backdrop-blur-xl sticky top-0 z-30 shadow-sm">
         <div className="flex items-center gap-4">
           <Button variant="ghost" size="icon" className="h-10 w-10 rounded-2xl bg-muted/50 hover:bg-muted" onClick={() => router.back()}>
@@ -354,7 +346,7 @@ export default function TablePage({
                   table.status === 'billing' ? "bg-amber-500 text-white animate-pulse" : "bg-primary text-primary-foreground"
                 )}
               >
-                {table.status === 'available' ? 'Livre' : table.status === 'billing' ? 'Em Fechamento' : 'Ocupada'}
+                {table.status === 'available' ? 'LIVRE' : table.status === 'billing' ? 'Em Fechamento' : 'Ocupada'}
               </Badge>
               {table.status !== 'available' && (
                 <span className="text-[8px] font-black uppercase text-muted-foreground flex items-center gap-1">
@@ -402,7 +394,7 @@ export default function TablePage({
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto scrollbar-none pb-20 bg-background/50">
+      <div className="flex-1 overflow-y-auto scrollbar-none pb-24 bg-background/50">
         {isBilling && (
           <div className="bg-amber-500/10 border-b border-amber-500/20 px-6 py-4 flex items-center gap-4 animate-in slide-in-from-top-2">
             <div className="h-10 w-10 rounded-full bg-amber-500 text-white flex items-center justify-center animate-pulse">
@@ -415,7 +407,6 @@ export default function TablePage({
           </div>
         )}
 
-        {/* Informações da Comanda */}
         <div className="p-6 grid grid-cols-1 md:grid-cols-12 gap-6 bg-muted/10 border-b border-dashed">
           <div className="md:col-span-8 space-y-2">
             <Label className="text-[10px] font-black uppercase text-muted-foreground flex items-center gap-2 ml-1 tracking-[0.2em]">
@@ -498,7 +489,6 @@ export default function TablePage({
           )}
         </div>
 
-        {/* Filtros de Categoria */}
         <div className="sticky top-0 bg-background/80 backdrop-blur-md z-20 px-6 py-5 space-y-4 border-b">
           <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none items-center">
             <button
@@ -539,7 +529,6 @@ export default function TablePage({
           </div>
         </div>
 
-        {/* Lista de Produtos Cardápio */}
         <div className="px-6 py-8">
           <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
             {filteredProducts.map(product => {
@@ -610,7 +599,6 @@ export default function TablePage({
         </div>
       </div>
 
-      {/* Modal de Revisão do Pedido */}
       <Dialog open={showCart} onOpenChange={setShowCart}>
         <DialogContent className="sm:max-w-xl rounded-[3rem] p-0 overflow-hidden border-none shadow-2xl bg-background flex flex-col h-[85vh]">
           <DialogHeader className="p-8 pb-4 bg-muted/20 border-b flex flex-row items-center justify-between">
@@ -680,7 +668,6 @@ export default function TablePage({
         </DialogContent>
       </Dialog>
 
-      {/* Diálogos de Confirmação (Estilizados) */}
       <Dialog open={showBillingConfirm} onOpenChange={setShowBillingConfirm}>
         <DialogContent className="sm:max-w-[450px] rounded-[3rem] p-8 overflow-hidden border-none shadow-2xl bg-background">
           <div className="flex flex-col items-center text-center gap-6 py-4">
