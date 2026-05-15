@@ -79,13 +79,178 @@ import { getAuth, createUserWithEmailAndPassword } from 'firebase/auth';
 import { firebaseConfig } from '@/firebase/config';
 
 const fmt = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const formatTime = (ts: number) => 
+  new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+function CompanyAdminDashboard({ profile }: { profile: User }) {
+  const db = useFirestore();
+  const router = useRouter();
+
+  // Tabelas
+  const tablesQuery = useMemoFirebase(() => {
+    if (!db || !profile?.companyId) return null;
+    return query(collection(db, 'tables'), where('companyId', '==', profile.companyId));
+  }, [db, profile?.companyId]);
+  const { data: tables } = useCollection<TableType>(tablesQuery);
+
+  // Vendas de hoje (Fechadas)
+  const closedOrdersQuery = useMemoFirebase(() => {
+    if (!db || !profile?.companyId) return null;
+    const startOfDay = new Date(); startOfDay.setHours(0,0,0,0);
+    return query(
+      collection(db, 'orders'),
+      where('companyId', '==', profile.companyId),
+      where('status', '==', 'closed'),
+      where('closedAt', '>=', startOfDay.getTime())
+    );
+  }, [db, profile?.companyId]);
+  const { data: closedOrders } = useCollection<Order>(closedOrdersQuery);
+
+  // Pedidos ativos (Abertos / Em conta)
+  const activeOrdersQuery = useMemoFirebase(() => {
+    if (!db || !profile?.companyId) return null;
+    return query(
+      collection(db, 'orders'),
+      where('companyId', '==', profile.companyId),
+      where('status', 'in', ['open', 'billing'])
+    );
+  }, [db, profile?.companyId]);
+  const { data: activeOrders } = useCollection<Order>(activeOrdersQuery);
+
+  const stats = useMemo(() => {
+    const revenue = closedOrders.reduce((acc, o) => acc + (o.total || 0), 0);
+    const occupied = tables.filter(t => t.status === 'occupied' || t.status === 'billing').length;
+    const available = tables.filter(t => t.status === 'available').length;
+    return { revenue, occupied, available, activeOrdersCount: activeOrders.length };
+  }, [closedOrders, tables, activeOrders]);
+
+  return (
+    <div className="space-y-8 animate-in fade-in duration-700">
+      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-black text-primary font-headline uppercase tracking-tighter">Dashboard Operacional</h1>
+          <p className="text-sm text-muted-foreground font-medium uppercase tracking-widest mt-1">Monitoramento em tempo real do salão</p>
+        </div>
+        <div className="flex gap-2">
+           <Button variant="outline" className="h-12 rounded-xl font-bold uppercase text-[10px] tracking-widest gap-2" onClick={() => router.push('/admin/menu')}>
+              <BookOpen className="h-4 w-4" /> Gerenciar Cardápio
+           </Button>
+           <Button className="h-12 rounded-xl font-bold uppercase text-[10px] tracking-widest gap-2 shadow-lg shadow-primary/20" onClick={() => router.push('/waiter')}>
+              <TableIcon className="h-4 w-4" /> Ver Salão
+           </Button>
+        </div>
+      </header>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <Card className="rounded-[2rem] border-none bg-primary text-primary-foreground shadow-2xl shadow-primary/20 transition-all hover:scale-[1.02]">
+          <CardHeader className="pb-2">
+            <div className="flex justify-between items-center">
+              <span className="text-[10px] font-black uppercase tracking-[0.2em] opacity-70">Faturamento Hoje</span>
+              <TrendingUp className="h-5 w-5 opacity-50" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="text-4xl font-black font-headline">{fmt(stats.revenue)}</div>
+            <p className="text-[9px] font-bold uppercase tracking-widest opacity-60 mt-2">Total de vendas pagas</p>
+          </CardContent>
+        </Card>
+        
+        <Card className="rounded-[2rem] border-none bg-card shadow-xl border border-border/50 transition-all hover:bg-muted/10">
+          <CardHeader className="pb-2">
+            <div className="flex justify-between items-center">
+              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">Mesas Ocupadas</span>
+              <TableIcon className="h-5 w-5 text-primary/40" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="text-4xl font-black font-headline text-primary">{stats.occupied}</div>
+            <p className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground/60 mt-2">Capacidade total: {tables.length}</p>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-[2rem] border-none bg-card shadow-xl border border-border/50 transition-all hover:bg-muted/10">
+          <CardHeader className="pb-2">
+            <div className="flex justify-between items-center">
+              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">Pedidos Ativos</span>
+              <ShoppingCart className="h-5 w-5 text-primary/40" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="text-4xl font-black font-headline text-primary">{stats.activeOrdersCount}</div>
+            <p className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground/60 mt-2">Em preparo / fechamento</p>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-[2rem] border-none bg-card shadow-xl border border-border/50 transition-all hover:bg-muted/10">
+          <CardHeader className="pb-2">
+            <div className="flex justify-between items-center">
+              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">Status do Salão</span>
+              <Zap className="h-5 w-5 text-amber-500/40" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="text-4xl font-black font-headline text-amber-600">{Math.round((stats.occupied / (tables.length || 1)) * 100)}%</div>
+            <p className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground/60 mt-2">Ocupação atual</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <Card className="lg:col-span-2 rounded-[2.5rem] border-none shadow-xl bg-card/60 backdrop-blur-sm overflow-hidden">
+           <CardHeader className="p-8 pb-4 bg-muted/10 border-b border-dashed">
+              <CardTitle className="text-lg font-black uppercase font-headline">Movimentação Recente</CardTitle>
+           </CardHeader>
+           <CardContent className="p-0">
+              <div className="divide-y divide-border/40">
+                {closedOrders.slice(0, 5).map(order => (
+                  <div key={order.id} className="flex items-center justify-between p-6 hover:bg-primary/5 transition-colors">
+                     <div className="flex items-center gap-4">
+                        <div className="h-12 w-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center font-black text-xl">#{order.tableNumber}</div>
+                        <div className="flex flex-col">
+                           <span className="font-black text-sm uppercase">{order.clientName || 'Consumidor'}</span>
+                           <span className="text-[10px] font-bold text-muted-foreground uppercase">{formatTime(order.closedAt!)} • {order.waiterName}</span>
+                        </div>
+                     </div>
+                     <span className="text-lg font-black text-primary">{fmt(order.total)}</span>
+                  </div>
+                ))}
+                {closedOrders.length === 0 && (
+                  <div className="py-20 text-center opacity-30">
+                     <Clock className="h-12 w-12 mx-auto mb-4" />
+                     <p className="text-xs font-black uppercase tracking-widest">Nenhuma venda concluída hoje</p>
+                  </div>
+                )}
+              </div>
+           </CardContent>
+        </Card>
+
+        <Card className="rounded-[2.5rem] border-none shadow-xl bg-primary text-primary-foreground p-8 flex flex-col justify-between relative overflow-hidden group">
+           <div className="absolute top-0 right-0 -mt-10 -mr-10 h-64 w-64 bg-white/10 rounded-full blur-3xl group-hover:scale-150 transition-all duration-1000" />
+           <div className="relative z-10 space-y-6">
+              <div className="h-16 w-16 rounded-[1.5rem] bg-white/20 flex items-center justify-center backdrop-blur-md">
+                 <Users2 className="h-8 w-8" />
+              </div>
+              <div className="space-y-2">
+                 <h3 className="text-2xl font-black uppercase font-headline leading-tight">Equipe & Acessos</h3>
+                 <p className="text-xs font-bold uppercase tracking-widest opacity-80 leading-relaxed">
+                   Monitore a performance dos seus garçons e gerencie códigos de acesso rápido.
+                 </p>
+              </div>
+           </div>
+           <Button variant="secondary" className="relative z-10 w-full h-16 rounded-2xl font-black uppercase text-[10px] tracking-widest mt-8 shadow-xl transition-all active:scale-95" onClick={() => router.push('/admin/staff')}>
+              Gerenciar Colaboradores
+           </Button>
+        </Card>
+      </div>
+    </div>
+  );
+}
 
 function PlanManagementView({ profile }: { profile: User }) {
   const db = useFirestore();
   const { toast } = useToast();
   const [isSaving, setIsSaving] = useState(false);
   
-  // Depende do perfil estar carregado para evitar erro de permissão
   const configRef = useMemo(() => db && profile ? doc(db, 'system', 'config') : null, [db, profile?.id]);
   const { data: config, loading } = useDoc<SystemConfig>(configRef);
   
