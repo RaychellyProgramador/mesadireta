@@ -1,7 +1,7 @@
 
 "use client"
 
-import { useState, useMemo, use, useEffect } from 'react';
+import { useState, useMemo, useEffect, use } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { 
@@ -86,14 +86,12 @@ function CompanyAdminDashboard({ profile }: { profile: User }) {
   const db = useFirestore();
   const router = useRouter();
 
-  // Tabelas
   const tablesQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
     return query(collection(db, 'tables'), where('companyId', '==', profile.companyId));
   }, [db, profile?.companyId]);
   const { data: tables } = useCollection<TableType>(tablesQuery);
 
-  // Vendas de hoje (Fechadas)
   const closedOrdersQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
     const startOfDay = new Date(); startOfDay.setHours(0,0,0,0);
@@ -106,7 +104,6 @@ function CompanyAdminDashboard({ profile }: { profile: User }) {
   }, [db, profile?.companyId]);
   const { data: closedOrders } = useCollection<Order>(closedOrdersQuery);
 
-  // Pedidos ativos (Abertos / Em conta)
   const activeOrdersQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
     return query(
@@ -1065,7 +1062,7 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
 }
 
 export default function AdminDashboardPage(props: { params: Promise<any>, searchParams: Promise<any> }) {
-  const searchParams = use(props.searchParams || Promise.resolve({}));
+  const searchParams = use(props.searchParams);
   const { user } = useUser();
   const db = useFirestore();
 

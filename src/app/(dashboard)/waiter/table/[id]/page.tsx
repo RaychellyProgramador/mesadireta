@@ -27,15 +27,12 @@ import { useToast } from '@/hooks/use-toast';
 
 const fmt = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
-export default function TablePage({ 
-  params, 
-  searchParams 
-}: { 
+export default function TablePage(props: { 
   params: Promise<{ id: string }>, 
   searchParams: Promise<any> 
 }) {
-  const resolvedParams = use(params);
-  const resolvedSearchParams = use(searchParams);
+  const resolvedParams = use(props.params);
+  const resolvedSearchParams = use(props.searchParams);
   const router = useRouter();
   const tableNumber = Number(resolvedParams.id);
   const { user } = useUser();

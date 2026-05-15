@@ -466,9 +466,9 @@ function WaiterContent() {
   );
 }
 
-export default function WaiterPage(props: { params?: Promise<any>, searchParams?: Promise<any> }) {
-  if (props.params) use(props.params);
-  if (props.searchParams) use(props.searchParams);
+export default function WaiterPage(props: { params: Promise<any>, searchParams: Promise<any> }) {
+  use(props.params);
+  use(props.searchParams);
   
   return <Suspense fallback={<div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin text-primary h-12 w-12" /></div>}><WaiterContent /></Suspense>;
 }
