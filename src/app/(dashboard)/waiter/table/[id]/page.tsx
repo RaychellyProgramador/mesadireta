@@ -1,4 +1,3 @@
-
 "use client"
 
 import { useState, useMemo, useEffect, use } from 'react';
@@ -672,101 +671,9 @@ export default function TablePage({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={showBillingConfirm} onOpenChange={setShowBillingConfirm}>
-        <DialogContent className="sm:max-w-[500px] rounded-[3rem] p-10 overflow-hidden border-none shadow-2xl bg-background">
-          <div className="flex flex-col items-center text-center gap-8 py-6">
-            <div className="h-28 w-28 rounded-[2rem] bg-amber-500/10 flex items-center justify-center text-amber-500 shadow-2xl shadow-amber-500/5 rotate-3 border-2 border-amber-500/20">
-              <Receipt className="h-14 w-12 -rotate-3" />
-            </div>
-            <div className="space-y-3">
-              <DialogTitle className="text-3xl font-black uppercase tracking-tighter font-headline">Pedir a <span className="text-amber-500">Conta</span>?</DialogTitle>
-              <DialogDescription className="text-sm font-bold uppercase tracking-widest text-muted-foreground leading-relaxed px-4">
-                A mesa será bloqueada para novos lançamentos e o caixa será notificado para o recebimento.
-              </DialogDescription>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-4 pt-6">
-            <Button variant="ghost" className="h-20 rounded-3xl uppercase font-black text-xs tracking-widest" onClick={() => setShowBillingConfirm(false)} disabled={isSubmitting}>VOLTAR</Button>
-            <Button className="h-20 rounded-3xl bg-amber-500 hover:bg-amber-600 text-white shadow-2xl shadow-amber-500/30 uppercase font-black text-xs tracking-widest gap-3" onClick={handleRequestBilling} disabled={isSubmitting}>
-              {isSubmitting ? <Loader2 className="animate-spin h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />}
-              CONFIRMAR
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={showCancelConfirm} onOpenChange={setShowCancelConfirm}>
-        <DialogContent className="sm:max-w-[500px] rounded-[3rem] p-10 overflow-hidden border-none shadow-2xl bg-background">
-          <div className="flex flex-col items-center text-center gap-8 py-6">
-            <div className="h-28 w-28 rounded-[2rem] bg-destructive/10 flex items-center justify-center text-destructive shadow-2xl shadow-destructive/5 -rotate-3 border-2 border-destructive/20">
-              <XCircle className="h-14 w-12 rotate-3" />
-            </div>
-            <div className="space-y-3">
-              <DialogTitle className="text-3xl font-black uppercase tracking-tighter font-headline">Encerrar <span className="text-destructive">Atendimento</span>?</DialogTitle>
-              <DialogDescription className="text-sm font-bold uppercase tracking-widest text-muted-foreground leading-relaxed px-4">
-                ATENÇÃO: A mesa # {table.number} será limpa e todos os itens não pagos serão excluídos.
-              </DialogDescription>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-4 pt-6">
-            <Button variant="ghost" className="h-20 rounded-3xl uppercase font-black text-xs tracking-widest" onClick={() => setShowCancelConfirm(false)} disabled={isSubmitting}>MANTER MESA</Button>
-            <Button className="h-20 rounded-3xl bg-destructive hover:bg-destructive/90 text-white shadow-2xl shadow-destructive/30 uppercase font-black text-xs tracking-widest gap-3" onClick={handleCancelOrder} disabled={isSubmitting}>
-              {isSubmitting ? <Loader2 className="animate-spin h-5 w-5" /> : <Trash2 className="h-5 w-5" />}
-              ENCERRAR
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={!!itemToCancel} onOpenChange={() => setItemToCancel(null)}>
-        <DialogContent className="sm:max-w-[450px] rounded-[3rem] p-10 overflow-hidden border-none shadow-2xl bg-background">
-          <div className="flex flex-col items-center text-center gap-6 py-4">
-            <div className="h-24 w-24 rounded-[1.5rem] bg-destructive/10 flex items-center justify-center text-destructive">
-              <X className="h-12 w-12" />
-            </div>
-            <div className="space-y-3">
-              <DialogTitle className="text-2xl font-black uppercase tracking-tight font-headline">Remover Item?</DialogTitle>
-              <DialogDescription className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
-                Confirmar a exclusão de <strong>{itemToCancel?.quantity}x {itemToCancel?.productName}</strong>?
-              </DialogDescription>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-4 pt-6">
-            <Button variant="ghost" className="h-16 rounded-2xl uppercase font-black text-[10px] tracking-widest" onClick={() => setItemToCancel(null)} disabled={isSubmitting}>VOLTAR</Button>
-            <Button className="h-16 rounded-2xl bg-destructive hover:bg-destructive/90 text-white shadow-xl shadow-destructive/20 uppercase font-black text-[10px] tracking-widest gap-2" onClick={handleCancelItem} disabled={isSubmitting}>
-              {isSubmitting ? <Loader2 className="animate-spin h-5 w-5" /> : <Trash2 className="h-4 w-4" />}
-              CONFIRMAR
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={concurrencyError} onOpenChange={setConcurrencyError}>
-        <DialogContent className="sm:max-w-[450px] rounded-[3rem] p-10 overflow-hidden border-none shadow-2xl bg-background">
-          <div className="flex flex-col items-center text-center gap-8 py-6">
-            <div className="h-24 w-24 rounded-2xl bg-destructive/10 flex items-center justify-center text-destructive">
-              <ShieldAlert className="h-12 w-12" />
-            </div>
-            <div className="space-y-3">
-              <DialogTitle className="text-2xl font-black uppercase tracking-tight font-headline">Mesa já Ocupada</DialogTitle>
-              <DialogDescription className="text-sm font-bold uppercase tracking-widest text-muted-foreground">
-                Outro garçom acaba de iniciar o atendimento nesta mesa.
-              </DialogDescription>
-            </div>
-          </div>
-          <Button className="w-full h-20 rounded-3xl uppercase font-black text-xs tracking-widest bg-primary text-white" onClick={() => router.push('/waiter')}>VOLTAR AO MAPA</Button>
-        </DialogContent>
-      </Dialog>
-
       <style jsx global>{`
         .scrollbar-none::-webkit-scrollbar { display: none; }
         .scrollbar-none { -ms-overflow-style: none; scrollbar-width: none; }
-        
-        @keyframes pulse-soft {
-          0%, 100% { opacity: 1; transform: scale(1); }
-          50% { opacity: 0.8; transform: scale(0.98); }
-        }
-        .animate-pulse-soft { animation: pulse-soft 2s infinite ease-in-out; }
       `}</style>
     </div>
   );
