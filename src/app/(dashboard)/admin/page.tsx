@@ -395,14 +395,14 @@ function PlanManagementView({ profile }: { profile: User }) {
   );
 }
 
-function MasterAdminDashboard({ profile, searchParams }: { profile: User, searchParams: any }) {
+function MasterAdminDashboard({ profile, searchParamsData }: { profile: User, searchParamsData: any }) {
   const db = useFirestore();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   
-  const activeTab = searchParams?.tab || 'companies';
+  const activeTab = searchParamsData?.tab || 'companies';
 
   const [certCompany, setCertCompany] = useState<Company | null>(null);
   const [editingCompany, setEditingCompany] = useState<Company | null>(null);
@@ -1062,7 +1062,8 @@ function MasterAdminDashboard({ profile, searchParams }: { profile: User, search
 }
 
 export default function AdminDashboardPage(props: { params: Promise<any>, searchParams: Promise<any> }) {
-  const searchParams = use(props.searchParams);
+  const resolvedParams = use(props.params);
+  const resolvedSearchParams = use(props.searchParams);
   const { user } = useUser();
   const db = useFirestore();
 
@@ -1075,7 +1076,7 @@ export default function AdminDashboardPage(props: { params: Promise<any>, search
   return (
     <div className="p-4 md:p-6 lg:p-8">
       {profile.role === 'master' ? (
-        <MasterAdminDashboard profile={profile} searchParams={searchParams} />
+        <MasterAdminDashboard profile={profile} searchParamsData={resolvedSearchParams} />
       ) : (
         <CompanyAdminDashboard profile={profile} />
       )}

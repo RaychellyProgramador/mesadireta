@@ -33,8 +33,8 @@ export default function TablePage(props: {
 }) {
   const resolvedParams = use(props.params);
   const resolvedSearchParams = use(props.searchParams);
-  const router = useRouter();
   const tableNumber = Number(resolvedParams.id);
+  const router = useRouter();
   const { user } = useUser();
   const db = useFirestore();
   const { toast } = useToast();
