@@ -11,6 +11,8 @@ import {
   Loader2, 
   Volume2, 
   VolumeX, 
+  Volume1,
+  Volume,
   UtensilsCrossed, 
   Printer, 
   History, 
@@ -37,6 +39,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Slider } from "@/components/ui/slider";
 
 const formatTime = (ts: number) => 
   new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -83,6 +87,7 @@ function KitchenContent() {
   const { toast } = useToast();
   
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [volume, setVolume] = useState([80]);
   const [view, setView] = useState<'active' | 'completed'>('active');
   const [loginEmail] = useState(searchParams.get('email') || '');
   const [loginCode, setLoginCode] = useState('');
@@ -297,9 +302,45 @@ function KitchenContent() {
               <History className="h-4 w-4 mr-2" /> Histórico ({finishedOrders.length})
             </Button>
           </div>
-          <Button variant="outline" size="icon" className="rounded-2xl h-12 w-12 border-primary/20 bg-card hover:bg-primary/5" onClick={() => setSoundEnabled(!soundEnabled)}>
-            {soundEnabled ? <Volume2 className="h-5 w-5 text-primary" /> : <VolumeX className="text-destructive h-5 w-5" />}
-          </Button>
+          
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline" size="icon" className="rounded-2xl h-12 w-12 border-primary/20 bg-card hover:bg-primary/5">
+                {!soundEnabled || volume[0] === 0 ? (
+                  <VolumeX className="text-destructive h-5 w-5" />
+                ) : volume[0] < 50 ? (
+                  <Volume1 className="h-5 w-5 text-primary" />
+                ) : (
+                  <Volume2 className="h-5 w-5 text-primary" />
+                )}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-64 p-6 rounded-[2rem] border-none shadow-2xl bg-background/95 backdrop-blur-xl" sideOffset={10}>
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Volume do Alerta</p>
+                  <span className="text-xs font-black text-primary">{volume[0]}%</span>
+                </div>
+                <div className="flex items-center gap-4">
+                  <button onClick={() => setSoundEnabled(!soundEnabled)} className="shrink-0 transition-all active:scale-90">
+                    {soundEnabled && volume[0] > 0 ? (
+                      <Volume2 className="h-5 w-5 text-primary" />
+                    ) : (
+                      <VolumeX className="h-5 w-5 text-destructive" />
+                    )}
+                  </button>
+                  <Slider 
+                    value={volume} 
+                    onValueChange={setVolume} 
+                    max={100} 
+                    step={1} 
+                    className="flex-1"
+                  />
+                </div>
+                <p className="text-[8px] font-bold text-muted-foreground uppercase text-center opacity-50">Ajuste para ouvir novos pedidos</p>
+              </div>
+            </PopoverContent>
+          </Popover>
         </div>
       </header>
 
