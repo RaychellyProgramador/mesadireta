@@ -159,13 +159,13 @@ export default function LoginPage() {
         </form>
 
         <div className="mt-10 text-center relative z-10 animate-in fade-in duration-1000 delay-800 fill-mode-both">
-          <div className="p-6 rounded-[2rem] bg-primary/5 border-2 border-dashed border-primary/20 space-y-3 transition-all hover:bg-primary/10 hover:border-primary/40 group/cta">
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">
+          <div className="p-6 rounded-[2rem] bg-accent/5 border-2 border-dashed border-accent/20 space-y-3 transition-all hover:bg-accent/10 hover:border-accent/40 group/cta">
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-accent/60">
               Ainda não possui uma licença?
             </p>
             <Link 
               href="/register" 
-              className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-primary px-6 text-[10px] font-black uppercase tracking-[0.3em] text-primary-foreground shadow-xl shadow-primary/20 transition-all hover:scale-105 active:scale-95"
+              className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-accent px-6 text-[10px] font-black uppercase tracking-[0.3em] text-accent-foreground shadow-xl shadow-accent/20 transition-all hover:scale-105 active:scale-95"
             >
               Cadastrar Minha Empresa
             </Link>
