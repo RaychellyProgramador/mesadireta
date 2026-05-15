@@ -54,7 +54,7 @@ export default function Navbar() {
             <Button 
               variant="ghost" 
               size="icon" 
-              className="h-9 w-9 rounded-xl hover:bg-muted"
+              className="h-9 w-9 rounded-xl hover:bg-muted transition-all active:scale-90"
               onClick={() => router.back()}
               title="Voltar"
             >
