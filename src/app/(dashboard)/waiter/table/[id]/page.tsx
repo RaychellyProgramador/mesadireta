@@ -14,7 +14,7 @@ import {
   Plus, Minus, ShoppingCart, Send, Loader2, ArrowLeft,
   Users, Utensils, CheckCircle2, UserCircle, BookOpen, Search,
   Receipt, ShieldAlert, Trash2, XCircle, X,
-  Clock, Package, FileText, Tag, Sparkles, ChevronRight
+  Clock, Package, FileText, Tag, Sparkles, ChevronRight, Eraser
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Order, OrderItem, Product, Category, User, Table } from '@/lib/types';
