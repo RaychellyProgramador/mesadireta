@@ -14,7 +14,7 @@ import {
   Plus, Minus, ShoppingCart, Send, Loader2, ArrowLeft,
   Users, Utensils, CheckCircle2, UserCircle, BookOpen, Search,
   Receipt, ShieldAlert, Trash2, XCircle, X,
-  Clock, Package, FileText, Tag, Sparkles
+  Clock, Package, FileText, Tag, Sparkles, ChevronRight
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Order, OrderItem, Product, Category, User, Table } from '@/lib/types';
@@ -330,27 +330,27 @@ export default function TablePage({
 
   return (
     <div className="flex flex-col h-[calc(100vh-4rem)] overflow-hidden bg-background pb-20 md:pb-0">
-      <div className="flex items-center justify-between px-4 py-4 border-b bg-card/40 backdrop-blur-xl sticky top-0 z-30 shadow-sm">
-        <div className="flex items-center gap-4">
-          <Button variant="ghost" size="icon" className="h-10 w-10 rounded-2xl bg-muted/50 hover:bg-muted" onClick={() => router.back()}>
-            <ArrowLeft className="h-5 w-5" />
+      <div className="flex items-center justify-between px-4 py-4 border-b bg-card/40 backdrop-blur-xl sticky top-0 z-30 shadow-md">
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" className="h-12 w-12 rounded-2xl bg-muted/30 hover:bg-muted" onClick={() => router.back()}>
+            <ArrowLeft className="h-6 w-6" />
           </Button>
           <div className="space-y-0.5">
-            <h1 className="text-xl font-black font-headline uppercase tracking-tight leading-none">Mesa Direta <span className="text-primary">#{table.number}</span></h1>
+            <h1 className="text-2xl font-black font-headline uppercase tracking-tighter leading-none">Mesa <span className="text-primary">#{table.number}</span></h1>
             <div className="flex items-center gap-2">
               <Badge 
                 variant={table.status === 'available' ? 'outline' : 'default'} 
                 className={cn(
-                  "text-[8px] h-4 font-black uppercase px-2 transition-all",
-                  table.status === 'available' ? "border-emerald-500/30 text-emerald-500 bg-emerald-500/5" : 
-                  table.status === 'billing' ? "bg-amber-500 text-white animate-pulse" : "bg-primary text-primary-foreground"
+                  "text-[9px] h-4 font-black uppercase px-2 transition-all border-none",
+                  table.status === 'available' ? "bg-emerald-500/20 text-emerald-600" : 
+                  table.status === 'billing' ? "bg-amber-500 text-white animate-pulse" : "bg-primary text-white"
                 )}
               >
-                {table.status === 'available' ? 'LIVRE' : table.status === 'billing' ? 'Em Fechamento' : 'Ocupada'}
+                {table.status === 'available' ? 'LIVRE' : table.status === 'billing' ? 'CONTA' : 'OCUPADA'}
               </Badge>
               {table.status !== 'available' && (
-                <span className="text-[8px] font-black uppercase text-muted-foreground flex items-center gap-1">
-                  <Clock className="h-2.5 w-2.5" /> {new Date(table.lastUpdated).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                <span className="text-[9px] font-black uppercase text-muted-foreground flex items-center gap-1">
+                  <Clock className="h-3 w-3" /> {new Date(table.lastUpdated).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
                 </span>
               )}
             </div>
@@ -362,8 +362,9 @@ export default function TablePage({
             <Button 
               variant="outline"
               size="icon"
-              className="h-11 w-11 rounded-2xl text-destructive border-destructive/20 hover:bg-destructive hover:text-white transition-all"
+              className="h-12 w-12 rounded-2xl text-destructive border-destructive/20 bg-destructive/5 hover:bg-destructive hover:text-white transition-all"
               onClick={() => setShowCancelConfirm(true)}
+              title="Cancelar Atendimento"
             >
               <Trash2 className="h-5 w-5" />
             </Button>
@@ -371,7 +372,7 @@ export default function TablePage({
           {table.status === 'occupied' && currentOrder && (
             <Button 
               variant="outline"
-              className="h-11 rounded-2xl gap-2 font-black uppercase text-[10px] tracking-widest border-amber-500/30 text-amber-500 hover:bg-amber-500 hover:text-white transition-all px-4"
+              className="h-12 rounded-2xl gap-2 font-black uppercase text-[10px] tracking-widest border-amber-500/40 text-amber-600 bg-amber-500/5 hover:bg-amber-500 hover:text-white transition-all px-4"
               onClick={() => setShowBillingConfirm(true)}
             >
               <Receipt className="h-4 w-4" />
@@ -379,14 +380,17 @@ export default function TablePage({
             </Button>
           )}
           <Button 
-            className="relative h-11 rounded-2xl gap-2 font-black uppercase text-[10px] tracking-widest shadow-xl shadow-primary/20 transition-all hover:scale-105 active:scale-95 px-6" 
+            className={cn(
+              "relative h-12 rounded-2xl gap-2 font-black uppercase text-[10px] tracking-widest shadow-xl transition-all hover:scale-105 active:scale-95 px-6",
+              cartCount > 0 ? "bg-emerald-500 text-white shadow-emerald-500/20 animate-pulse" : "bg-primary text-white shadow-primary/20"
+            )}
             onClick={() => setShowCart(true)} 
             disabled={cart.length === 0 || isBilling}
           >
             <ShoppingCart className="h-4 w-4" />
-            <span className="hidden sm:inline">Ver Pedido</span>
+            <span className="hidden sm:inline">{cartCount > 0 ? 'Conferir Itens' : 'Ver Pedido'}</span>
             {cartCount > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-destructive text-[10px] font-black text-white shadow-xl ring-2 ring-background animate-in zoom-in">
+              <span className="absolute -top-2 -right-2 flex h-7 w-7 items-center justify-center rounded-full bg-destructive text-[11px] font-black text-white shadow-2xl ring-4 ring-background animate-in zoom-in">
                 {cartCount}
               </span>
             )}
@@ -394,92 +398,92 @@ export default function TablePage({
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto scrollbar-none pb-24 bg-background/50">
+      <div className="flex-1 overflow-y-auto scrollbar-none pb-24 bg-background">
         {isBilling && (
-          <div className="bg-amber-500/10 border-b border-amber-500/20 px-6 py-4 flex items-center gap-4 animate-in slide-in-from-top-2">
-            <div className="h-10 w-10 rounded-full bg-amber-500 text-white flex items-center justify-center animate-pulse">
-              <Receipt className="h-5 w-5" />
+          <div className="bg-amber-500/10 border-b-4 border-amber-500 px-6 py-6 flex items-center gap-4 animate-in slide-in-from-top-2">
+            <div className="h-12 w-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center shadow-lg animate-pulse">
+              <Receipt className="h-6 w-6" />
             </div>
             <div className="space-y-0.5">
-              <p className="text-[11px] font-black uppercase text-amber-900 tracking-tight leading-none">Mesa em Fechamento</p>
-              <p className="text-[9px] font-bold text-amber-700 uppercase tracking-widest">Novos itens estão bloqueados até o pagamento.</p>
+              <p className="text-sm font-black uppercase text-amber-900 tracking-tight leading-none">Mesa aguardando pagamento</p>
+              <p className="text-[10px] font-bold text-amber-700 uppercase tracking-widest">O lançamento de novos itens está bloqueado.</p>
             </div>
           </div>
         )}
 
-        <div className="p-6 grid grid-cols-1 md:grid-cols-12 gap-6 bg-muted/10 border-b border-dashed">
+        <div className="p-6 grid grid-cols-1 md:grid-cols-12 gap-6 bg-muted/20 border-b-2 border-dashed">
           <div className="md:col-span-8 space-y-2">
-            <Label className="text-[10px] font-black uppercase text-muted-foreground flex items-center gap-2 ml-1 tracking-[0.2em]">
-              <UserCircle className="h-3.5 w-3.5 text-primary" /> Nome na Comanda
+            <Label className="text-[10px] font-black uppercase text-muted-foreground flex items-center gap-2 ml-1 tracking-[0.3em]">
+              <UserCircle className="h-4 w-4 text-primary" /> Identificação do Cliente
             </Label>
             <div className="relative">
               <Input 
-                placeholder="Ex: Mesa do João, Família Silva..." 
+                placeholder="NOME OU APELIDO DA MESA..." 
                 value={clientName} 
                 onChange={e => setClientName(e.target.value)}
-                className="h-14 rounded-2xl bg-card border-none shadow-inner text-base font-bold pl-4 focus-visible:ring-primary/30"
+                className="h-16 rounded-2xl bg-card border-none shadow-inner text-lg font-black pl-6 uppercase placeholder:text-muted-foreground/30 focus-visible:ring-primary/40"
                 disabled={table.status !== 'available'}
               />
             </div>
           </div>
           <div className="md:col-span-4 space-y-2">
-            <Label className="text-[10px] font-black uppercase text-muted-foreground flex items-center gap-2 ml-1 tracking-[0.2em]">
-              <Users className="h-3.5 w-3.5 text-primary" /> Qtd. de Pessoas
+            <Label className="text-[10px] font-black uppercase text-muted-foreground flex items-center gap-2 ml-1 tracking-[0.3em]">
+              <Users className="h-4 w-4 text-primary" /> Pessoas
             </Label>
-            <div className="flex items-center gap-3 h-14 bg-card rounded-2xl px-4 shadow-inner border-none">
+            <div className="flex items-center gap-4 h-16 bg-card rounded-2xl px-5 shadow-inner">
               <Button 
                 variant="ghost" 
                 size="icon" 
-                className="h-10 w-10 rounded-xl hover:bg-muted text-muted-foreground" 
+                className="h-11 w-11 rounded-xl bg-muted/50 hover:bg-destructive hover:text-white transition-colors" 
                 onClick={() => setGuestsCount(Math.max(1, guestsCount - 1))}
                 disabled={table.status !== 'available'}
               >
-                <Minus className="h-4 w-4" />
+                <Minus className="h-5 w-5" />
               </Button>
-              <div className="flex-1 text-center font-black text-xl text-primary">
+              <div className="flex-1 text-center font-black text-2xl text-primary font-headline">
                 {guestsCount}
               </div>
               <Button 
                 variant="ghost" 
                 size="icon" 
-                className="h-10 w-10 rounded-xl hover:bg-muted text-muted-foreground" 
+                className="h-11 w-11 rounded-xl bg-muted/50 hover:bg-emerald-500 hover:text-white transition-colors" 
                 onClick={() => setGuestsCount(guestsCount + 1)}
                 disabled={table.status !== 'available'}
               >
-                <Plus className="h-4 w-4" />
+                <Plus className="h-5 w-5" />
               </Button>
             </div>
           </div>
 
           {currentOrder && currentOrder.items.length > 0 && (
-            <div className="md:col-span-12 space-y-3 pt-2">
+            <div className="md:col-span-12 space-y-3 pt-4 border-t border-dashed border-muted-foreground/20">
               <div className="flex items-center justify-between px-1">
-                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-[0.2em] flex items-center gap-2">
-                  <Utensils className="h-3.5 w-3.5" /> Consumo Realizado
+                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-[0.3em] flex items-center gap-2">
+                  <Utensils className="h-4 w-4" /> Itens Já Lançados
                 </Label>
-                <span className="text-[10px] font-black text-primary">{fmt(currentOrder.total)}</span>
+                <Badge className="bg-primary/10 text-primary border-none font-black text-xs px-3 py-1">{fmt(currentOrder.total)}</Badge>
               </div>
               <div className="flex flex-wrap gap-2">
                 {currentOrder.items.map(item => (
                   <Badge 
                     key={item.id} 
                     variant="secondary" 
-                    className="group text-[10px] font-black gap-2.5 py-2.5 px-4 bg-card border-none shadow-sm hover:shadow-md transition-all rounded-2xl"
+                    className="group text-[10px] font-black gap-3 py-3 px-5 bg-card border-2 border-transparent hover:border-primary/20 transition-all rounded-2xl shadow-sm"
                   >
                     <div className={cn(
-                      "h-2.5 w-2.5 rounded-full ring-2 ring-background",
-                      item.status === 'ready' ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]' : 
-                      item.status === 'preparing' ? 'bg-amber-500 animate-pulse' : 'bg-muted-foreground opacity-50'
+                      "h-3 w-3 rounded-full shadow-inner",
+                      item.status === 'ready' ? 'bg-emerald-500' : 
+                      item.status === 'preparing' ? 'bg-amber-500 animate-pulse' : 'bg-muted-foreground opacity-40'
                     )} />
-                    <span className="max-w-[150px] truncate uppercase tracking-tight">
-                      <span className="text-primary mr-1.5">{item.quantity}x</span> {item.productName}
+                    <span className="max-w-[200px] truncate uppercase tracking-tight text-foreground/80">
+                      <span className="text-primary font-black text-xs mr-2">{item.quantity}x</span> {item.productName}
                     </span>
                     {!isBilling && (
                       <button 
                         onClick={() => setItemToCancel(item)}
-                        className="ml-1 text-muted-foreground hover:text-destructive transition-all opacity-0 group-hover:opacity-100"
+                        className="ml-2 text-muted-foreground hover:text-destructive transition-all"
                       >
-                        <X className="h-3.5 w-3.5" />
+                        <X className="h-4 w-4" />
                       </button>
                     )}
                   </Badge>
@@ -489,40 +493,40 @@ export default function TablePage({
           )}
         </div>
 
-        <div className="sticky top-0 bg-background/80 backdrop-blur-md z-20 px-6 py-5 space-y-4 border-b">
-          <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none items-center">
+        <div className="sticky top-0 bg-background/95 backdrop-blur-xl z-20 px-6 py-6 space-y-5 border-b shadow-sm">
+          <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-none items-center">
             <button
               className={cn(
-                "shrink-0 rounded-2xl px-6 py-3 text-[10px] font-black uppercase tracking-[0.15em] transition-all shadow-sm border-2",
-                !selectedCategory ? 'bg-primary text-primary-foreground border-primary shadow-lg shadow-primary/20 scale-105' : 'bg-card text-muted-foreground border-transparent hover:bg-muted/50'
+                "shrink-0 rounded-2xl px-8 py-4 text-[11px] font-black uppercase tracking-[0.2em] transition-all shadow-md border-4",
+                !selectedCategory ? 'bg-primary text-white border-primary shadow-primary/20 scale-105' : 'bg-card text-muted-foreground border-transparent hover:bg-muted'
               )}
               onClick={() => setSelectedCategory(null)}
             >
               <div className="flex items-center gap-2">
-                <BookOpen className="h-3.5 w-3.5" /> Todos
+                <BookOpen className="h-4 w-4" /> Todos
               </div>
             </button>
             {categories?.map(cat => (
               <button
                 key={cat.id}
                 className={cn(
-                  "shrink-0 rounded-2xl px-6 py-3 text-[10px] font-black uppercase tracking-[0.15em] transition-all shadow-sm border-2",
-                  selectedCategory === cat.id ? 'bg-primary text-primary-foreground border-primary shadow-lg shadow-primary/20 scale-105' : 'bg-card text-muted-foreground border-transparent hover:bg-muted/50'
+                  "shrink-0 rounded-2xl px-8 py-4 text-[11px] font-black uppercase tracking-[0.2em] transition-all shadow-md border-4",
+                  selectedCategory === cat.id ? 'bg-primary text-white border-primary shadow-primary/20 scale-105' : 'bg-card text-muted-foreground border-transparent hover:bg-muted'
                 )}
                 onClick={() => setSelectedCategory(cat.id)}
               >
                 <div className="flex items-center gap-2">
-                  <Tag className="h-3.5 w-3.5" /> {cat.name}
+                  <Tag className="h-4 w-4" /> {cat.name}
                 </div>
               </button>
             ))}
           </div>
           
           <div className="relative">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+            <Search className="absolute left-5 top-1/2 -translate-y-1/2 h-6 w-6 text-muted-foreground/50" />
             <Input 
-              placeholder="Pesquisar no cardápio..." 
-              className="pl-12 h-14 rounded-2xl bg-muted/20 border-none shadow-inner text-base font-bold placeholder:font-medium placeholder:text-muted-foreground/50"
+              placeholder="PESQUISAR PRODUTO..." 
+              className="pl-14 h-16 rounded-[1.5rem] bg-muted/30 border-none shadow-inner text-lg font-black uppercase placeholder:font-bold placeholder:text-muted-foreground/20 focus-visible:ring-primary/40"
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
             />
@@ -530,53 +534,53 @@ export default function TablePage({
         </div>
 
         <div className="px-6 py-8">
-          <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+          <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {filteredProducts.map(product => {
               const qty = getQty(product.id);
               return (
                 <Card 
                   key={product.id} 
                   className={cn(
-                    "rounded-[2.5rem] cursor-pointer transition-all duration-300 active:scale-95 group relative overflow-hidden border-none shadow-sm h-full flex flex-col",
-                    qty > 0 ? 'bg-primary/10 ring-4 ring-primary ring-offset-4 ring-offset-background' : 'bg-card/60 hover:bg-card hover:shadow-xl',
+                    "rounded-[2.5rem] cursor-pointer transition-all duration-300 active:scale-95 group relative overflow-hidden border-none shadow-xl h-full flex flex-col",
+                    qty > 0 ? 'bg-primary/10 ring-4 ring-primary ring-offset-4 ring-offset-background' : 'bg-card hover:bg-muted/10',
                     isBilling && "opacity-50 grayscale pointer-events-none"
                   )} 
                   onClick={() => addToCart(product)}
                 >
-                  <CardContent className="p-6 flex flex-col h-full justify-between gap-4">
-                    <div className="space-y-2">
+                  <CardContent className="p-6 flex flex-col h-full justify-between gap-6">
+                    <div className="space-y-3">
                       <div className="flex justify-between items-start">
-                        <Badge variant="outline" className="text-[8px] font-black uppercase tracking-widest border-primary/20 text-primary px-2 py-0.5 mb-2">
-                          {categories?.find(c => c.id === product.categoryId)?.name || 'Produto'}
+                        <Badge variant="outline" className="text-[9px] font-black uppercase tracking-widest border-primary/30 text-primary px-3 py-1 mb-2 bg-primary/5">
+                          {categories?.find(c => c.id === product.categoryId)?.name || 'MENU'}
                         </Badge>
-                        {qty > 0 && <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-[11px] font-black text-primary-foreground shadow-lg animate-in zoom-in">{qty}</span>}
+                        {qty > 0 && <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-sm font-black text-white shadow-2xl animate-in zoom-in ring-4 ring-background">{qty}</span>}
                       </div>
-                      <p className="text-[13px] font-black uppercase leading-[1.3] line-clamp-2 tracking-tight">{product.name}</p>
-                      <p className="text-xl font-black text-primary tracking-tighter">{fmt(product.price)}</p>
+                      <p className="text-sm font-black uppercase leading-tight line-clamp-2 tracking-tight text-foreground/90">{product.name}</p>
+                      <p className="text-2xl font-black text-primary tracking-tighter font-headline">{fmt(product.price)}</p>
                     </div>
                     
                     {!isBilling && (
                       <div className="flex items-center justify-center pt-2">
                         {qty > 0 ? (
-                          <div className="flex items-center justify-between w-full bg-background/80 backdrop-blur-sm rounded-2xl p-1.5 shadow-2xl border border-primary/20">
+                          <div className="flex items-center justify-between w-full bg-background rounded-[1.25rem] p-2 shadow-2xl border-2 border-primary/20">
                             <button 
-                              className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted hover:bg-destructive hover:text-white transition-colors" 
+                              className="flex h-12 w-12 items-center justify-center rounded-xl bg-muted hover:bg-destructive hover:text-white transition-colors" 
                               onClick={e => { e.stopPropagation(); removeFromCart(product.id); }}
                             >
-                              <Minus className="h-4 w-4" />
+                              <Minus className="h-6 w-6" />
                             </button>
-                            <span className="text-lg font-black text-primary px-2">{qty}</span>
+                            <span className="text-xl font-black text-primary px-4 font-headline">{qty}</span>
                             <button 
-                              className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-lg shadow-primary/20" 
+                              className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-white shadow-lg shadow-primary/30" 
                               onClick={e => { e.stopPropagation(); addToCart(product); }}
                             >
-                              <Plus className="h-4 w-4" />
+                              <Plus className="h-6 w-6" />
                             </button>
                           </div>
                         ) : (
-                          <div className="h-10 w-full rounded-2xl bg-primary/5 border border-dashed border-primary/30 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-solid transition-all duration-300">
-                            <Plus className="h-5 w-5 mr-2" />
-                            <span className="text-[10px] font-black uppercase tracking-widest">Adicionar</span>
+                          <div className="h-12 w-full rounded-2xl bg-primary/5 border-2 border-dashed border-primary/20 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white group-hover:border-solid transition-all duration-300">
+                            <Plus className="h-6 w-6 mr-2" />
+                            <span className="text-xs font-black uppercase tracking-widest">Adicionar</span>
                           </div>
                         )}
                       </div>
@@ -587,11 +591,11 @@ export default function TablePage({
             })}
             
             {filteredProducts.length === 0 && !productsLoading && (
-              <div className="col-span-full py-24 flex flex-col items-center justify-center text-center opacity-30 gap-6 border-4 border-dashed rounded-[3rem]">
-                 <Package className="h-20 w-20" />
+              <div className="col-span-full py-32 flex flex-col items-center justify-center text-center opacity-30 gap-8 border-4 border-dashed rounded-[4rem] bg-muted/5">
+                 <Package className="h-24 w-24 text-muted-foreground" />
                  <div className="space-y-2">
-                   <p className="text-2xl font-black uppercase font-headline tracking-tighter">Produto não encontrado</p>
-                   <p className="text-[10px] font-black uppercase tracking-[0.3em]">Tente buscar por outro termo ou categoria</p>
+                   <p className="text-3xl font-black uppercase font-headline tracking-tighter">Ops! Nada por aqui</p>
+                   <p className="text-xs font-black uppercase tracking-[0.4em]">Tente outro nome ou mude a categoria</p>
                  </div>
               </div>
             )}
@@ -600,157 +604,169 @@ export default function TablePage({
       </div>
 
       <Dialog open={showCart} onOpenChange={setShowCart}>
-        <DialogContent className="sm:max-w-xl rounded-[3rem] p-0 overflow-hidden border-none shadow-2xl bg-background flex flex-col h-[85vh]">
-          <DialogHeader className="p-8 pb-4 bg-muted/20 border-b flex flex-row items-center justify-between">
+        <DialogContent className="sm:max-w-2xl rounded-[3rem] p-0 overflow-hidden border-none shadow-2xl bg-background flex flex-col h-[90vh]">
+          <DialogHeader className="p-10 pb-6 bg-primary/5 border-b-2 border-dashed flex flex-row items-center justify-between">
             <div>
-              <DialogTitle className="text-3xl font-black uppercase tracking-tighter font-headline">Revisar <span className="text-primary">Pedido</span></DialogTitle>
-              <DialogDescription className="text-[10px] uppercase font-black text-muted-foreground tracking-[0.2em] mt-1">Mesa #{table.number} — {clientName || 'Consumidor'}</DialogDescription>
+              <DialogTitle className="text-4xl font-black uppercase tracking-tighter font-headline leading-none">Novo <span className="text-primary">Pedido</span></DialogTitle>
+              <DialogDescription className="text-[11px] uppercase font-black text-muted-foreground tracking-[0.3em] mt-3 flex items-center gap-2">
+                <Sparkles className="h-3 w-3 text-primary" /> MESA #{table.number} — {clientName || 'CONSUMIDOR'}
+              </DialogDescription>
             </div>
-            <Badge variant="outline" className="h-10 px-4 rounded-xl border-primary/20 text-primary font-black text-sm">{cartCount} itens</Badge>
+            <div className="h-16 w-16 rounded-[1.5rem] bg-primary text-white flex items-center justify-center shadow-2xl shadow-primary/30">
+               <ShoppingCart className="h-8 w-8" />
+            </div>
           </DialogHeader>
           
-          <div className="flex-1 overflow-y-auto px-8 py-6 space-y-5 scrollbar-none">
+          <div className="flex-1 overflow-y-auto px-10 py-8 space-y-6 scrollbar-none">
             {cart.map(item => (
-              <Card key={item.product.id} className="rounded-3xl border-2 border-dashed bg-card/40 p-5 group hover:border-primary/40 transition-all">
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div className="space-y-1">
-                      <p className="font-black text-sm uppercase tracking-tight leading-none mb-1.5">{item.product.name}</p>
-                      <p className="text-lg font-black text-primary tracking-tighter">{fmt(item.product.price * item.quantity)}</p>
+              <Card key={item.product.id} className="rounded-[2.5rem] border-4 border-dashed bg-card/40 p-6 group hover:border-primary/40 transition-all shadow-sm">
+                <div className="space-y-6">
+                  <div className="flex items-center justify-between gap-6">
+                    <div className="space-y-1 min-w-0">
+                      <p className="font-black text-lg uppercase tracking-tight leading-none mb-2 truncate">{item.product.name}</p>
+                      <p className="text-2xl font-black text-primary tracking-tighter font-headline">{fmt(item.product.price * item.quantity)}</p>
                     </div>
-                    <div className="flex items-center gap-3 bg-muted/50 p-1.5 rounded-2xl shadow-inner border border-border/50">
-                      <Button variant="ghost" size="icon" className="h-9 w-9 rounded-xl hover:bg-destructive hover:text-white" onClick={() => removeFromCart(item.product.id)}>
-                        <Minus className="h-4 w-4" />
+                    <div className="flex items-center gap-4 bg-background rounded-2xl p-2 shadow-2xl border-2">
+                      <Button variant="ghost" size="icon" className="h-12 w-12 rounded-xl bg-muted/30 hover:bg-destructive hover:text-white" onClick={() => removeFromCart(item.product.id)}>
+                        <Minus className="h-6 w-6" />
                       </Button>
-                      <span className="w-6 text-center text-base font-black text-primary">{item.quantity}</span>
-                      <Button size="icon" className="h-9 w-9 rounded-xl bg-primary text-primary-foreground shadow-lg" onClick={() => addToCart(item.product)}>
-                        <Plus className="h-4 w-4" />
+                      <span className="w-8 text-center text-2xl font-black text-primary font-headline">{item.quantity}</span>
+                      <Button size="icon" className="h-12 w-12 rounded-xl bg-primary text-white shadow-xl shadow-primary/20" onClick={() => addToCart(item.product)}>
+                        <Plus className="h-6 w-6" />
                       </Button>
                     </div>
                   </div>
-                  <div className="relative">
+                  <div className="relative group">
                     <Textarea
-                      placeholder="Alguma observação especial? (ex: mal passado, sem cebola...)"
-                      className="min-h-[70px] resize-none rounded-2xl text-[11px] font-bold py-3 px-4 bg-background/50 border-none shadow-inner placeholder:font-medium italic"
+                      placeholder="Alguma observação? (ex: mal passado, sem gelo...)"
+                      className="min-h-[90px] resize-none rounded-2xl text-xs font-bold py-4 px-6 bg-muted/20 border-none shadow-inner placeholder:font-medium italic focus-visible:ring-primary/30"
                       value={item.observation}
                       onChange={e => setCart(prev => prev.map(i => i.product.id === item.product.id ? { ...i, observation: e.target.value } : i))}
                     />
-                    <FileText className="absolute bottom-3 right-3 h-4 w-4 text-muted-foreground opacity-30" />
+                    <FileText className="absolute bottom-4 right-4 h-5 w-5 text-muted-foreground opacity-20 group-focus-within:opacity-100 transition-opacity" />
                   </div>
                 </div>
               </Card>
             ))}
           </div>
 
-          <div className="p-8 border-t bg-muted/10 space-y-6">
-            <div className="flex items-center justify-between">
+          <div className="p-10 border-t-2 border-dashed bg-muted/10 space-y-8">
+            <div className="flex items-end justify-between">
               <div className="flex flex-col">
-                <span className="text-[10px] font-black uppercase text-muted-foreground tracking-[0.2em]">Total do Pedido</span>
-                <span className="text-4xl font-black text-primary tracking-tighter leading-none">{fmt(cartTotal)}</span>
+                <span className="text-[11px] font-black uppercase text-muted-foreground tracking-[0.4em] mb-2">Total Lançamento</span>
+                <span className="text-5xl font-black text-primary tracking-tighter leading-none font-headline">{fmt(cartTotal)}</span>
               </div>
               <Button 
                 variant="ghost" 
-                className="h-14 rounded-2xl text-destructive hover:bg-destructive/10 font-black uppercase text-[10px] tracking-widest gap-2"
-                onClick={() => setCart([])}
+                className="h-14 rounded-2xl text-destructive hover:bg-destructive/10 font-black uppercase text-[10px] tracking-widest gap-2 px-6"
+                onClick={() => {
+                   if(confirm('Limpar todos os itens do carrinho?')) setCart([]);
+                }}
               >
-                Limpar Tudo
+                <Eraser className="h-5 w-5" /> Limpar Tudo
               </Button>
             </div>
             
             <Button 
-              className="w-full h-18 rounded-[2rem] font-black text-sm uppercase tracking-[0.2em] gap-3 shadow-2xl shadow-primary/30 py-8 transition-all hover:scale-[1.02] active:scale-95" 
+              className="w-full h-24 rounded-[2.5rem] font-black text-xl uppercase tracking-[0.3em] gap-5 shadow-2xl shadow-primary/40 transition-all hover:scale-[1.02] active:scale-95 bg-primary hover:bg-primary/90" 
               onClick={handleSubmitOrder} 
               disabled={isSubmitting}
             >
-              {isSubmitting ? <Loader2 className="animate-spin h-6 w-6" /> : <><Send className="h-5 w-5" /> {currentOrder ? 'Confirmar e Adicionar' : 'Abrir Mesa e Enviar'}</>}
+              {isSubmitting ? <Loader2 className="animate-spin h-8 w-8" /> : (
+                <>
+                  <Send className="h-7 w-7" /> 
+                  <span>{currentOrder ? 'ADICIONAR AO PEDIDO' : 'CONFIRMAR E ENVIAR'}</span>
+                  <ChevronRight className="h-7 w-7 opacity-30" />
+                </>
+              )}
             </Button>
           </div>
         </DialogContent>
       </Dialog>
 
       <Dialog open={showBillingConfirm} onOpenChange={setShowBillingConfirm}>
-        <DialogContent className="sm:max-w-[450px] rounded-[3rem] p-8 overflow-hidden border-none shadow-2xl bg-background">
-          <div className="flex flex-col items-center text-center gap-6 py-4">
-            <div className="h-24 w-24 rounded-[2rem] bg-amber-500/10 flex items-center justify-center text-amber-500 shadow-xl shadow-amber-500/5 rotate-3">
-              <Receipt className="h-12 w-12 -rotate-3" />
+        <DialogContent className="sm:max-w-[500px] rounded-[3rem] p-10 overflow-hidden border-none shadow-2xl bg-background">
+          <div className="flex flex-col items-center text-center gap-8 py-6">
+            <div className="h-28 w-28 rounded-[2rem] bg-amber-500/10 flex items-center justify-center text-amber-500 shadow-2xl shadow-amber-500/5 rotate-3 border-2 border-amber-500/20">
+              <Receipt className="h-14 w-12 -rotate-3" />
             </div>
-            <div className="space-y-2">
-              <DialogTitle className="text-2xl font-black uppercase tracking-tighter font-headline">Solicitar a <span className="text-amber-500">Conta</span>?</DialogTitle>
-              <DialogDescription className="text-xs font-bold uppercase tracking-widest text-muted-foreground leading-relaxed">
-                Ao solicitar o fechamento, novos pedidos serão bloqueados nesta mesa até que o caixa finalize a venda.
+            <div className="space-y-3">
+              <DialogTitle className="text-3xl font-black uppercase tracking-tighter font-headline">Pedir a <span className="text-amber-500">Conta</span>?</DialogTitle>
+              <DialogDescription className="text-sm font-bold uppercase tracking-widest text-muted-foreground leading-relaxed px-4">
+                A mesa será bloqueada para novos lançamentos e o caixa será notificado para o recebimento.
               </DialogDescription>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3 pt-4">
-            <Button variant="ghost" className="h-16 rounded-2xl uppercase font-black text-[10px] tracking-widest" onClick={() => setShowBillingConfirm(false)} disabled={isSubmitting}>Voltar</Button>
-            <Button className="h-16 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white shadow-xl shadow-amber-500/20 uppercase font-black text-[10px] tracking-widest gap-2" onClick={handleRequestBilling} disabled={isSubmitting}>
-              {isSubmitting ? <Loader2 className="animate-spin h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
-              Pedir Conta
+          <div className="grid grid-cols-2 gap-4 pt-6">
+            <Button variant="ghost" className="h-20 rounded-3xl uppercase font-black text-xs tracking-widest" onClick={() => setShowBillingConfirm(false)} disabled={isSubmitting}>VOLTAR</Button>
+            <Button className="h-20 rounded-3xl bg-amber-500 hover:bg-amber-600 text-white shadow-2xl shadow-amber-500/30 uppercase font-black text-xs tracking-widest gap-3" onClick={handleRequestBilling} disabled={isSubmitting}>
+              {isSubmitting ? <Loader2 className="animate-spin h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />}
+              CONFIRMAR
             </Button>
           </div>
         </DialogContent>
       </Dialog>
 
       <Dialog open={showCancelConfirm} onOpenChange={setShowCancelConfirm}>
-        <DialogContent className="sm:max-w-[450px] rounded-[3rem] p-8 overflow-hidden border-none shadow-2xl bg-background">
-          <div className="flex flex-col items-center text-center gap-6 py-4">
-            <div className="h-24 w-24 rounded-[2rem] bg-destructive/10 flex items-center justify-center text-destructive shadow-xl shadow-destructive/5 -rotate-3">
-              <XCircle className="h-12 w-12 rotate-3" />
+        <DialogContent className="sm:max-w-[500px] rounded-[3rem] p-10 overflow-hidden border-none shadow-2xl bg-background">
+          <div className="flex flex-col items-center text-center gap-8 py-6">
+            <div className="h-28 w-28 rounded-[2rem] bg-destructive/10 flex items-center justify-center text-destructive shadow-2xl shadow-destructive/5 -rotate-3 border-2 border-destructive/20">
+              <XCircle className="h-14 w-12 rotate-3" />
             </div>
-            <div className="space-y-2">
-              <DialogTitle className="text-2xl font-black uppercase tracking-tighter font-headline">Encerrar <span className="text-destructive">Atendimento</span>?</DialogTitle>
-              <DialogDescription className="text-xs font-bold uppercase tracking-widest text-muted-foreground leading-relaxed px-4">
-                A Mesa #{table.number} será liberada e todos os itens não pagos serão desconsiderados. Esta ação é irreversível.
+            <div className="space-y-3">
+              <DialogTitle className="text-3xl font-black uppercase tracking-tighter font-headline">Encerrar <span className="text-destructive">Atendimento</span>?</DialogTitle>
+              <DialogDescription className="text-sm font-bold uppercase tracking-widest text-muted-foreground leading-relaxed px-4">
+                ATENÇÃO: A mesa # {table.number} será limpa e todos os itens não pagos serão excluídos.
               </DialogDescription>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3 pt-4">
-            <Button variant="ghost" className="h-16 rounded-2xl uppercase font-black text-[10px] tracking-widest" onClick={() => setShowCancelConfirm(false)} disabled={isSubmitting}>Manter Mesa</Button>
-            <Button className="h-16 rounded-2xl bg-destructive hover:bg-destructive/90 text-white shadow-xl shadow-destructive/20 uppercase font-black text-[10px] tracking-widest gap-2" onClick={handleCancelOrder} disabled={isSubmitting}>
-              {isSubmitting ? <Loader2 className="animate-spin h-4 w-4" /> : <Trash2 className="h-4 w-4" />}
-              Confirmar
+          <div className="grid grid-cols-2 gap-4 pt-6">
+            <Button variant="ghost" className="h-20 rounded-3xl uppercase font-black text-xs tracking-widest" onClick={() => setShowCancelConfirm(false)} disabled={isSubmitting}>MANTER MESA</Button>
+            <Button className="h-20 rounded-3xl bg-destructive hover:bg-destructive/90 text-white shadow-2xl shadow-destructive/30 uppercase font-black text-xs tracking-widest gap-3" onClick={handleCancelOrder} disabled={isSubmitting}>
+              {isSubmitting ? <Loader2 className="animate-spin h-5 w-5" /> : <Trash2 className="h-5 w-5" />}
+              ENCERRAR
             </Button>
           </div>
         </DialogContent>
       </Dialog>
 
       <Dialog open={!!itemToCancel} onOpenChange={() => setItemToCancel(null)}>
-        <DialogContent className="sm:max-w-[400px] rounded-[2.5rem] p-8 overflow-hidden border-none shadow-2xl bg-background">
-          <div className="flex flex-col items-center text-center gap-5 py-4">
-            <div className="h-20 w-20 rounded-2xl bg-destructive/10 flex items-center justify-center text-destructive">
-              <X className="h-10 w-10" />
+        <DialogContent className="sm:max-w-[450px] rounded-[3rem] p-10 overflow-hidden border-none shadow-2xl bg-background">
+          <div className="flex flex-col items-center text-center gap-6 py-4">
+            <div className="h-24 w-24 rounded-[1.5rem] bg-destructive/10 flex items-center justify-center text-destructive">
+              <X className="h-12 w-12" />
             </div>
-            <div className="space-y-2">
-              <DialogTitle className="text-xl font-black uppercase tracking-tight font-headline">Remover Item?</DialogTitle>
+            <div className="space-y-3">
+              <DialogTitle className="text-2xl font-black uppercase tracking-tight font-headline">Remover Item?</DialogTitle>
               <DialogDescription className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
-                Deseja cancelar <strong>{itemToCancel?.quantity}x {itemToCancel?.productName}</strong> deste pedido?
+                Confirmar a exclusão de <strong>{itemToCancel?.quantity}x {itemToCancel?.productName}</strong>?
               </DialogDescription>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3 pt-4">
-            <Button variant="ghost" className="h-14 rounded-2xl uppercase font-black text-[9px] tracking-widest" onClick={() => setItemToCancel(null)} disabled={isSubmitting}>Voltar</Button>
-            <Button className="h-14 rounded-2xl bg-destructive hover:bg-destructive/90 text-white shadow-lg shadow-destructive/10 uppercase font-black text-[9px] tracking-widest gap-2" onClick={handleCancelItem} disabled={isSubmitting}>
-              {isSubmitting ? <Loader2 className="animate-spin h-4 w-4" /> : <Trash2 className="h-4 w-4" />}
-              Remover
+          <div className="grid grid-cols-2 gap-4 pt-6">
+            <Button variant="ghost" className="h-16 rounded-2xl uppercase font-black text-[10px] tracking-widest" onClick={() => setItemToCancel(null)} disabled={isSubmitting}>VOLTAR</Button>
+            <Button className="h-16 rounded-2xl bg-destructive hover:bg-destructive/90 text-white shadow-xl shadow-destructive/20 uppercase font-black text-[10px] tracking-widest gap-2" onClick={handleCancelItem} disabled={isSubmitting}>
+              {isSubmitting ? <Loader2 className="animate-spin h-5 w-5" /> : <Trash2 className="h-4 w-4" />}
+              CONFIRMAR
             </Button>
           </div>
         </DialogContent>
       </Dialog>
 
       <Dialog open={concurrencyError} onOpenChange={setConcurrencyError}>
-        <DialogContent className="sm:max-w-[400px] rounded-[2.5rem] p-8 overflow-hidden border-none shadow-2xl bg-background">
-          <div className="flex flex-col items-center text-center gap-6 py-4">
-            <div className="h-20 w-20 rounded-2xl bg-destructive/10 flex items-center justify-center text-destructive">
-              <ShieldAlert className="h-10 w-10" />
+        <DialogContent className="sm:max-w-[450px] rounded-[3rem] p-10 overflow-hidden border-none shadow-2xl bg-background">
+          <div className="flex flex-col items-center text-center gap-8 py-6">
+            <div className="h-24 w-24 rounded-2xl bg-destructive/10 flex items-center justify-center text-destructive">
+              <ShieldAlert className="h-12 w-12" />
             </div>
-            <div className="space-y-2">
-              <DialogTitle className="text-xl font-black uppercase tracking-tight font-headline">Mesa já Ocupada</DialogTitle>
-              <DialogDescription className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
-                Parece que outro colega acaba de ocupar esta mesa. O sistema foi atualizado para evitar duplicidade.
+            <div className="space-y-3">
+              <DialogTitle className="text-2xl font-black uppercase tracking-tight font-headline">Mesa já Ocupada</DialogTitle>
+              <DialogDescription className="text-sm font-bold uppercase tracking-widest text-muted-foreground">
+                Outro garçom acaba de iniciar o atendimento nesta mesa.
               </DialogDescription>
             </div>
           </div>
-          <Button className="w-full h-14 rounded-2xl uppercase font-black text-[10px] tracking-widest" onClick={() => router.push('/waiter')}>Voltar ao Mapa</Button>
+          <Button className="w-full h-20 rounded-3xl uppercase font-black text-xs tracking-widest bg-primary text-white" onClick={() => router.push('/waiter')}>VOLTAR AO MAPA</Button>
         </DialogContent>
       </Dialog>
 
@@ -758,11 +774,11 @@ export default function TablePage({
         .scrollbar-none::-webkit-scrollbar { display: none; }
         .scrollbar-none { -ms-overflow-style: none; scrollbar-width: none; }
         
-        @keyframes zoom-in {
-          from { transform: scale(0.8); opacity: 0; }
-          to { transform: scale(1); opacity: 1; }
+        @keyframes pulse-soft {
+          0%, 100% { opacity: 1; transform: scale(1); }
+          50% { opacity: 0.8; transform: scale(0.98); }
         }
-        .animate-zoom-in { animation: zoom-in 0.3s ease-out; }
+        .animate-pulse-soft { animation: pulse-soft 2s infinite ease-in-out; }
       `}</style>
     </div>
   );
