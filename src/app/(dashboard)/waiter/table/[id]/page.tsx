@@ -79,7 +79,6 @@ export default function TablePage({
   const [showBillingConfirm, setShowBillingConfirm] = useState(false);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [itemToCancel, setItemToCancel] = useState<OrderItem | null>(null);
-  const [searchTerm, setSearchTerm] = useState('');
   const [concurrencyError, setConcurrencyError] = useState(false);
 
   useEffect(() => {
@@ -90,8 +89,7 @@ export default function TablePage({
   }, [table]);
 
   const filteredProducts = products?.filter(p =>
-    (!selectedCategory || p.categoryId === selectedCategory) &&
-    (!searchTerm || p.name.toLowerCase().includes(searchTerm.toLowerCase()))
+    !selectedCategory || p.categoryId === selectedCategory
   ) ?? [];
 
   const cartTotal = cart.reduce((acc, item) => acc + item.product.price * item.quantity, 0);
@@ -521,16 +519,6 @@ export default function TablePage({
               </button>
             ))}
           </div>
-          
-          <div className="relative">
-            <Search className="absolute left-5 top-1/2 -translate-y-1/2 h-6 w-6 text-muted-foreground/50" />
-            <Input 
-              placeholder="PESQUISAR PRODUTO..." 
-              className="pl-14 h-16 rounded-[1.5rem] bg-muted/30 border-none shadow-inner text-lg font-black uppercase placeholder:font-bold placeholder:text-muted-foreground/20 focus-visible:ring-primary/40"
-              value={searchTerm}
-              onChange={e => setSearchTerm(e.target.value)}
-            />
-          </div>
         </div>
 
         <div className="px-6 py-8">
@@ -595,7 +583,7 @@ export default function TablePage({
                  <Package className="h-24 w-24 text-muted-foreground" />
                  <div className="space-y-2">
                    <p className="text-3xl font-black uppercase font-headline tracking-tighter">Ops! Nada por aqui</p>
-                   <p className="text-xs font-black uppercase tracking-[0.4em]">Tente outro nome ou mude a categoria</p>
+                   <p className="text-xs font-black uppercase tracking-[0.4em]">Selecione outra categoria</p>
                  </div>
               </div>
             )}
