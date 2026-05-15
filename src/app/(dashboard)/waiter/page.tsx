@@ -25,7 +25,8 @@ import {
   Timer,
   Lock,
   Eraser,
-  Sparkles
+  Sparkles,
+  SearchX
 } from "lucide-react";
 import { Table, User as AppUser, Notification, Company, Order } from "@/lib/types";
 import { useUser, useDoc, useFirestore, useAuth, useCollection, useMemoFirebase } from '@/firebase';
@@ -353,7 +354,7 @@ function WaiterContent() {
 
       {filteredTables.length === 0 ? (
         <div className="flex h-[40vh] flex-col items-center justify-center text-center p-6 gap-6 border-4 border-dashed rounded-[4rem] bg-muted/5 opacity-40">
-          <TableIcon className="h-24 w-24 text-muted-foreground" />
+          <SearchX className="h-24 w-24 text-muted-foreground" />
           <h2 className="text-2xl font-black uppercase font-headline tracking-tighter">Nenhuma mesa encontrada</h2>
           <Button variant="ghost" className="uppercase font-black text-[10px] tracking-widest" onClick={() => { setStatusFilter('all'); setSearchTerm(''); }}>Limpar Filtros</Button>
         </div>
