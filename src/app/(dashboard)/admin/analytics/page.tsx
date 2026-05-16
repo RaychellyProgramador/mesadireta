@@ -4,6 +4,7 @@
 import { useState, useEffect, use, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { 
   BarChart, 
   Bar, 
@@ -36,6 +37,7 @@ import {
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Progress } from "@/components/ui/progress";
+import { cn } from "@/lib/utils";
 
 const REVENUE_DATA = [
   { month: 'Jan', revenue: 4500, trans: 120 },
@@ -85,6 +87,7 @@ export default function AnalyticsPage(props: { params: Promise<any>, searchParam
       const element = document.querySelector('.printable-report') as HTMLElement;
       if (!element) return;
 
+      // Ocultar controles durante o processo
       const controls = element.querySelectorAll('.print\\:hidden');
       controls.forEach(c => (c as HTMLElement).style.display = 'none');
 
@@ -96,6 +99,7 @@ export default function AnalyticsPage(props: { params: Promise<any>, searchParam
         windowWidth: 1200
       });
 
+      // Restaurar controles
       controls.forEach(c => (c as HTMLElement).style.display = '');
 
       const imgData = canvas.toDataURL('image/png');
@@ -266,7 +270,7 @@ export default function AnalyticsPage(props: { params: Promise<any>, searchParam
         </Card>
       </div>
 
-      {/* NEW: Top Establishments Section */}
+      {/* Ranking Section */}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 mt-8">
         <Card className="lg:col-span-7 rounded-[3rem] border-none shadow-xl bg-card/40 backdrop-blur-md overflow-hidden">
            <CardHeader className="p-8 bg-muted/10 border-b border-dashed">
