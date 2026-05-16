@@ -236,7 +236,7 @@ function KitchenContent() {
                 <ChefHat className="h-12 w-12 text-primary-foreground -rotate-3" />
               </div>
               <DialogTitle className="text-3xl font-black uppercase font-headline tracking-tighter">Monitor Cozinha</DialogTitle>
-              <DialogDescription className="text-xs uppercase font-bold text-muted-foreground tracking-[0.2em] mt-2">Identifique-se para iniciar o turno.</DialogDescription>
+              <DialogDescription className="text-xs uppercase font-bold text-muted-foreground tracking-[0.2em] mt-2">Olá {loginEmail}, digite seu código.</DialogDescription>
             </DialogHeader>
             <form onSubmit={handleKitchenLogin} className="space-y-6 py-6">
               <Input 
