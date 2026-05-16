@@ -304,7 +304,7 @@ export default function AnalyticsPage(props: { params: Promise<any>, searchParam
                             <td className="px-8 py-5 text-right">
                                <Badge className={cn("text-[9px] font-black px-2 py-0.5", co.growth.startsWith('+') ? "bg-emerald-500/10 text-emerald-600" : "bg-destructive/10 text-destructive")}>
                                   {co.growth}
-                               </Badge>
+                                </Badge>
                             </td>
                          </tr>
                        ))}

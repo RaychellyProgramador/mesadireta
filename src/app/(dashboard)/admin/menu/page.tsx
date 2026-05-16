@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
   DialogContent,
@@ -29,7 +30,8 @@ import {
   Tag, 
   BookOpen, 
   AlertCircle,
-  PackageSearch
+  PackageSearch,
+  LayoutGrid
 } from "lucide-react";
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, doc, addDoc, deleteDoc, updateDoc, query, where } from 'firebase/firestore';
@@ -47,27 +49,25 @@ export default function MenuManagementPage() {
   const adminDocRef = useMemo(() => db && user ? doc(db, 'users', user.uid) : null, [db, user?.uid]);
   const { data: profile } = useDoc<User>(adminDocRef);
 
-  // Categorias - Removido orderBy para evitar erro de índice ausente no Firestore
+  // Categorias
   const categoriesQueryRaw = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
     return query(collection(db, 'categories'), where('companyId', '==', profile.companyId));
   }, [db, profile?.companyId]);
   const { data: categoriesRaw, loading: categoriesLoading } = useCollection<Category>(categoriesQueryRaw);
 
-  // Ordenação manual no cliente
   const categories = useMemo(() => {
     if (!categoriesRaw) return [];
     return [...categoriesRaw].sort((a, b) => a.name.localeCompare(b.name));
   }, [categoriesRaw]);
 
-  // Produtos - Removido orderBy para evitar erro de índice ausente no Firestore
+  // Produtos
   const productsQueryRaw = useMemoFirebase(() => {
     if (!db || !profile?.companyId) return null;
     return query(collection(db, 'products'), where('companyId', '==', profile.companyId));
   }, [db, profile?.companyId]);
   const { data: productsRaw, loading: productsLoading } = useCollection<Product>(productsQueryRaw);
 
-  // Ordenação manual no cliente
   const products = useMemo(() => {
     if (!productsRaw) return [];
     return [...productsRaw].sort((a, b) => a.name.localeCompare(b.name));
@@ -125,7 +125,7 @@ export default function MenuManagementPage() {
   };
 
   const handleDeleteCategory = async (id: string) => {
-    if (!db || !confirm("Deseja excluir esta categoria? Os produtos vinculados não serão excluídos, mas ficarão sem categoria.")) return;
+    if (!db || !confirm("Deseja excluir esta categoria?")) return;
     try {
       await deleteDoc(doc(db, 'categories', id));
       toast({ title: "Categoria excluída." });
@@ -156,36 +156,30 @@ export default function MenuManagementPage() {
   };
 
   return (
-    <div className="p-4 md:p-6 lg:p-8 space-y-8">
-      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-6">
+    <div className="p-4 md:p-6 lg:p-8 space-y-8 max-w-7xl mx-auto">
+      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold md:text-3xl text-primary uppercase font-headline">Gestão de Cardápio</h1>
-          <p className="text-sm text-muted-foreground mt-1">Organize as categorias e produtos que aparecem para os garçons.</p>
+          <h1 className="text-3xl font-black text-primary uppercase font-headline tracking-tighter">Cardápio Inteligente</h1>
+          <p className="text-sm text-muted-foreground uppercase font-bold tracking-widest mt-1">Gestão centralizada de itens e categorias</p>
         </div>
         <div className="flex gap-2">
           <Dialog open={isCatDialogOpen} onOpenChange={setIsCatDialogOpen}>
             <DialogTrigger asChild>
-              <Button variant="outline" className="h-12 rounded-xl gap-2 font-bold">
+              <Button variant="outline" className="h-14 rounded-2xl gap-2 font-black uppercase text-[10px] tracking-widest border-2">
                 <Tag className="h-4 w-4" /> Nova Categoria
               </Button>
             </DialogTrigger>
-            <DialogContent className="rounded-2xl sm:max-w-md">
+            <DialogContent className="rounded-[2.5rem] p-8 border-none shadow-2xl">
               <DialogHeader>
-                <DialogTitle className="text-xl font-bold font-headline uppercase">Adicionar Categoria</DialogTitle>
+                <DialogTitle className="text-2xl font-black uppercase font-headline">Adicionar Categoria</DialogTitle>
               </DialogHeader>
-              <form onSubmit={handleAddCategory} className="space-y-4 py-4">
+              <form onSubmit={handleAddCategory} className="space-y-6 py-4">
                 <div className="space-y-2">
-                  <Label>Nome da Categoria</Label>
-                  <Input 
-                    placeholder="Ex: Bebidas, Pizzas, Sobremesas" 
-                    value={newCatName} 
-                    onChange={e => setNewCatName(e.target.value)} 
-                    required 
-                    className="h-12 rounded-xl"
-                  />
+                  <Label className="text-[10px] font-black uppercase ml-1">Nome da Categoria</Label>
+                  <Input placeholder="Ex: Bebidas, Pizzas, Sobremesas" value={newCatName} onChange={e => setNewCatName(e.target.value)} required className="h-14 rounded-2xl bg-muted/30 border-none shadow-inner font-bold" />
                 </div>
-                <Button type="submit" className="w-full h-12 rounded-xl font-bold" disabled={isSubmitting}>
-                  {isSubmitting ? <Loader2 className="animate-spin h-4 w-4" /> : "Salvar Categoria"}
+                <Button type="submit" className="w-full h-16 rounded-2xl font-black uppercase tracking-widest" disabled={isSubmitting}>
+                  {isSubmitting ? <Loader2 className="animate-spin h-5 w-5" /> : "Salvar Categoria"}
                 </Button>
               </form>
             </DialogContent>
@@ -193,56 +187,40 @@ export default function MenuManagementPage() {
 
           <Dialog open={isProdDialogOpen} onOpenChange={setIsProdDialogOpen}>
             <DialogTrigger asChild>
-              <Button className="h-12 rounded-xl gap-2 shadow-lg shadow-primary/20 font-bold">
-                <Plus className="h-4 w-4" /> Novo Produto
+              <Button className="h-14 rounded-2xl gap-2 font-black uppercase text-[10px] tracking-widest shadow-xl shadow-primary/20">
+                <Plus className="h-4 w-4" /> Adicionar Produto
               </Button>
             </DialogTrigger>
-            <DialogContent className="rounded-2xl sm:max-w-md">
+            <DialogContent className="rounded-[2.5rem] p-8 border-none shadow-2xl sm:max-w-md">
               <DialogHeader>
-                <DialogTitle className="text-xl font-bold font-headline uppercase">Adicionar Produto</DialogTitle>
+                <DialogTitle className="text-2xl font-black uppercase font-headline">Novo Produto</DialogTitle>
               </DialogHeader>
-              <form onSubmit={handleAddProduct} className="space-y-4 py-4">
+              <form onSubmit={handleAddProduct} className="space-y-5 py-4">
                 <div className="space-y-2">
-                  <Label>Nome do Produto</Label>
-                  <Input 
-                    placeholder="Ex: Coca-Cola 350ml" 
-                    value={newProdName} 
-                    onChange={e => setNewProdName(e.target.value)} 
-                    required 
-                    className="h-12 rounded-xl"
-                  />
+                  <Label className="text-[10px] font-black uppercase ml-1">Nome Comercial</Label>
+                  <Input placeholder="Ex: Coca-Cola 350ml" value={newProdName} onChange={e => setNewProdName(e.target.value)} required className="h-14 rounded-2xl bg-muted/30 border-none shadow-inner font-bold" />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label>Preço (R$)</Label>
-                    <Input 
-                      type="text" 
-                      placeholder="0,00" 
-                      value={newProdPrice} 
-                      onChange={e => setNewProdPrice(e.target.value)} 
-                      required 
-                      className="h-12 rounded-xl"
-                    />
+                    <Label className="text-[10px] font-black uppercase ml-1">Preço (R$)</Label>
+                    <Input placeholder="0,00" value={newProdPrice} onChange={e => setNewProdPrice(e.target.value)} required className="h-14 rounded-2xl bg-muted/30 border-none shadow-inner font-black text-lg" />
                   </div>
                   <div className="space-y-2">
-                    <Label>Categoria</Label>
+                    <Label className="text-[10px] font-black uppercase ml-1">Categoria</Label>
                     <Select value={newProdCatId} onValueChange={setNewProdCatId} required>
-                      <SelectTrigger className="h-12 rounded-xl">
-                        <SelectValue placeholder={categoriesLoading ? "Carregando..." : "Selecione uma categoria..."} />
+                      <SelectTrigger className="h-14 rounded-2xl bg-muted/30 border-none shadow-inner font-bold text-xs uppercase">
+                        <SelectValue placeholder="Selecione..." />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent className="rounded-2xl border-none shadow-2xl">
                         {categories.map(cat => (
-                          <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
+                          <SelectItem key={cat.id} value={cat.id} className="text-xs font-bold uppercase">{cat.name}</SelectItem>
                         ))}
-                        {categories.length === 0 && !categoriesLoading && (
-                          <SelectItem value="none" disabled>Nenhuma categoria encontrada</SelectItem>
-                        )}
                       </SelectContent>
                     </Select>
                   </div>
                 </div>
-                <Button type="submit" className="w-full h-12 rounded-xl font-bold" disabled={isSubmitting || !newProdCatId}>
-                  {isSubmitting ? <Loader2 className="animate-spin h-4 w-4" /> : "Salvar Produto"}
+                <Button type="submit" className="w-full h-16 rounded-2xl font-black uppercase tracking-widest mt-4" disabled={isSubmitting || !newProdCatId}>
+                  {isSubmitting ? <Loader2 className="animate-spin h-5 w-5" /> : "Finalizar Cadastro"}
                 </Button>
               </form>
             </DialogContent>
@@ -250,74 +228,40 @@ export default function MenuManagementPage() {
         </div>
       </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        {/* Lista de Categorias */}
-        <div className="lg:col-span-4 space-y-4">
-          <div className="flex items-center gap-2 mb-2">
-            <Tag className="h-5 w-5 text-primary" />
-            <h2 className="text-lg font-bold uppercase tracking-tight font-headline">Categorias Ativas</h2>
-          </div>
-          <div className="space-y-2">
-            {categories.map(cat => (
-              <Card key={cat.id} className="rounded-xl border-border/50 group hover:border-primary/30 transition-all">
-                <CardContent className="p-4 flex items-center justify-between">
-                  <div className="flex flex-col">
-                    <span className="font-bold text-sm uppercase">{cat.name}</span>
-                    <span className="text-[10px] text-muted-foreground">{products.filter(p => p.categoryId === cat.id).length || 0} produtos</span>
-                  </div>
-                  <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => handleDeleteCategory(cat.id)}>
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </CardContent>
-              </Card>
-            ))}
-            {categories.length === 0 && !categoriesLoading && (
-              <div className="text-center py-12 border-2 border-dashed rounded-2xl opacity-40">
-                <AlertCircle className="h-8 w-8 mx-auto mb-2" />
-                <p className="text-xs font-bold uppercase">Nenhuma categoria cadastrada</p>
-              </div>
-            )}
-            {categoriesLoading && <div className="flex justify-center p-8"><Loader2 className="animate-spin text-primary" /></div>}
-          </div>
-        </div>
+      <Tabs defaultValue="products" className="space-y-8">
+        <TabsList className="bg-muted/50 p-1.5 rounded-[1.5rem] h-16 w-full md:w-auto">
+          <TabsTrigger value="products" className="rounded-xl font-black uppercase text-[10px] tracking-widest h-12 px-10 data-[state=active]:shadow-lg">
+            <PackageSearch className="h-4 w-4 mr-2" /> Lista de Produtos
+          </TabsTrigger>
+          <TabsTrigger value="categories" className="rounded-xl font-black uppercase text-[10px] tracking-widest h-12 px-10 data-[state=active]:shadow-lg">
+            <LayoutGrid className="h-4 w-4 mr-2" /> Categorias
+          </TabsTrigger>
+        </TabsList>
 
-        {/* Lista de Produtos */}
-        <div className="lg:col-span-8 space-y-4">
-          <div className="flex items-center gap-2 mb-2">
-            <PackageSearch className="h-5 w-5 text-primary" />
-            <h2 className="text-lg font-bold uppercase tracking-tight font-headline">Lista de Produtos</h2>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <TabsContent value="products" className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {products.map(prod => {
               const category = categories.find(c => c.id === prod.categoryId);
               return (
-                <Card key={prod.id} className={cn("rounded-2xl border-border/50 overflow-hidden transition-all hover:shadow-md", !prod.available && "opacity-60 grayscale")}>
-                  <CardContent className="p-5 flex justify-between items-start">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <Badge variant="outline" className="text-[9px] font-black uppercase tracking-widest border-primary/20 text-primary">
-                          {category?.name || 'Sem Categoria'}
-                        </Badge>
-                      </div>
-                      <h3 className="text-base font-black leading-tight uppercase line-clamp-1">{prod.name}</h3>
-                      <p className="text-xl font-black text-primary">R$ {prod.price.toFixed(2)}</p>
+                <Card key={prod.id} className={cn("rounded-[2.5rem] border-none shadow-xl overflow-hidden transition-all hover:scale-[1.02] group", !prod.available && "opacity-60 grayscale")}>
+                  <CardContent className="p-8 flex flex-col justify-between h-full gap-6">
+                    <div className="space-y-3">
+                      <Badge variant="outline" className="text-[9px] font-black uppercase tracking-widest border-primary/20 text-primary bg-primary/5 px-3 py-1">
+                        {category?.name || 'Sem Categoria'}
+                      </Badge>
+                      <h3 className="text-xl font-black leading-none uppercase tracking-tight line-clamp-2 min-h-[2.5rem]">{prod.name}</h3>
+                      <p className="text-3xl font-black text-primary font-headline tracking-tighter">R$ {prod.price.toFixed(2)}</p>
                     </div>
-                    <div className="flex flex-col items-end gap-2">
+                    <div className="flex gap-2 pt-2">
                       <Button 
                         variant={prod.available ? "outline" : "default"} 
-                        size="sm" 
-                        className={cn("h-8 rounded-xl text-[10px] font-bold uppercase px-3", prod.available ? "border-emerald-500 text-emerald-500 hover:bg-emerald-500 hover:text-white" : "bg-destructive text-white")}
+                        className={cn("flex-1 h-12 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all", prod.available ? "border-emerald-500 text-emerald-500 hover:bg-emerald-500 hover:text-white" : "bg-destructive text-white")}
                         onClick={() => toggleProductAvailability(prod)}
                       >
-                        {prod.available ? "Pausar" : "Ativar"}
+                        {prod.available ? "Pausar Vendas" : "Ativar Produto"}
                       </Button>
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
-                        className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                        onClick={() => handleDeleteProduct(prod.id)}
-                      >
-                        <Trash2 className="h-4 w-4" />
+                      <Button variant="ghost" size="icon" className="h-12 w-12 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/5" onClick={() => handleDeleteProduct(prod.id)}>
+                        <Trash2 className="h-5 w-5" />
                       </Button>
                     </div>
                   </CardContent>
@@ -325,16 +269,42 @@ export default function MenuManagementPage() {
               );
             })}
             {products.length === 0 && !productsLoading && (
-              <div className="col-span-full text-center py-20 border-2 border-dashed rounded-3xl bg-muted/5 opacity-40">
-                <Utensils className="h-12 w-12 mx-auto mb-3" />
-                <p className="text-sm font-bold uppercase">Nenhum produto cadastrado</p>
-                <p className="text-xs">Cadastre categorias primeiro para adicionar seus produtos.</p>
+              <div className="col-span-full py-32 text-center border-4 border-dashed rounded-[3rem] bg-muted/5 opacity-40">
+                <Utensils className="h-16 w-16 mx-auto mb-4 text-muted-foreground" />
+                <p className="text-lg font-black uppercase tracking-widest">Nenhum produto cadastrado</p>
+                <p className="text-xs font-bold uppercase mt-2">Clique em "Adicionar Produto" para começar seu cardápio.</p>
               </div>
             )}
-            {productsLoading && <div className="col-span-full flex justify-center py-12"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>}
+            {productsLoading && <div className="col-span-full flex justify-center py-20"><Loader2 className="animate-spin h-10 w-10 text-primary" /></div>}
           </div>
-        </div>
-      </div>
+        </TabsContent>
+
+        <TabsContent value="categories" className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {categories.map(cat => (
+              <Card key={cat.id} className="rounded-[2.5rem] border-none shadow-xl bg-card/60 backdrop-blur-sm group hover:bg-card transition-all">
+                <CardContent className="p-8 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <span className="font-black text-xl uppercase tracking-tighter block">{cat.name}</span>
+                    <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
+                      {products.filter(p => p.categoryId === cat.id).length} itens vinculados
+                    </span>
+                  </div>
+                  <Button variant="ghost" size="icon" className="h-12 w-12 rounded-2xl text-muted-foreground hover:text-destructive hover:bg-destructive/10" onClick={() => handleDeleteCategory(cat.id)}>
+                    <Trash2 className="h-5 w-5" />
+                  </Button>
+                </CardContent>
+              </Card>
+            ))}
+             {categories.length === 0 && !categoriesLoading && (
+              <div className="col-span-full py-32 text-center border-4 border-dashed rounded-[3rem] bg-muted/5 opacity-40">
+                <Tag className="h-16 w-16 mx-auto mb-4 text-muted-foreground" />
+                <p className="text-lg font-black uppercase tracking-widest">Nenhuma categoria ativa</p>
+              </div>
+            )}
+          </div>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
