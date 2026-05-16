@@ -1,4 +1,4 @@
-
+'use server';
 "use client"
 
 import { useState, useEffect, Suspense, useMemo, use } from 'react';
@@ -12,7 +12,6 @@ import {
   Volume2, 
   VolumeX, 
   Volume1,
-  Volume,
   UtensilsCrossed, 
   Printer, 
   History, 
@@ -26,11 +25,11 @@ import {
   Zap,
   Timer,
   ShieldAlert,
-  ChefHatIcon
+  RefreshCw
 } from "lucide-react";
 import { Order, User as AppUser, OrderStatus, OrderItem, Company } from "@/lib/types";
 import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
-import { doc, updateDoc, query, collection, where, addDoc, orderBy, limit, writeBatch } from 'firebase/firestore';
+import { doc, updateDoc, query, collection, where, addDoc } from 'firebase/firestore';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -38,12 +37,17 @@ import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Slider } from "@/components/ui/slider";
 
 const formatTime = (ts: number) => 
   new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+const getElapsedTime = (start: number, end: number) => {
+  const diff = Math.floor((end - start) / 60000);
+  if (diff < 1) return 'Agora';
+  return `${diff} min`;
+};
 
 function ExpiredLicenseView({ companyName }: { companyName: string }) {
   return (
@@ -58,7 +62,7 @@ function ExpiredLicenseView({ companyName }: { companyName: string }) {
       <div className="max-w-md space-y-4">
         <h1 className="text-4xl font-black uppercase font-headline tracking-tighter">Acesso Suspenso</h1>
         <p className="text-lg font-bold text-muted-foreground uppercase tracking-tight">
-          A licença da empresa <span className="text-foreground">{companyName}</span> expirou or atingiu o limite de dias contratados.
+          A licença da empresa <span className="text-foreground">{companyName}</span> expirou ou atingiu o limite de dias contratados.
         </p>
         <div className="p-6 bg-destructive/5 rounded-3xl border-2 border-dashed border-destructive/20">
           <p className="text-xs font-black uppercase text-destructive tracking-widest leading-relaxed">
@@ -444,54 +448,93 @@ function KitchenContent() {
         </div>
       ) : (
         <div className="space-y-8 animate-in fade-in duration-500">
-           <div className="flex items-center gap-3 bg-muted/20 p-6 rounded-[2.5rem] border border-dashed">
-              <History className="h-6 w-6 text-primary" />
-              <h2 className="text-xl font-black uppercase tracking-widest font-headline">Histórico de Hoje</h2>
+           <div className="flex items-center justify-between bg-muted/20 p-8 rounded-[3rem] border-2 border-dashed">
+              <div className="flex items-center gap-4">
+                <div className="h-14 w-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shadow-inner">
+                  <History className="h-7 w-7" />
+                </div>
+                <div>
+                  <h2 className="text-2xl font-black uppercase tracking-widest font-headline">Histórico Recente</h2>
+                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Pedidos finalizados nas últimas 24h</p>
+                </div>
+              </div>
+              <Badge variant="outline" className="h-10 px-6 rounded-xl font-black uppercase text-xs border-primary/20 text-primary bg-primary/5">
+                {finishedOrders.length} Concluídos
+              </Badge>
            </div>
            
-           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
              {finishedOrders.map(order => (
                <Card key={order.id} className={cn(
-                 "rounded-[2.5rem] border-none bg-card/60 hover:bg-card transition-all shadow-sm overflow-hidden",
-                 order.status === 'closed' && "ring-2 ring-emerald-500/20"
+                 "rounded-[3rem] border-none bg-card/60 hover:bg-card transition-all shadow-xl overflow-hidden group",
+                 order.status === 'closed' && "ring-4 ring-emerald-500/20"
                )}>
-                 <CardHeader className="p-6 border-b border-dashed flex flex-row items-center justify-between">
-                   <div className="flex items-center gap-4">
-                      <div className="h-12 w-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center font-black text-xl shadow-inner">#{order.tableNumber}</div>
-                      <div className="flex flex-col">
-                        <span className="text-[11px] font-black uppercase text-muted-foreground">{formatTime(order.updatedAt || order.createdAt)}</span>
-                        <span className="text-[10px] font-black uppercase text-primary/60 tracking-widest">{order.waiterName || 'Sem Atendente'}</span>
+                 <CardHeader className="p-8 border-b border-dashed flex flex-row items-center justify-between bg-muted/5">
+                   <div className="flex items-center gap-5">
+                      <div className="h-16 w-16 rounded-[1.5rem] bg-primary/10 text-primary flex items-center justify-center font-black text-3xl shadow-inner transition-transform group-hover:scale-110">
+                        #{order.tableNumber}
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center gap-2">
+                           <Clock className="h-3 w-3 text-muted-foreground" />
+                           <span className="text-[11px] font-black uppercase text-muted-foreground">{formatTime(order.updatedAt || order.createdAt)}</span>
+                        </div>
+                        <span className="text-[10px] font-black uppercase text-primary/60 tracking-widest truncate max-w-[100px]">{order.waiterName || 'Sem Atendente'}</span>
                       </div>
                    </div>
-                   <div className="flex items-center gap-2">
+                   <div className="flex flex-col items-end gap-2">
+                    <Button 
+                      variant="ghost" 
+                      size="icon" 
+                      className="h-10 w-10 rounded-xl hover:bg-primary/10 text-primary transition-all active:scale-90"
+                      onClick={() => handlePrint(order)}
+                      title="Reimprimir Comanda"
+                    >
+                      <RefreshCw className="h-4 w-4" />
+                    </Button>
                     {order.status === 'closed' ? (
-                      <Badge variant="default" className="text-[8px] font-black uppercase bg-emerald-500 text-white border-none px-2 py-1">
-                        <PackageCheck className="h-2.5 w-2.5 mr-1" /> Pago
+                      <Badge variant="default" className="text-[8px] font-black uppercase bg-emerald-500 text-white border-none px-3 py-1 shadow-lg shadow-emerald-500/20">
+                        <PackageCheck className="h-3 w-3 mr-1" /> Pago
                       </Badge>
                     ) : (
-                      <Badge variant="outline" className="text-[8px] font-black uppercase border-emerald-500/30 text-emerald-500 bg-emerald-500/5 px-2 py-1">
-                        Finalizado
+                      <Badge variant="outline" className="text-[8px] font-black uppercase border-emerald-500/30 text-emerald-500 bg-emerald-500/5 px-3 py-1">
+                        Pronto
                       </Badge>
                     )}
                    </div>
                  </CardHeader>
-                 <CardContent className="p-6">
-                    <ul className="space-y-3">
-                      {order.items.map(item => (
-                        <li key={item.id} className="flex justify-between items-center text-xs font-bold uppercase">
-                          <span className="text-muted-foreground leading-tight flex items-center">
-                            <span className="text-primary font-black mr-2 text-sm">{item.quantity}x</span> {item.productName}
+                 <CardContent className="p-8">
+                    <div className="space-y-4">
+                       <div className="flex items-center justify-between border-b border-dashed pb-2">
+                          <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Conteúdo do Pedido</span>
+                          <span className="text-[9px] font-bold text-emerald-500 uppercase flex items-center gap-1">
+                             <Timer className="h-2 w-2" /> Preparo em {getElapsedTime(order.createdAt, order.updatedAt || order.createdAt)}
                           </span>
-                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0 ml-2" />
-                        </li>
-                      ))}
-                    </ul>
+                       </div>
+                       <ul className="space-y-4">
+                        {order.items.map(item => (
+                          <li key={item.id} className="flex justify-between items-start text-sm font-bold uppercase group/item">
+                            <div className="flex flex-col">
+                               <div className="flex items-center gap-2">
+                                 <span className="text-primary font-black text-lg">{item.quantity}x</span> 
+                                 <span className="text-foreground/80 leading-tight">{item.productName}</span>
+                               </div>
+                               {item.observation && (
+                                 <span className="text-[9px] text-amber-600 italic ml-8 font-black">* {item.observation}</span>
+                               )}
+                            </div>
+                            <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 ml-2 mt-1 opacity-40 group-hover/item:opacity-100 transition-opacity" />
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                  </CardContent>
                </Card>
              ))}
              {finishedOrders.length === 0 && !loadingOrders && (
-               <div className="col-span-full py-32 text-center opacity-30 border-4 border-dashed rounded-[4rem] bg-muted/5">
-                  <p className="text-sm font-black uppercase tracking-[0.3em] italic">Nenhum pedido finalizado hoje.</p>
+               <div className="col-span-full py-40 text-center opacity-30 border-4 border-dashed rounded-[4rem] bg-muted/5">
+                  <UtensilsCrossed className="h-20 w-20 mx-auto mb-6 opacity-20" />
+                  <p className="text-xl font-black uppercase tracking-[0.4em] italic">Nenhum registro no histórico</p>
                </div>
              )}
            </div>
@@ -502,7 +545,7 @@ function KitchenContent() {
         <div id="kitchen-receipt-print" className="kitchen-print-container">
            <div className="print-thermal-wrapper">
               <div className="thermal-header">
-                <p className="thermal-title">COMANDA COZINHA</p>
+                <p className="thermal-title">COMANDA COZINHA (REIMPRESSÃO)</p>
                 <p className="thermal-table-big">#{printingOrder.tableNumber}</p>
                 <div className="thermal-divider-heavy"></div>
               </div>
@@ -510,8 +553,8 @@ function KitchenContent() {
               <div className="thermal-info-grid">
                 <div className="thermal-row-flex"><span>ESTABELECIMENTO:</span> <strong>{company?.name?.toUpperCase() || 'MESA DIRETA'}</strong></div>
                 <div className="thermal-row-flex"><span>ATENDENTE:</span> <strong>{printingOrder.waiterName?.toUpperCase() || '-'}</strong></div>
-                <div className="thermal-row-flex"><span>HORA:</span> <strong>{formatTime(printingOrder.createdAt)}</strong></div>
-                <div className="thermal-row-flex"><span>DATA:</span> <strong>{currentDate}</strong></div>
+                <div className="thermal-row-flex"><span>HORA PEDIDO:</span> <strong>{formatTime(printingOrder.createdAt)}</strong></div>
+                <div className="thermal-row-flex"><span>REIMPRESSO:</span> <strong>{new Date().toLocaleTimeString('pt-BR')}</strong></div>
               </div>
 
               <div className="thermal-divider-dots"></div>
@@ -535,7 +578,7 @@ function KitchenContent() {
               <div className="thermal-footer">
                 <div className="thermal-divider-heavy"></div>
                 <p>MESA DIRETA SMART SYSTEMS</p>
-                <p className="thermal-brand">PRODUCAO GARANTIDA</p>
+                <p className="thermal-brand">HISTÓRICO GERENCIAL</p>
               </div>
            </div>
         </div>
@@ -596,9 +639,9 @@ function KitchenContent() {
           }
 
           .thermal-title {
-            font-size: 10px;
+            font-size: 8px;
             font-weight: 900;
-            letter-spacing: 1mm;
+            letter-spacing: 0.5mm;
           }
 
           .thermal-table-big {
