@@ -29,10 +29,11 @@ import {
   Utensils, 
   Tag, 
   BookOpen, 
-  AlertCircle,
+  Edit2,
   PackageSearch,
   LayoutGrid,
-  Filter
+  Filter,
+  Check
 } from "lucide-react";
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, doc, addDoc, deleteDoc, updateDoc, query, where } from 'firebase/firestore';
@@ -88,6 +89,12 @@ export default function MenuManagementPage() {
   const [isCatDialogOpen, setIsCatDialogOpen] = useState(false);
   const [isProdDialogOpen, setIsProdDialogOpen] = useState(false);
 
+  // Estados para Edição
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [editProdName, setEditProdName] = useState('');
+  const [editProdPrice, setEditProdPrice] = useState('');
+  const [editProdCatId, setEditProdCatId] = useState('');
+
   const handleAddCategory = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!db || !profile?.companyId) return;
@@ -126,6 +133,32 @@ export default function MenuManagementPage() {
       setIsProdDialogOpen(false);
     } catch (e) {
       toast({ variant: "destructive", title: "Erro ao adicionar produto" });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleOpenEdit = (prod: Product) => {
+    setEditingProduct(prod);
+    setEditProdName(prod.name);
+    setEditProdPrice(prod.price.toString().replace('.', ','));
+    setEditProdCatId(prod.categoryId);
+  };
+
+  const handleUpdateProduct = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!db || !editingProduct) return;
+    setIsSubmitting(true);
+    try {
+      await updateDoc(doc(db, 'products', editingProduct.id), {
+        name: editProdName,
+        price: parseFloat(editProdPrice.replace(',', '.')) || 0,
+        categoryId: editProdCatId,
+      });
+      toast({ title: "Produto atualizado!" });
+      setEditingProduct(null);
+    } catch (e) {
+      toast({ variant: "destructive", title: "Erro ao atualizar produto" });
     } finally {
       setIsSubmitting(false);
     }
@@ -294,6 +327,9 @@ export default function MenuManagementPage() {
                       >
                         {prod.available ? "Pausar Vendas" : "Ativar Produto"}
                       </Button>
+                      <Button variant="ghost" size="icon" className="h-12 w-12 rounded-xl text-muted-foreground hover:bg-muted" onClick={() => handleOpenEdit(prod)}>
+                        <Edit2 className="h-4 w-4" />
+                      </Button>
                       <Button variant="ghost" size="icon" className="h-12 w-12 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/5" onClick={() => handleDeleteProduct(prod.id)}>
                         <Trash2 className="h-5 w-5" />
                       </Button>
@@ -339,6 +375,47 @@ export default function MenuManagementPage() {
           </div>
         </TabsContent>
       </Tabs>
+
+      {/* Dialog de Edição de Produto */}
+      <Dialog open={!!editingProduct} onOpenChange={(open) => !open && setEditingProduct(null)}>
+        <DialogContent className="rounded-[2.5rem] p-8 border-none shadow-2xl sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-2xl font-black uppercase font-headline">Editar Produto</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleUpdateProduct} className="space-y-5 py-4">
+            <div className="space-y-2">
+              <Label className="text-[10px] font-black uppercase ml-1">Nome Comercial</Label>
+              <Input value={editProdName} onChange={e => setEditProdName(e.target.value)} required className="h-14 rounded-2xl bg-muted/30 border-none shadow-inner font-bold" />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase ml-1">Preço (R$)</Label>
+                <Input value={editProdPrice} onChange={e => setEditProdPrice(e.target.value)} required className="h-14 rounded-2xl bg-muted/30 border-none shadow-inner font-black text-lg" />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase ml-1">Categoria</Label>
+                <Select value={editProdCatId} onValueChange={setEditProdCatId} required>
+                  <SelectTrigger className="h-14 rounded-2xl bg-muted/30 border-none shadow-inner font-bold text-xs uppercase">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-2xl border-none shadow-2xl">
+                    {categories.map(cat => (
+                      <SelectItem key={cat.id} value={cat.id} className="text-xs font-bold uppercase">{cat.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3 mt-4">
+              <Button type="button" variant="ghost" className="h-16 rounded-2xl font-black uppercase tracking-widest" onClick={() => setEditingProduct(null)}>Cancelar</Button>
+              <Button type="submit" className="h-16 rounded-2xl font-black uppercase tracking-widest shadow-xl shadow-primary/20" disabled={isSubmitting}>
+                {isSubmitting ? <Loader2 className="animate-spin h-5 w-5" /> : <Check className="h-5 w-5 mr-2" />}
+                Atualizar
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
       
       <style jsx global>{`
         .scrollbar-none::-webkit-scrollbar { display: none; }
