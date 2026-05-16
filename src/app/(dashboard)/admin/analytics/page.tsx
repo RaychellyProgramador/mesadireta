@@ -1,4 +1,3 @@
-
 "use client"
 
 import { useState, useEffect, use, useMemo } from 'react';
@@ -61,7 +60,6 @@ const TOP_ESTABLISHMENTS = [
 ];
 
 export default function AnalyticsPage(props: { params: Promise<any>, searchParams: Promise<any> }) {
-  // Unwrapping params for Next.js 15 compatibility
   use(props.params);
   use(props.searchParams);
   
@@ -87,7 +85,6 @@ export default function AnalyticsPage(props: { params: Promise<any>, searchParam
       const element = document.querySelector('.printable-report') as HTMLElement;
       if (!element) return;
 
-      // Ocultar controles durante o processo
       const controls = element.querySelectorAll('.print\\:hidden');
       controls.forEach(c => (c as HTMLElement).style.display = 'none');
 
@@ -99,7 +96,6 @@ export default function AnalyticsPage(props: { params: Promise<any>, searchParam
         windowWidth: 1200
       });
 
-      // Restaurar controles
       controls.forEach(c => (c as HTMLElement).style.display = '');
 
       const imgData = canvas.toDataURL('image/png');

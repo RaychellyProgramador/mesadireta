@@ -1,4 +1,3 @@
-
 "use client"
 
 import { useState, useMemo } from 'react';
@@ -22,6 +21,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { 
   Plus, 
   Trash2, 
@@ -33,7 +42,8 @@ import {
   PackageSearch,
   LayoutGrid,
   Filter,
-  Check
+  Check,
+  AlertTriangle
 } from "lucide-react";
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, doc, addDoc, deleteDoc, updateDoc, query, where } from 'firebase/firestore';
@@ -94,6 +104,10 @@ export default function MenuManagementPage() {
   const [editProdName, setEditProdName] = useState('');
   const [editProdPrice, setEditProdPrice] = useState('');
   const [editProdCatId, setEditProdCatId] = useState('');
+
+  // Estado para Exclusão
+  const [productToDelete, setProductToDelete] = useState<Product | null>(null);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
   const handleAddCategory = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -164,21 +178,31 @@ export default function MenuManagementPage() {
     }
   };
 
+  const handleDeleteClick = (prod: Product) => {
+    setProductToDelete(prod);
+    setIsDeleteDialogOpen(true);
+  };
+
+  const confirmDeleteProduct = async () => {
+    if (!db || !productToDelete) return;
+    setIsSubmitting(true);
+    try {
+      await deleteDoc(doc(db, 'products', productToDelete.id));
+      toast({ title: "Produto excluído com sucesso." });
+      setProductToDelete(null);
+      setIsDeleteDialogOpen(false);
+    } catch (e) {
+      toast({ variant: "destructive", title: "Erro ao excluir o produto" });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const handleDeleteCategory = async (id: string) => {
     if (!db || !confirm("Deseja excluir esta categoria?")) return;
     try {
       await deleteDoc(doc(db, 'categories', id));
       toast({ title: "Categoria excluída." });
-    } catch (e) {
-      toast({ variant: "destructive", title: "Erro ao excluir" });
-    }
-  };
-
-  const handleDeleteProduct = async (id: string) => {
-    if (!db || !confirm("Deseja excluir este produto?")) return;
-    try {
-      await deleteDoc(doc(db, 'products', id));
-      toast({ title: "Produto excluído." });
     } catch (e) {
       toast({ variant: "destructive", title: "Erro ao excluir" });
     }
@@ -330,7 +354,7 @@ export default function MenuManagementPage() {
                       <Button variant="ghost" size="icon" className="h-12 w-12 rounded-xl text-muted-foreground hover:bg-muted" onClick={() => handleOpenEdit(prod)}>
                         <Edit2 className="h-4 w-4" />
                       </Button>
-                      <Button variant="ghost" size="icon" className="h-12 w-12 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/5" onClick={() => handleDeleteProduct(prod.id)}>
+                      <Button variant="ghost" size="icon" className="h-12 w-12 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/5" onClick={() => handleDeleteClick(prod)}>
                         <Trash2 className="h-5 w-5" />
                       </Button>
                     </div>
@@ -416,6 +440,33 @@ export default function MenuManagementPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* AlertDialog de Confirmação de Exclusão */}
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent className="rounded-[2.5rem] p-8 border-none shadow-2xl">
+          <AlertDialogHeader className="flex flex-col items-center text-center gap-4">
+             <div className="h-20 w-20 rounded-3xl bg-destructive/10 text-destructive flex items-center justify-center animate-pulse">
+                <AlertTriangle className="h-10 w-10" />
+             </div>
+             <div>
+                <AlertDialogTitle className="text-2xl font-black uppercase font-headline tracking-tighter">Remover Produto?</AlertDialogTitle>
+                <AlertDialogDescription className="text-sm font-medium text-muted-foreground uppercase tracking-tight mt-2">
+                  Deseja realmente excluir <span className="text-foreground font-black">{productToDelete?.name}</span> do seu cardápio? Esta ação é irreversível.
+                </AlertDialogDescription>
+             </div>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="grid grid-cols-2 gap-4 mt-6">
+            <AlertDialogCancel className="h-14 rounded-2xl border-2 font-black uppercase text-[10px] tracking-widest mt-0">Cancelar</AlertDialogCancel>
+            <AlertDialogAction 
+              className="h-14 rounded-2xl bg-destructive hover:bg-destructive/90 text-white font-black uppercase text-[10px] tracking-widest shadow-xl shadow-destructive/20"
+              onClick={confirmDeleteProduct}
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? <Loader2 className="animate-spin h-4 w-4" /> : "Sim, Excluir"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       
       <style jsx global>{`
         .scrollbar-none::-webkit-scrollbar { display: none; }
