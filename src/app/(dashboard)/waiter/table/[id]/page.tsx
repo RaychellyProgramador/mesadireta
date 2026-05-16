@@ -76,7 +76,6 @@ export default function TablePage(props: {
   const [showBillingConfirm, setShowBillingConfirm] = useState(false);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [itemToCancel, setItemToCancel] = useState<OrderItem | null>(null);
-  const [concurrencyError, setConcurrencyError] = useState(false);
 
   useEffect(() => {
     if (table?.status !== 'available') {
@@ -120,15 +119,6 @@ export default function TablePage(props: {
     setIsSubmitting(true);
 
     try {
-      const currentTableSnap = await getDoc(doc(db, 'tables', table.id));
-      const tableData = currentTableSnap.data() as Table;
-
-      if (!currentOrder && tableData.status !== 'available') {
-        setConcurrencyError(true);
-        setIsSubmitting(false);
-        return;
-      }
-
       const now = Date.now();
       const batch = writeBatch(db);
 
@@ -168,7 +158,7 @@ export default function TablePage(props: {
           tableNumber: table.number,
           tableId: table.id,
           orderId: currentOrder.id,
-          message: `📦 Mesa ${table.number}: +${newItems.length} itens adicionados ao pedido.`,
+          message: `📦 Mesa ${table.number}: +${newItems.length} itens adicionados.`,
           read: false,
           createdAt: now,
         });
@@ -209,7 +199,7 @@ export default function TablePage(props: {
           tableNumber: table.number,
           tableId: table.id,
           orderId: newOrderRef.id,
-          message: `✨ Mesa ${table.number} ativada por ${profile.name.split(' ')[0]}.`,
+          message: `✨ Mesa ${table.number} iniciada por ${profile.name.split(' ')[0]}.`,
           read: false,
           createdAt: now,
         });
@@ -219,9 +209,9 @@ export default function TablePage(props: {
 
       setCart([]);
       setShowCart(false);
-      toast({ title: 'Pedido enviado!', description: 'A mesa agora consta como OCUPADA no mapa.' });
+      toast({ title: 'Pedido enviado!', description: 'Itens enviados para a produção.' });
     } catch (e) {
-      console.error("Erro ao salvar pedido:", e);
+      console.error(e);
       toast({ variant: 'destructive', title: 'Erro ao enviar pedido' });
     } finally {
       setIsSubmitting(false);
@@ -248,11 +238,11 @@ export default function TablePage(props: {
         tableNumber: table.number,
         tableId: table.id,
         orderId: currentOrder.id,
-        message: `💰 Mesa ${table.number} solicitou a conta no salão.`,
+        message: `💰 Mesa ${table.number} solicitou a conta.`,
         read: false,
         createdAt: now,
       });
-      toast({ title: 'Pedido de conta enviado!', description: 'O caixa foi notificado.' });
+      toast({ title: 'Pedido de conta enviado!' });
       router.push('/waiter');
     } catch (e) {
       toast({ variant: "destructive", title: "Erro ao solicitar conta" });
@@ -262,69 +252,12 @@ export default function TablePage(props: {
     }
   };
 
-  const handleCancelOrder = async () => {
-    if (!db || !table || !profile) return;
-    setIsSubmitting(true);
-    try {
-      const now = Date.now();
-      const batch = writeBatch(db);
-
-      if (table.currentOrderId) {
-        batch.update(doc(db, 'orders', table.currentOrderId), {
-          status: 'cancelled',
-          updatedAt: now
-        });
-      }
-
-      batch.update(doc(db, 'tables', table.id), {
-        status: 'available',
-        currentOrderId: null,
-        waiterId: null,
-        waiterName: null,
-        clientName: null,
-        guestsCount: 0,
-        lastUpdated: now
-      });
-
-      await batch.commit();
-      toast({ title: 'Atendimento cancelado', description: 'A mesa foi liberada com sucesso.' });
-      router.push('/waiter');
-    } catch (e) {
-      toast({ variant: "destructive", title: "Erro ao cancelar atendimento" });
-    } finally {
-      setIsSubmitting(false);
-      setShowCancelConfirm(false);
-    }
-  };
-
-  const handleCancelItem = async () => {
-    if (!db || !currentOrder || !itemToCancel || isBilling) return;
-    setIsSubmitting(true);
-    try {
-      const updatedItems = currentOrder.items.filter(i => i.id !== itemToCancel.id);
-      const updatedTotal = updatedItems.reduce((acc, i) => acc + i.price * i.quantity, 0);
-
-      await updateDoc(doc(db, 'orders', currentOrder.id), {
-        items: updatedItems,
-        total: updatedTotal,
-        updatedAt: Date.now()
-      });
-
-      toast({ title: 'Item cancelado', description: `${itemToCancel.productName} removido do pedido.` });
-    } catch (e) {
-      toast({ variant: "destructive", title: "Erro ao cancelar item" });
-    } finally {
-      setIsSubmitting(false);
-      setItemToCancel(null);
-    }
-  };
-
   if (tableLoading || !table) return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin text-primary" /></div>;
 
   const isBilling = table.status === 'billing';
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] overflow-hidden bg-background pb-20 md:pb-0">
+    <div className="flex flex-col h-[calc(100vh-4rem)] overflow-hidden bg-background">
       <div className="flex items-center justify-between px-4 py-4 border-b bg-card/40 backdrop-blur-xl sticky top-0 z-30 shadow-md">
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="icon" className="h-12 w-12 rounded-2xl bg-muted/30 hover:bg-muted" onClick={() => router.back()}>
@@ -353,17 +286,6 @@ export default function TablePage(props: {
         </div>
         
         <div className="flex items-center gap-2">
-          {table.status !== 'available' && !isBilling && (
-            <Button 
-              variant="outline"
-              size="icon"
-              className="h-12 w-12 rounded-2xl text-destructive border-destructive/20 bg-destructive/5 hover:bg-destructive hover:text-white transition-all"
-              onClick={() => setShowCancelConfirm(true)}
-              title="Cancelar Atendimento"
-            >
-              <Trash2 className="h-5 w-5" />
-            </Button>
-          )}
           {table.status === 'occupied' && currentOrder && (
             <Button 
               variant="outline"
@@ -429,7 +351,7 @@ export default function TablePage(props: {
               <Button 
                 variant="ghost" 
                 size="icon" 
-                className="h-11 w-11 rounded-xl bg-muted/50 hover:bg-destructive hover:text-white transition-colors" 
+                className="h-11 w-11 rounded-xl bg-muted/50" 
                 onClick={() => setGuestsCount(Math.max(1, guestsCount - 1))}
                 disabled={table.status !== 'available'}
               >
@@ -441,7 +363,7 @@ export default function TablePage(props: {
               <Button 
                 variant="ghost" 
                 size="icon" 
-                className="h-11 w-11 rounded-xl bg-muted/50 hover:bg-emerald-500 hover:text-white transition-colors" 
+                className="h-11 w-11 rounded-xl bg-muted/50" 
                 onClick={() => setGuestsCount(guestsCount + 1)}
                 disabled={table.status !== 'available'}
               >
@@ -449,43 +371,6 @@ export default function TablePage(props: {
               </Button>
             </div>
           </div>
-
-          {currentOrder && currentOrder.items.length > 0 && (
-            <div className="md:col-span-12 space-y-3 pt-4 border-t border-dashed border-muted-foreground/20">
-              <div className="flex items-center justify-between px-1">
-                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-[0.3em] flex items-center gap-2">
-                  <Utensils className="h-4 w-4" /> Itens Já Lançados
-                </Label>
-                <Badge className="bg-primary/10 text-primary border-none font-black text-xs px-3 py-1">{fmt(currentOrder.total)}</Badge>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {currentOrder.items.map(item => (
-                  <Badge 
-                    key={item.id} 
-                    variant="secondary" 
-                    className="group text-[10px] font-black gap-3 py-3 px-5 bg-card border-2 border-transparent hover:border-primary/20 transition-all rounded-2xl shadow-sm"
-                  >
-                    <div className={cn(
-                      "h-3 w-3 rounded-full shadow-inner",
-                      item.status === 'ready' ? 'bg-emerald-500' : 
-                      item.status === 'preparing' ? 'bg-amber-500 animate-pulse' : 'bg-muted-foreground opacity-40'
-                    )} />
-                    <span className="max-w-[200px] truncate uppercase tracking-tight text-foreground/80">
-                      <span className="text-primary font-black text-xs mr-2">{item.quantity}x</span> {item.productName}
-                    </span>
-                    {!isBilling && (
-                      <button 
-                        onClick={() => setItemToCancel(item)}
-                        className="ml-2 text-muted-foreground hover:text-destructive transition-all"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
-                    )}
-                  </Badge>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
 
         <div className="sticky top-0 bg-background/95 backdrop-blur-xl z-20 px-6 py-6 space-y-5 border-b shadow-sm">
@@ -527,7 +412,7 @@ export default function TablePage(props: {
                   key={product.id} 
                   className={cn(
                     "rounded-[2.5rem] cursor-pointer transition-all duration-300 active:scale-95 group relative overflow-hidden border-none shadow-xl h-full flex flex-col",
-                    qty > 0 ? 'bg-primary/10 ring-4 ring-primary ring-offset-4 ring-offset-background' : 'bg-card hover:bg-muted/10',
+                    qty > 0 ? 'bg-primary/10 ring-4 ring-primary' : 'bg-card hover:bg-muted/10',
                     isBilling && "opacity-50 grayscale pointer-events-none"
                   )} 
                   onClick={() => addToCart(product)}
@@ -574,16 +459,6 @@ export default function TablePage(props: {
                 </Card>
               );
             })}
-            
-            {filteredProducts.length === 0 && !productsLoading && (
-              <div className="col-span-full py-32 flex flex-col items-center justify-center text-center opacity-30 gap-8 border-4 border-dashed rounded-[4rem] bg-muted/5">
-                 <Package className="h-24 w-24 text-muted-foreground" />
-                 <div className="space-y-2">
-                   <p className="text-3xl font-black uppercase font-headline tracking-tighter">Ops! Nada por aqui</p>
-                   <p className="text-xs font-black uppercase tracking-[0.4em]">Selecione outra categoria</p>
-                 </div>
-              </div>
-            )}
           </div>
         </div>
       </div>
@@ -624,7 +499,7 @@ export default function TablePage(props: {
                   <div className="relative group">
                     <Textarea
                       placeholder="Alguma observação? (ex: mal passado, sem gelo...)"
-                      className="min-h-[90px] resize-none rounded-2xl text-xs font-bold py-4 px-6 bg-muted/20 border-none shadow-inner placeholder:font-medium italic focus-visible:ring-primary/30"
+                      className="min-h-[90px] resize-none rounded-2xl text-xs font-bold py-4 px-6 bg-muted/20 border-none shadow-inner focus-visible:ring-primary/30"
                       value={item.observation}
                       onChange={e => setCart(prev => prev.map(i => i.product.id === item.product.id ? { ...i, observation: e.target.value } : i))}
                     />
@@ -645,7 +520,7 @@ export default function TablePage(props: {
                 variant="ghost" 
                 className="h-14 rounded-2xl text-destructive hover:bg-destructive/10 font-black uppercase text-[10px] tracking-widest gap-2 px-6"
                 onClick={() => {
-                   if(confirm('Limpar todos os itens do carrinho?')) setCart([]);
+                   if(confirm('Limpar todos os itens?')) setCart([]);
                 }}
               >
                 <Eraser className="h-5 w-5" /> Limpar Tudo
@@ -653,7 +528,7 @@ export default function TablePage(props: {
             </div>
             
             <Button 
-              className="w-full h-24 rounded-[2.5rem] font-black text-xl uppercase tracking-[0.3em] gap-5 shadow-2xl shadow-primary/40 transition-all hover:scale-[1.02] active:scale-95 bg-primary hover:bg-primary/90" 
+              className="w-full h-24 rounded-[2.5rem] font-black text-xl uppercase tracking-[0.3em] gap-5 shadow-2xl shadow-primary/40 transition-all hover:scale-[1.02] bg-primary hover:bg-primary/90" 
               onClick={handleSubmitOrder} 
               disabled={isSubmitting}
             >
@@ -661,9 +536,28 @@ export default function TablePage(props: {
                 <>
                   <span className="h-7 w-7"><Send className="h-full w-full" /></span> 
                   <span>{currentOrder ? 'ADICIONAR AO PEDIDO' : 'CONFIRMAR E ENVIAR'}</span>
-                  <span className="h-7 w-7 opacity-30"><ChevronRight className="h-full w-full" /></span>
                 </>
               )}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showBillingConfirm} onOpenChange={setShowBillingConfirm}>
+        <DialogContent className="rounded-[2.5rem] p-10">
+          <DialogHeader className="text-center space-y-4">
+             <div className="mx-auto h-20 w-20 rounded-3xl bg-amber-500/10 flex items-center justify-center text-amber-500 animate-pulse">
+                <Receipt className="h-10 w-10" />
+             </div>
+             <DialogTitle className="text-2xl font-black uppercase font-headline">Solicitar Fechamento?</DialogTitle>
+             <DialogDescription className="text-sm font-medium text-muted-foreground uppercase tracking-tight">
+               Ao confirmar, o caixa será notificado e a mesa entrará em modo de faturamento.
+             </DialogDescription>
+          </DialogHeader>
+          <div className="flex gap-4 mt-6">
+            <Button variant="outline" className="flex-1 h-14 rounded-2xl font-black uppercase text-[10px]" onClick={() => setShowBillingConfirm(false)}>Voltar</Button>
+            <Button className="flex-1 h-14 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-black uppercase text-[10px] shadow-xl shadow-amber-500/20" onClick={handleRequestBilling} disabled={isSubmitting}>
+              {isSubmitting ? <Loader2 className="animate-spin h-4 w-4" /> : "Sim, Pedir Conta"}
             </Button>
           </div>
         </DialogContent>

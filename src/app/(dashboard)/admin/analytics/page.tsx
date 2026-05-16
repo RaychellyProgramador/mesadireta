@@ -56,11 +56,11 @@ export default function AnalyticsPage(props: { params: Promise<any>, searchParam
       description: "Aguarde enquanto preparamos o documento para download.",
     });
     
-    // Simula processamento e abre janela de impressão (PDF)
+    // Pequeno delay para garantir que o toast seja exibido antes de abrir o print dialog
     setTimeout(() => {
       window.print();
       setIsGenerating(false);
-    }, 1000);
+    }, 500);
   };
 
   return (
@@ -68,7 +68,7 @@ export default function AnalyticsPage(props: { params: Promise<any>, searchParam
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-6 print:pb-2 print:border-b-2 print:border-black">
         <div>
           <h1 className="text-2xl font-bold md:text-3xl text-primary uppercase font-headline">Relatórios do Sistema</h1>
-          <p className="text-sm text-muted-foreground mt-1 uppercase tracking-widest font-medium">Visão geral de crescimento e movimentação financeira global.</p>
+          <p className="text-sm text-muted-foreground mt-1 uppercase tracking-widest font-medium">Visão geral de crescimento e faturamento global.</p>
         </div>
         <div className="flex gap-3 print:hidden">
            <Button 
@@ -199,9 +199,9 @@ export default function AnalyticsPage(props: { params: Promise<any>, searchParam
         @media print {
           @page { margin: 15mm; size: A4; }
           body { background-color: white !important; color: black !important; }
-          nav, aside, header .print\:hidden, button { display: none !important; }
-          main { margin: 0 !important; padding: 0 !important; }
-          .recharts-responsive-container { width: 100% !important; height: 300px !important; }
+          nav, aside, header .print\:hidden, button, [data-sidebar="trigger"], header { display: none !important; }
+          main { margin: 0 !important; padding: 0 !important; width: 100% !important; max-width: 100% !important; }
+          .recharts-responsive-container { width: 100% !important; height: 350px !important; }
           * { box-shadow: none !important; backdrop-filter: none !important; }
         }
       `}</style>
