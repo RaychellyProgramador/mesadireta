@@ -74,8 +74,6 @@ export default function TablePage(props: {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showCart, setShowCart] = useState(false);
   const [showBillingConfirm, setShowBillingConfirm] = useState(false);
-  const [showCancelConfirm, setShowCancelConfirm] = useState(false);
-  const [itemToCancel, setItemToCancel] = useState<OrderItem | null>(null);
 
   useEffect(() => {
     if (table?.status !== 'available') {
