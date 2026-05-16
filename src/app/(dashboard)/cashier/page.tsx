@@ -1,4 +1,3 @@
-
 "use client"
 
 import { useState, useMemo, useEffect } from 'react';
@@ -43,7 +42,8 @@ import {
   Sparkles,
   Eraser,
   MapPin,
-  Phone
+  Phone,
+  Download
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Order, User, Company, Notification, Product, Category, OrderItem, Table } from '@/lib/types';
@@ -193,6 +193,69 @@ export default function CashierPage() {
     setReceiptData(null);
     setModalStep('methods');
     setTempCart([]);
+  };
+
+  const handleDownloadReceipt = async (order: Order) => {
+    const html2canvas = (await import('html2canvas')).default;
+    const { jsPDF } = await import('jspdf');
+
+    toast({ title: "Processando PDF", description: "Gerando comprovante de venda..." });
+
+    // Create a hidden container for the receipt
+    const container = document.createElement('div');
+    container.style.width = '72mm';
+    container.style.position = 'fixed';
+    container.style.left = '-1000px';
+    container.style.top = '0';
+    container.style.background = 'white';
+    container.style.color = 'black';
+    container.style.padding = '4mm';
+    container.style.fontFamily = 'monospace';
+    
+    const itemsHtml = order.items.map(i => `
+      <div style="display:flex; justify-content:space-between; margin-bottom:1mm; font-size:10px;">
+        <span>${i.quantity}x ${i.productName.toUpperCase()}</span>
+        <span>${fmt(i.price * i.quantity)}</span>
+      </div>
+    `).join('');
+
+    container.innerHTML = `
+      <div style="text-align:center; margin-bottom:4mm;">
+        <h2 style="margin:0; font-size:14px;">${company?.name?.toUpperCase() || 'MESA DIRETA'}</h2>
+        <p style="margin:2mm 0; font-size:10px; border:1px solid black; display:inline-block; padding:1px 4px;">COMPROVANTE</p>
+        <p style="margin:0; font-size:8px;">${new Date(order.closedAt || Date.now()).toLocaleString('pt-BR')}</p>
+      </div>
+      <div style="border-top:1px dotted black; margin:2mm 0;"></div>
+      <div style="font-size:10px; margin-bottom:2mm;">
+        <div>MESA: #${order.tableNumber}</div>
+        <div>CLIENTE: ${order.clientName?.toUpperCase() || 'CONSUMIDOR'}</div>
+        <div>PAGAMENTO: ${order.paymentMethod?.toUpperCase()}</div>
+      </div>
+      <div style="border-top:1px dotted black; margin:2mm 0;"></div>
+      ${itemsHtml}
+      <div style="border-top:1px solid black; margin:2mm 0;"></div>
+      <div style="display:flex; justify-content:space-between; font-weight:bold; font-size:12px;">
+        <span>TOTAL PAGO:</span>
+        <span>${fmt(order.total)}</span>
+      </div>
+      <div style="text-align:center; margin-top:6mm; font-size:8px;">
+        OBRIGADO PELA PREFERENCIA!<br>MESA DIRETA v2.5
+      </div>
+    `;
+
+    document.body.appendChild(container);
+    try {
+      const canvas = await html2canvas(container, { scale: 2 });
+      const imgData = canvas.toDataURL('image/png');
+      const pdf = new jsPDF('p', 'mm', [72, (canvas.height * 72) / canvas.width]);
+      pdf.addImage(imgData, 'PNG', 0, 0, 72, (canvas.height * 72) / canvas.width);
+      pdf.save(`Recibo_Mesa_${order.tableNumber}_${order.id.slice(0, 6)}.pdf`);
+      toast({ title: "Download Concluído!" });
+    } catch (e) {
+      toast({ variant: "destructive", title: "Erro na geração", description: "Não foi possível criar o arquivo PDF." });
+    } finally {
+      document.body.removeChild(container);
+    }
   };
 
   const addToTempCart = (p: Product) => {
@@ -505,14 +568,25 @@ export default function CashierPage() {
                     <span className="text-[9px] font-bold uppercase text-muted-foreground tracking-widest">Valor Pago</span>
                     <span className="text-lg font-black tracking-tighter">{fmt(order.total)}</span>
                   </div>
-                  <Badge variant="outline" className={cn(
-                    "text-[9px] font-black uppercase px-2 py-0.5",
-                    order.paymentMethod === 'pix' ? "border-emerald-500/50 text-emerald-500 bg-emerald-500/5" :
-                    order.paymentMethod === 'card' ? "border-blue-500/50 text-blue-500 bg-blue-500/5" :
-                    "border-amber-500/50 text-amber-500 bg-amber-500/5"
-                  )}>
-                    {order.paymentMethod === 'pix' ? 'PIX' : order.paymentMethod === 'card' ? 'CARD' : 'CASH'}
-                  </Badge>
+                  <div className="flex items-center gap-2">
+                    <Button 
+                      variant="ghost" 
+                      size="icon" 
+                      className="h-8 w-8 rounded-lg hover:bg-primary/10 text-primary transition-all active:scale-90"
+                      onClick={() => handleDownloadReceipt(order)}
+                      title="Baixar Comprovante PDF"
+                    >
+                      <Download className="h-4 w-4" />
+                    </Button>
+                    <Badge variant="outline" className={cn(
+                      "text-[9px] font-black uppercase px-2 py-0.5",
+                      order.paymentMethod === 'pix' ? "border-emerald-500/50 text-emerald-500 bg-emerald-500/5" :
+                      order.paymentMethod === 'card' ? "border-blue-500/50 text-blue-500 bg-blue-500/5" :
+                      "border-amber-500/50 text-amber-500 bg-amber-500/5"
+                    )}>
+                      {order.paymentMethod === 'pix' ? 'PIX' : order.paymentMethod === 'card' ? 'CARD' : 'CASH'}
+                    </Badge>
+                  </div>
                 </div>
               </CardContent>
             </Card>
