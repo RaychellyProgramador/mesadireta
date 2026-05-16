@@ -1,3 +1,4 @@
+
 "use client"
 
 import { useState, useMemo, useEffect, use } from 'react';
@@ -411,6 +412,11 @@ function MasterAdminDashboard({ profile, searchParamsData }: { profile: User, se
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [nowStr, setNowStr] = useState('');
+
+  useEffect(() => {
+    setNowStr(new Date().toLocaleString('pt-BR'));
+  }, []);
   
   const activeTab = searchParamsData?.tab || 'companies';
 
@@ -938,7 +944,7 @@ function MasterAdminDashboard({ profile, searchParamsData }: { profile: User, se
             </div>
 
             <div className="pt-8 border-t-4 border-black flex flex-col items-center gap-6">
-              <p className="text-[9px] font-black uppercase text-center italic">EMITIDO EM {new Date().toLocaleString('pt-BR')}</p>
+              <p className="text-[9px] font-black uppercase text-center italic">EMITIDO EM {nowStr}</p>
               
               <div className="grid grid-cols-2 gap-3 w-full print:hidden">
                 <Button variant="outline" className="h-14 rounded-2xl gap-2 font-black uppercase text-[10px] tracking-widest border-2" onClick={() => setCertCompany(null)}>

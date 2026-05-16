@@ -1,3 +1,4 @@
+
 "use client"
 
 import { useState, useEffect, Suspense, useMemo, use } from 'react';
@@ -95,6 +96,12 @@ function WaiterContent() {
   const [showTipsDialog, setShowTipsDialog] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'available' | 'occupied' | 'billing' | 'cleaning'>('all');
+  const [nowTs, setNowTs] = useState(Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowTs(Date.now()), 10000);
+    return () => clearInterval(timer);
+  }, []);
 
   const userDocRef = useMemo(() => {
     if (!db || !user) return null;
@@ -270,7 +277,7 @@ function WaiterContent() {
           <div className="flex items-center gap-3">
             <Badge className="bg-primary/10 text-primary border-primary/20 hover:bg-primary/20 font-black text-[10px] uppercase tracking-[0.1em]">Shift Online</Badge>
             <span className="text-[10px] font-black uppercase text-muted-foreground tracking-widest flex items-center gap-1">
-              <Clock className="h-3 w-3" /> {formatTime(Date.now())}
+              <Clock className="h-3 w-3" /> {formatTime(nowTs)}
             </span>
           </div>
           <h1 className="text-3xl font-black md:text-5xl text-primary uppercase font-headline leading-none tracking-tighter">

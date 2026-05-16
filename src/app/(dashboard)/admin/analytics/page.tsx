@@ -1,6 +1,7 @@
+
 "use client"
 
-import { useState } from 'react';
+import { useState, useEffect, use } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { 
@@ -34,9 +35,19 @@ const PLAN_DISTRIBUTION = [
   { name: 'Diário', value: 25, color: 'hsl(var(--accent))' },
 ];
 
-export default function AnalyticsPage() {
+export default function AnalyticsPage(props: { params: Promise<any>, searchParams: Promise<any> }) {
+  // Desembrulhando parâmetros para compatibilidade com Next.js 15
+  use(props.params);
+  use(props.searchParams);
+  
   const { toast } = useToast();
   const [isGenerating, setIsGenerating] = useState(false);
+  const [currentDate, setCurrentDate] = useState("");
+
+  // Fix para erro de hidratação: define a data apenas no lado do cliente
+  useEffect(() => {
+    setCurrentDate(new Date().toLocaleString('pt-BR'));
+  }, []);
 
   const handlePrint = () => {
     window.print();
@@ -188,7 +199,7 @@ export default function AnalyticsPage() {
 
       <div className="hidden print:block text-center mt-10 opacity-50">
         <p className="text-[10px] font-black uppercase tracking-[0.4em]">MesaDireta Smart Intelligence — Relatório Gerencial v2.5</p>
-        <p className="text-[8px] font-bold uppercase mt-1">Gerado em: {new Date().toLocaleString('pt-BR')}</p>
+        {currentDate && <p className="text-[8px] font-bold uppercase mt-1">Gerado em: {currentDate}</p>}
       </div>
 
       <style jsx global>{`
