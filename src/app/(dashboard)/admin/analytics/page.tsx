@@ -144,7 +144,6 @@ export default function AnalyticsPage(props: { params: Promise<any>, searchParam
         </div>
       </header>
 
-      {/* KPI Section */}
       <div className="grid grid-cols-2 gap-4 md:gap-6 lg:grid-cols-4">
         <Card className="rounded-[2.5rem] border-none shadow-xl bg-primary text-primary-foreground overflow-hidden relative group">
           <div className="absolute top-0 right-0 -mt-4 -mr-4 h-24 w-24 bg-white/10 rounded-full blur-2xl group-hover:scale-150 transition-all duration-700" />
@@ -196,7 +195,6 @@ export default function AnalyticsPage(props: { params: Promise<any>, searchParam
         </Card>
       </div>
 
-      {/* Main Charts */}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
         <Card className="lg:col-span-8 rounded-[3rem] border-none shadow-xl bg-card/40 backdrop-blur-md overflow-hidden">
           <CardHeader className="p-8 border-b border-dashed">
@@ -266,7 +264,6 @@ export default function AnalyticsPage(props: { params: Promise<any>, searchParam
         </Card>
       </div>
 
-      {/* Ranking Section */}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 mt-8">
         <Card className="lg:col-span-7 rounded-[3rem] border-none shadow-xl bg-card/40 backdrop-blur-md overflow-hidden">
            <CardHeader className="p-8 bg-muted/10 border-b border-dashed">

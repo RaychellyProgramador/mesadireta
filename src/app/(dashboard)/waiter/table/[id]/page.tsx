@@ -31,7 +31,7 @@ export default function TablePage(props: {
   searchParams: Promise<any> 
 }) {
   const resolvedParams = use(props.params);
-  const resolvedSearchParams = use(props.searchParams);
+  use(props.searchParams);
   const tableNumber = Number(resolvedParams.id);
   const router = useRouter();
   const { user } = useUser();

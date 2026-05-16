@@ -1,4 +1,3 @@
-'use server';
 "use client"
 
 import { useState, useEffect, Suspense, useMemo, use } from 'react';
@@ -83,7 +82,6 @@ function ExpiredLicenseView({ companyName }: { companyName: string }) {
 }
 
 function KitchenContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const { user, loading: loadingAuth } = useUser();
   const auth = useAuth();
