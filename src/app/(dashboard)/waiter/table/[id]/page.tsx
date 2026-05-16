@@ -409,7 +409,7 @@ export default function TablePage(props: {
                 <Card 
                   key={product.id} 
                   className={cn(
-                    "rounded-[2.5rem] cursor-pointer transition-all duration-300 active:scale-95 group relative overflow-hidden border-none shadow-xl h-full flex flex-col",
+                    "rounded-[2.5rem] cursor-pointer transition-all duration-300 active:scale-90 group relative overflow-hidden border-none shadow-xl h-full flex flex-col",
                     qty > 0 ? 'bg-primary/10 ring-4 ring-primary' : 'bg-card hover:bg-muted/10',
                     isBilling && "opacity-50 grayscale pointer-events-none"
                   )} 
@@ -460,6 +460,11 @@ export default function TablePage(props: {
           </div>
         </div>
       </div>
+
+      <style jsx global>{`
+        .scrollbar-none::-webkit-scrollbar { display: none; }
+        .scrollbar-none { -ms-overflow-style: none; scrollbar-width: none; }
+      `}</style>
 
       <Dialog open={showCart} onOpenChange={setShowCart}>
         <DialogContent className="sm:max-w-2xl rounded-[3rem] p-0 overflow-hidden border-none shadow-2xl bg-background flex flex-col h-[90vh]">
@@ -560,11 +565,6 @@ export default function TablePage(props: {
           </div>
         </DialogContent>
       </Dialog>
-
-      <style jsx global>{`
-        .scrollbar-none::-webkit-scrollbar { display: none; }
-        .scrollbar-none { -ms-overflow-style: none; scrollbar-width: none; }
-      `}</style>
     </div>
   );
 }

@@ -61,7 +61,7 @@ const TOP_ESTABLISHMENTS = [
 ];
 
 export default function AnalyticsPage(props: { params: Promise<any>, searchParams: Promise<any> }) {
-  // Unwrapping params for Next.js 15
+  // Unwrapping params for Next.js 15 compatibility
   use(props.params);
   use(props.searchParams);
   

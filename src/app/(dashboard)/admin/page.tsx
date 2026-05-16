@@ -38,7 +38,8 @@ import {
   Timer,
   Eraser,
   RefreshCw,
-  AlertTriangle
+  AlertTriangle,
+  QrCode
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
@@ -264,11 +265,17 @@ function PlanManagementView({ profile }: { profile: User }) {
   
   const [monthlyPrice, setMonthlyPrice] = useState('199,90');
   const [dailyPrice, setDailyPrice] = useState('9,90');
+  const [pixKey, setPixKey] = useState('');
+  const [pixQrCode, setPixQrCode] = useState('');
 
   useEffect(() => {
-    if (config?.plans?.basic) {
-      setMonthlyPrice(config.plans.basic.monthly.toString().replace('.', ','));
-      setDailyPrice(config.plans.basic.daily.toString().replace('.', ','));
+    if (config) {
+      if (config.plans?.basic) {
+        setMonthlyPrice(config.plans.basic.monthly.toString().replace('.', ','));
+        setDailyPrice(config.plans.basic.daily.toString().replace('.', ','));
+      }
+      setPixKey(config.pixKey || '');
+      setPixQrCode(config.pixQrCode || '');
     }
   }, [config]);
 
@@ -282,17 +289,19 @@ function PlanManagementView({ profile }: { profile: User }) {
             monthly: parseFloat(monthlyPrice.replace(',', '.')),
             daily: parseFloat(dailyPrice.replace(',', '.'))
           }
-        }
+        },
+        pixKey,
+        pixQrCode
       }, { merge: true });
       toast({ 
         title: "Planos Atualizados!", 
-        description: "Os novos valores de licença foram salvos com sucesso." 
+        description: "Os valores e dados de pagamento foram salvos com sucesso." 
       });
     } catch (e) {
       toast({ 
         variant: "destructive", 
         title: "Erro ao salvar", 
-        description: "Não foi possível atualizar os valores dos planos." 
+        description: "Não foi possível atualizar as configurações de plano." 
       });
     } finally {
       setIsSaving(false);
@@ -302,106 +311,79 @@ function PlanManagementView({ profile }: { profile: User }) {
   if (loading) return (
     <div className="py-20 flex flex-col items-center justify-center gap-4">
       <Loader2 className="animate-spin text-primary h-12 w-12" />
-      <p className="text-xs font-black uppercase tracking-widest text-muted-foreground animate-pulse">Carregando Configurações...</p>
+      <p className="text-sm font-black uppercase tracking-widest text-muted-foreground animate-pulse">Carregando Configurações...</p>
     </div>
   );
 
   return (
-    <div className="max-w-4xl mx-auto space-y-10 animate-in fade-in slide-in-from-bottom-4 duration-700">
+    <div className="max-w-5xl mx-auto space-y-10 animate-in fade-in slide-in-from-bottom-4 duration-700">
       <header className="flex flex-col items-center text-center gap-4">
         <div className="h-20 w-20 rounded-[2rem] bg-primary/10 flex items-center justify-center text-primary shadow-inner rotate-3">
           <Wallet2 className="h-10 w-10 -rotate-3" />
         </div>
         <div>
-          <h2 className="text-4xl font-black uppercase font-headline tracking-tighter">Gestão de Precificação</h2>
-          <p className="text-xs font-bold uppercase tracking-[0.3em] text-muted-foreground mt-1">Configuração central de custos e faturamento</p>
+          <h2 className="text-4xl font-black uppercase font-headline tracking-tighter">Gestão de Planos & Pagamento</h2>
+          <p className="text-xs font-bold uppercase tracking-[0.3em] text-muted-foreground mt-1">Configuração de precificação e dados de recebimento PIX</p>
         </div>
       </header>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-        <Card className="rounded-[3rem] border-none shadow-2xl bg-card/40 backdrop-blur-xl overflow-hidden group hover:bg-card transition-all duration-500">
-           <CardHeader className="p-10 pb-6 border-b border-dashed">
-             <div className="flex justify-between items-start">
-                <div>
-                  <CardTitle className="text-2xl font-black uppercase font-headline leading-none">Plano Basic</CardTitle>
-                  <CardDescription className="text-[10px] font-black uppercase tracking-widest text-primary mt-2">CICLO MENSAL</CardDescription>
-                </div>
-                <Badge className="bg-primary/20 text-primary border-none font-black text-[10px]">PADRÃO</Badge>
-             </div>
+        <Card className="rounded-[3rem] border-none shadow-2xl bg-card/40 backdrop-blur-xl overflow-hidden">
+           <CardHeader className="p-8 pb-6 border-b border-dashed">
+             <CardTitle className="text-2xl font-black uppercase font-headline leading-none flex items-center gap-3">
+               <Receipt className="h-6 w-6 text-primary" /> Valores de Licença
+             </CardTitle>
            </CardHeader>
-           <CardContent className="p-10 space-y-6">
-              <div className="space-y-3">
-                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Valor da Mensalidade</Label>
-                <div className="relative">
-                  <span className="absolute left-6 top-1/2 -translate-y-1/2 font-black text-2xl text-muted-foreground opacity-30">R$</span>
-                  <Input 
-                    placeholder="0,00" 
-                    className="h-20 rounded-3xl bg-background border-none shadow-inner font-black text-4xl pl-16 focus-visible:ring-primary/20 transition-all" 
-                    value={monthlyPrice} 
-                    onChange={e => setMonthlyPrice(e.target.value)}
-                  />
+           <CardContent className="p-8 space-y-6">
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Plano Mensal (Basic)</Label>
+                  <div className="relative">
+                    <span className="absolute left-6 top-1/2 -translate-y-1/2 font-black text-xl text-muted-foreground opacity-30">R$</span>
+                    <Input className="h-16 rounded-2xl bg-background border-none shadow-inner font-black text-2xl pl-16" value={monthlyPrice} onChange={e => setMonthlyPrice(e.target.value)} />
+                  </div>
                 </div>
-                <div className="p-4 bg-muted/30 rounded-2xl border border-dashed">
-                  <p className="text-[10px] font-bold text-muted-foreground uppercase leading-relaxed">
-                    Cobrança recorrente a cada 30 dias. Ideal para estabelecimentos com fluxo constante de clientes.
-                  </p>
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Plano Diário (Flex)</Label>
+                  <div className="relative">
+                    <span className="absolute left-6 top-1/2 -translate-y-1/2 font-black text-xl text-muted-foreground opacity-30">R$</span>
+                    <Input className="h-16 rounded-2xl bg-background border-none shadow-inner font-black text-2xl pl-16" value={dailyPrice} onChange={e => setDailyPrice(e.target.value)} />
+                  </div>
                 </div>
               </div>
            </CardContent>
         </Card>
 
-        <Card className="rounded-[3rem] border-none shadow-2xl bg-card/40 backdrop-blur-xl overflow-hidden group hover:bg-card transition-all duration-500">
-           <CardHeader className="p-10 pb-6 border-b border-dashed">
-             <div className="flex justify-between items-start">
-                <div>
-                  <CardTitle className="text-2xl font-black uppercase font-headline leading-none">Diária Variável</CardTitle>
-                  <CardDescription className="text-[10px] font-black uppercase tracking-widest text-accent mt-2">SISTEMA PRÉ-PAGO</CardDescription>
-                </div>
-                <Badge className="bg-accent/20 text-accent border-none font-black text-[10px]">FLEX</Badge>
-             </div>
+        <Card className="rounded-[3rem] border-none shadow-2xl bg-card/40 backdrop-blur-xl overflow-hidden">
+           <CardHeader className="p-8 pb-6 border-b border-dashed">
+             <CardTitle className="text-2xl font-black uppercase font-headline leading-none flex items-center gap-3">
+               <QrCode className="h-6 w-6 text-primary" /> Recebimento PIX
+             </CardTitle>
            </CardHeader>
-           <CardContent className="p-10 space-y-6">
-              <div className="space-y-3">
-                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Valor por Dia de Uso</Label>
-                <div className="relative">
-                  <span className="absolute left-6 top-1/2 -translate-y-1/2 font-black text-2xl text-muted-foreground opacity-30">R$</span>
-                  <Input 
-                    placeholder="0,00" 
-                    className="h-20 rounded-3xl bg-background border-none shadow-inner font-black text-4xl pl-16 focus-visible:ring-primary/20 transition-all" 
-                    value={dailyPrice} 
-                    onChange={e => setDailyPrice(e.target.value)}
-                  />
+           <CardContent className="p-8 space-y-6">
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Sua Chave PIX (Para as empresas pagarem)</Label>
+                  <Input placeholder="E-mail, CNPJ ou Celular" className="h-14 rounded-2xl bg-background border-none shadow-inner font-bold" value={pixKey} onChange={e => setPixKey(e.target.value)} />
                 </div>
-                <div className="p-4 bg-muted/30 rounded-2xl border border-dashed">
-                  <p className="text-[10px] font-bold text-muted-foreground uppercase leading-relaxed">
-                    Custo calculado por 24h de licença ativa. Bloqueia Garçom e Cozinha automaticamente após expirar.
-                  </p>
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">URL da Imagem do QR Code</Label>
+                  <Input placeholder="https://link-da-imagem.com/qrcode.png" className="h-14 rounded-2xl bg-background border-none shadow-inner font-bold" value={pixQrCode} onChange={e => setPixQrCode(e.target.value)} />
                 </div>
+                <p className="text-[10px] font-bold text-muted-foreground uppercase leading-relaxed italic">Estes dados serão exibidos na tela "Meu Plano" de todos os administradores de estabelecimentos.</p>
               </div>
            </CardContent>
         </Card>
       </div>
 
-      <div className="flex flex-col gap-6">
-        <Button 
-          className="w-full h-24 rounded-[2.5rem] font-black uppercase text-lg tracking-[0.2em] shadow-2xl shadow-primary/20 gap-4 transition-all hover:scale-[1.01] active:scale-95 bg-primary hover:bg-primary/90" 
-          onClick={handleSave} 
-          disabled={isSaving}
-        >
-          {isSaving ? <Loader2 className="animate-spin h-8 w-8" /> : <Save className="h-8 w-8" />}
-          Salvar Alterações de Mercado
-        </Button>
-
-        <div className="p-8 bg-amber-500/5 rounded-[2.5rem] border-2 border-dashed border-amber-500/20 flex items-start gap-6">
-           <ShieldAlert className="h-8 w-8 text-amber-500 shrink-0 mt-1" />
-           <div className="space-y-2">
-              <p className="text-sm font-black uppercase tracking-tight text-amber-700">Atenção às Regras de Bloqueio</p>
-              <p className="text-[11px] font-bold text-amber-600/80 uppercase leading-relaxed">
-                As alterações de preço não afetam licenças já pagas, apenas novas renovações. O bloqueio operacional (Cozinha/Garçom) é ativado no momento exato em que o timestamp de expiração da empresa é menor que a hora atual do servidor.
-              </p>
-           </div>
-        </div>
-      </div>
+      <Button 
+        className="w-full h-20 rounded-[2rem] font-black uppercase text-lg tracking-[0.2em] shadow-2xl shadow-primary/20 gap-4 transition-all hover:scale-[1.01] active:scale-95 bg-primary hover:bg-primary/90" 
+        onClick={handleSave} 
+        disabled={isSaving}
+      >
+        {isSaving ? <Loader2 className="animate-spin h-6 w-6" /> : <Save className="h-6 w-6" />}
+        Salvar Configurações de Mercado
+      </Button>
     </div>
   );
 }

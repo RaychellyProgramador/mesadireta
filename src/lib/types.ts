@@ -75,6 +75,8 @@ export interface SystemConfig {
   backupEnabled: boolean;
   backupEmail: string;
   termsOfUse: string;
+  pixKey?: string;
+  pixQrCode?: string;
   plans: {
     basic: PlanPricing;
   };
