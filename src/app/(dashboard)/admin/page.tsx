@@ -37,7 +37,8 @@ import {
   ShieldAlert,
   Timer,
   Eraser,
-  RefreshCw
+  RefreshCw,
+  AlertTriangle
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
@@ -64,6 +65,16 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -406,6 +417,8 @@ function MasterAdminDashboard({ profile, searchParamsData }: { profile: User, se
 
   const [certCompany, setCertCompany] = useState<Company | null>(null);
   const [editingCompany, setEditingCompany] = useState<Company | null>(null);
+  const [companyToDelete, setCompanyToDelete] = useState<Company | null>(null);
+  const [isConfirmDeleteOpen, setIsConfirmDeleteOpen] = useState(false);
 
   const [newCompanyName, setNewCompanyName] = useState('');
   const [newCompanyEmail, setNewCompanyEmail] = useState('');
@@ -543,7 +556,6 @@ function MasterAdminDashboard({ profile, searchParamsData }: { profile: User, se
       const daysToAdd = parseInt(editDays) || 0;
       const currentExpiry = editingCompany.expiresAt || Date.now();
       
-      // Se a licença já expirou, começamos do agora, senão somamos ao que resta
       const baseTime = currentExpiry > Date.now() ? currentExpiry : Date.now();
       const newExpiry = baseTime + (daysToAdd * 24 * 60 * 60 * 1000);
 
@@ -569,7 +581,7 @@ function MasterAdminDashboard({ profile, searchParamsData }: { profile: User, se
     setEditEmail(company.email || '');
     setEditCode(company.accessCode || '');
     setEditCycle(company.billingCycle);
-    setEditDays('30'); // Sugestão padrão de renovação
+    setEditDays('30');
   };
 
   const toggleCompanyStatus = async (company: Company) => {
@@ -584,15 +596,23 @@ function MasterAdminDashboard({ profile, searchParamsData }: { profile: User, se
     }
   };
 
-  const deleteCompany = async (company: Company) => {
-    if (!db) return;
-    if (!confirm(`Deseja realmente EXCLUIR a empresa ${company.name}? Esta ação é irreversível e impedirá o acesso de todos os funcionários vinculados.`)) return;
-    
+  const handleDeleteRequest = (company: Company) => {
+    setCompanyToDelete(company);
+    setIsConfirmDeleteOpen(true);
+  };
+
+  const confirmDelete = async () => {
+    if (!db || !companyToDelete) return;
+    setIsSubmitting(true);
     try {
-      await deleteDoc(doc(db, 'companies', company.id));
+      await deleteDoc(doc(db, 'companies', companyToDelete.id));
       toast({ title: "Empresa Excluída", description: "O registro foi removido com sucesso." });
+      setIsConfirmDeleteOpen(false);
+      setCompanyToDelete(null);
     } catch (e) {
       toast({ variant: "destructive", title: "Erro ao excluir", description: "Ocorreu um problema ao tentar remover o registro." });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -842,7 +862,7 @@ function MasterAdminDashboard({ profile, searchParamsData }: { profile: User, se
                             variant="ghost" 
                             size="icon" 
                             className="h-10 w-10 rounded-xl hover:bg-destructive/10 text-destructive/40 hover:text-destructive transition-all active:scale-90"
-                            onClick={() => deleteCompany(company)}
+                            onClick={() => handleDeleteRequest(company)}
                             title="Excluir Empresa"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -1021,6 +1041,32 @@ function MasterAdminDashboard({ profile, searchParamsData }: { profile: User, se
           </form>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={isConfirmDeleteOpen} onOpenChange={setIsConfirmDeleteOpen}>
+        <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl p-8">
+          <AlertDialogHeader className="flex flex-col items-center text-center gap-4">
+            <div className="h-20 w-20 rounded-3xl bg-destructive/10 text-destructive flex items-center justify-center animate-pulse">
+              <AlertTriangle className="h-10 w-10" />
+            </div>
+            <div>
+              <AlertDialogTitle className="text-2xl font-black uppercase font-headline tracking-tighter">Confirmar Exclusão</AlertDialogTitle>
+              <AlertDialogDescription className="text-sm font-medium text-muted-foreground uppercase tracking-tight mt-2">
+                Deseja realmente remover <span className="text-foreground font-black">{companyToDelete?.name}</span>? Esta ação é irreversível e impedirá o acesso de todos os colaboradores vinculados.
+              </AlertDialogDescription>
+            </div>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="grid grid-cols-2 gap-4 mt-6">
+            <AlertDialogCancel className="h-14 rounded-2xl border-2 font-black uppercase text-[10px] tracking-widest mt-0">Cancelar</AlertDialogCancel>
+            <AlertDialogAction 
+              className="h-14 rounded-2xl bg-destructive hover:bg-destructive/90 text-white font-black uppercase text-[10px] tracking-widest shadow-xl shadow-destructive/20"
+              onClick={confirmDelete}
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? <Loader2 className="animate-spin h-4 w-4" /> : "Sim, Excluir"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <style jsx global>{`
         @media print {
