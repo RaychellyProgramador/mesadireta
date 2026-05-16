@@ -16,7 +16,7 @@ import { Loader2, Save, LayoutGrid, Trash2, Percent, Eraser, ShieldAlert, Sparkl
 import { cn } from "@/lib/utils";
 
 export default function CompanySettingsPage() {
-  const { user } = userUser();
+  const { user } = useUser();
   const db = useFirestore();
   const { toast } = useToast();
   const [isSaving, setIsSaving] = useState(false);
