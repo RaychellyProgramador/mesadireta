@@ -180,7 +180,7 @@ export default function MyPlanPage() {
                       <div className="space-y-1">
                          <p className="text-base font-black uppercase tracking-tight">Precisa de Ajuda ou Upgrade?</p>
                          <p className="text-[11px] font-bold text-muted-foreground uppercase leading-relaxed max-w-sm">
-                           Para renovar, alterar o ciclo de cobrança ou aumentar o limite de mesas, entre em contato com nosso time de sucesso.
+                           Para renovar, alterar o ciclo de cobrança ou aumentar o limite de mesas, entre em contato com nosso team de sucesso.
                          </p>
                       </div>
                    </div>

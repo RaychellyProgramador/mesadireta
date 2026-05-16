@@ -202,6 +202,7 @@ export default function CompanySettingsPage() {
   };
 
   if (companyLoading) return <div className="flex h-screen items-center justify-center"><Loader2 className="animate-spin text-primary" /></div>;
+  if (!company) return null;
 
   return (
     <div className="p-4 md:p-6 lg:p-8 space-y-8 max-w-7xl mx-auto">
@@ -521,7 +522,7 @@ export default function CompanySettingsPage() {
       </Tabs>
 
       <div className="flex justify-center opacity-30 pt-10 pb-6 border-t border-dashed">
-         <p className="text-[9px] font-black uppercase tracking-[0.5em] italic">MesaDireta Global Settings v2.5 — Estabelecimento: {company.id}</p>
+         <p className="text-[9px] font-black uppercase tracking-[0.5em] italic">MesaDireta Global Settings v2.5 — Estabelecimento: {company?.id}</p>
       </div>
     </div>
   );
