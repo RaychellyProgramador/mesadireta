@@ -27,7 +27,7 @@ import {
   ShieldAlert,
   ChefHatIcon
 } from "lucide-react";
-import { Order, User as AppUser, OrderStatus, OrderItem, Company } from "@/get/types";
+import { Order, User as AppUser, OrderStatus, OrderItem, Company } from "@/lib/types";
 import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { doc, updateDoc, query, collection, where, addDoc, orderBy, limit, writeBatch } from 'firebase/firestore';
 import { signInWithEmailAndPassword } from 'firebase/auth';
@@ -57,7 +57,7 @@ function ExpiredLicenseView({ companyName }: { companyName: string }) {
       <div className="max-w-md space-y-4">
         <h1 className="text-4xl font-black uppercase font-headline tracking-tighter">Acesso Suspenso</h1>
         <p className="text-lg font-bold text-muted-foreground uppercase tracking-tight">
-          A licença da empresa <span className="text-foreground">{companyName}</span> expirou ou atingiu o limite de dias contratados.
+          A licença da empresa <span className="text-foreground">{companyName}</span> expirou or atingiu o limite de dias contratados.
         </p>
         <div className="p-6 bg-destructive/5 rounded-3xl border-2 border-dashed border-destructive/20">
           <p className="text-xs font-black uppercase text-destructive tracking-widest leading-relaxed">

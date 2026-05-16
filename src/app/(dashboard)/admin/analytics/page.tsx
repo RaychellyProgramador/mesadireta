@@ -1,5 +1,6 @@
 "use client"
 
+import { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { 
@@ -16,7 +17,8 @@ import {
   PieChart,
   Pie
 } from 'recharts';
-import { TrendingUp, Users, Building2, Wallet, ArrowUpRight, ArrowDownRight, Printer, FileText, Download } from "lucide-react";
+import { TrendingUp, Users, Building2, Wallet, ArrowUpRight, ArrowDownRight, Printer, FileText, Download, Loader2 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 
 const REVENUE_DATA = [
   { month: 'Jan', revenue: 4500 },
@@ -33,8 +35,25 @@ const PLAN_DISTRIBUTION = [
 ];
 
 export default function AnalyticsPage() {
+  const { toast } = useToast();
+  const [isGenerating, setIsGenerating] = useState(false);
+
   const handlePrint = () => {
     window.print();
+  };
+
+  const handleGeneratePDF = () => {
+    setIsGenerating(true);
+    toast({
+      title: "Gerando Relatório",
+      description: "Aguarde enquanto preparamos o documento para download.",
+    });
+    
+    // Simula processamento e abre janela de impressão (PDF)
+    setTimeout(() => {
+      window.print();
+      setIsGenerating(false);
+    }, 1000);
   };
 
   return (
@@ -48,8 +67,13 @@ export default function AnalyticsPage() {
            <Button variant="outline" className="h-12 rounded-xl gap-2 font-bold uppercase text-[10px] tracking-widest" onClick={handlePrint}>
               <Printer className="h-4 w-4" /> Imprimir
            </Button>
-           <Button className="h-12 rounded-xl gap-2 font-black uppercase text-[10px] tracking-widest shadow-xl shadow-primary/20" onClick={handlePrint}>
-              <FileText className="h-4 w-4" /> Gerar Relatório PDF
+           <Button 
+            className="h-12 rounded-xl gap-2 font-black uppercase text-[10px] tracking-widest shadow-xl shadow-primary/20" 
+            onClick={handleGeneratePDF}
+            disabled={isGenerating}
+           >
+              {isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
+              Gerar Relatório PDF
            </Button>
         </div>
       </header>
