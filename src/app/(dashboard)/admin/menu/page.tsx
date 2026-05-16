@@ -31,7 +31,8 @@ import {
   BookOpen, 
   AlertCircle,
   PackageSearch,
-  LayoutGrid
+  LayoutGrid,
+  Filter
 } from "lucide-react";
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, doc, addDoc, deleteDoc, updateDoc, query, where } from 'firebase/firestore';
@@ -44,6 +45,7 @@ export default function MenuManagementPage() {
   const db = useFirestore();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [filterCatId, setFilterCatId] = useState<string | 'all'>('all');
 
   // Perfil do Admin
   const adminDocRef = useMemo(() => db && user ? doc(db, 'users', user.uid) : null, [db, user?.uid]);
@@ -72,6 +74,11 @@ export default function MenuManagementPage() {
     if (!productsRaw) return [];
     return [...productsRaw].sort((a, b) => a.name.localeCompare(b.name));
   }, [productsRaw]);
+
+  const filteredProducts = useMemo(() => {
+    if (filterCatId === 'all') return products;
+    return products.filter(p => p.categoryId === filterCatId);
+  }, [products, filterCatId]);
 
   // Estados para formulários
   const [newCatName, setNewCatName] = useState('');
@@ -238,9 +245,36 @@ export default function MenuManagementPage() {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="products" className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <TabsContent value="products" className="animate-in fade-in slide-in-from-bottom-4 duration-500 space-y-6">
+          <div className="flex items-center gap-3 overflow-x-auto pb-4 scrollbar-none">
+             <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0">
+                <Filter className="h-4 w-4" />
+             </div>
+             <button
+               onClick={() => setFilterCatId('all')}
+               className={cn(
+                 "px-6 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all whitespace-nowrap border-2",
+                 filterCatId === 'all' ? "bg-primary text-white border-primary shadow-lg shadow-primary/20" : "bg-card border-transparent text-muted-foreground hover:bg-muted"
+               )}
+             >
+               Todos os Itens
+             </button>
+             {categories.map(cat => (
+               <button
+                 key={cat.id}
+                 onClick={() => setFilterCatId(cat.id)}
+                 className={cn(
+                   "px-6 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all whitespace-nowrap border-2",
+                   filterCatId === cat.id ? "bg-primary text-white border-primary shadow-lg shadow-primary/20" : "bg-card border-transparent text-muted-foreground hover:bg-muted"
+                 )}
+               >
+                 {cat.name}
+               </button>
+             ))}
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {products.map(prod => {
+            {filteredProducts.map(prod => {
               const category = categories.find(c => c.id === prod.categoryId);
               return (
                 <Card key={prod.id} className={cn("rounded-[2.5rem] border-none shadow-xl overflow-hidden transition-all hover:scale-[1.02] group", !prod.available && "opacity-60 grayscale")}>
@@ -268,11 +302,11 @@ export default function MenuManagementPage() {
                 </Card>
               );
             })}
-            {products.length === 0 && !productsLoading && (
+            {filteredProducts.length === 0 && !productsLoading && (
               <div className="col-span-full py-32 text-center border-4 border-dashed rounded-[3rem] bg-muted/5 opacity-40">
                 <Utensils className="h-16 w-16 mx-auto mb-4 text-muted-foreground" />
-                <p className="text-lg font-black uppercase tracking-widest">Nenhum produto cadastrado</p>
-                <p className="text-xs font-bold uppercase mt-2">Clique em "Adicionar Produto" para começar seu cardápio.</p>
+                <p className="text-lg font-black uppercase tracking-widest">Nenhum produto encontrado</p>
+                <p className="text-xs font-bold uppercase mt-2">Selecione outra categoria ou adicione um novo produto.</p>
               </div>
             )}
             {productsLoading && <div className="col-span-full flex justify-center py-20"><Loader2 className="animate-spin h-10 w-10 text-primary" /></div>}
@@ -305,6 +339,11 @@ export default function MenuManagementPage() {
           </div>
         </TabsContent>
       </Tabs>
+      
+      <style jsx global>{`
+        .scrollbar-none::-webkit-scrollbar { display: none; }
+        .scrollbar-none { -ms-overflow-style: none; scrollbar-width: none; }
+      `}</style>
     </div>
   );
 }
