@@ -18,7 +18,7 @@ import {
   PieChart,
   Pie
 } from 'recharts';
-import { TrendingUp, Users, Building2, Wallet, ArrowUpRight, ArrowDownRight, Printer, FileText, Download, Loader2 } from "lucide-react";
+import { TrendingUp, Users, Building2, Wallet, ArrowUpRight, ArrowDownRight, FileText, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 const REVENUE_DATA = [
@@ -49,10 +49,6 @@ export default function AnalyticsPage(props: { params: Promise<any>, searchParam
     setCurrentDate(new Date().toLocaleString('pt-BR'));
   }, []);
 
-  const handlePrint = () => {
-    window.print();
-  };
-
   const handleGeneratePDF = () => {
     setIsGenerating(true);
     toast({
@@ -75,9 +71,6 @@ export default function AnalyticsPage(props: { params: Promise<any>, searchParam
           <p className="text-sm text-muted-foreground mt-1 uppercase tracking-widest font-medium">Visão geral de crescimento e movimentação financeira global.</p>
         </div>
         <div className="flex gap-3 print:hidden">
-           <Button variant="outline" className="h-12 rounded-xl gap-2 font-bold uppercase text-[10px] tracking-widest" onClick={handlePrint}>
-              <Printer className="h-4 w-4" /> Imprimir
-           </Button>
            <Button 
             className="h-12 rounded-xl gap-2 font-black uppercase text-[10px] tracking-widest shadow-xl shadow-primary/20" 
             onClick={handleGeneratePDF}

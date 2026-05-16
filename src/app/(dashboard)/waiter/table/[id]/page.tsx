@@ -659,9 +659,9 @@ export default function TablePage(props: {
             >
               {isSubmitting ? <Loader2 className="animate-spin h-8 w-8" /> : (
                 <>
-                  <Send className="h-7 w-7" /> 
+                  <span className="h-7 w-7"><Send className="h-full w-full" /></span> 
                   <span>{currentOrder ? 'ADICIONAR AO PEDIDO' : 'CONFIRMAR E ENVIAR'}</span>
-                  <ChevronRight className="h-7 w-7 opacity-30" />
+                  <span className="h-7 w-7 opacity-30"><ChevronRight className="h-full w-full" /></span>
                 </>
               )}
             </Button>
