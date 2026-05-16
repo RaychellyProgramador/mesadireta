@@ -60,7 +60,7 @@ const TOP_ESTABLISHMENTS = [
 ];
 
 export default function AnalyticsPage(props: { params: Promise<any>, searchParams: Promise<any> }) {
-  // Desembrulha os parâmetros conforme exigido pelo Next.js 15
+  // Unwrapping params for Next.js 15
   use(props.params);
   use(props.searchParams);
   
@@ -69,7 +69,7 @@ export default function AnalyticsPage(props: { params: Promise<any>, searchParam
   const [currentDate, setCurrentDate] = useState("");
 
   useEffect(() => {
-    // Definimos a data apenas no cliente para evitar erro de hidratação
+    // Avoid hydration mismatch by setting date on client mount
     setCurrentDate(new Date().toLocaleString('pt-BR'));
   }, []);
 
@@ -81,26 +81,23 @@ export default function AnalyticsPage(props: { params: Promise<any>, searchParam
     });
     
     try {
-      // Importações dinâmicas para evitar inchaço do bundle inicial e erro no lado do servidor
       const html2canvas = (await import('html2canvas')).default;
       const { jsPDF } = await import('jspdf');
       
       const element = document.querySelector('.printable-report') as HTMLElement;
       if (!element) return;
 
-      // Esconde elementos temporários
       const controls = element.querySelectorAll('.print\\:hidden');
       controls.forEach(c => (c as HTMLElement).style.display = 'none');
 
       const canvas = await html2canvas(element, {
-        scale: 2, // Alta qualidade
+        scale: 2, 
         useCORS: true,
         backgroundColor: '#ffffff',
         logging: false,
         windowWidth: 1200
       });
 
-      // Restaura elementos
       controls.forEach(c => (c as HTMLElement).style.display = '');
 
       const imgData = canvas.toDataURL('image/png');

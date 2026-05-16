@@ -16,7 +16,7 @@ import { Loader2, Save, LayoutGrid, Trash2, Percent, Eraser, ShieldAlert, Sparkl
 import { cn } from "@/lib/utils";
 
 export default function CompanySettingsPage() {
-  const { user } = useUser();
+  const { user } = userUser();
   const db = useFirestore();
   const { toast } = useToast();
   const [isSaving, setIsSaving] = useState(false);
@@ -522,7 +522,7 @@ export default function CompanySettingsPage() {
       </Tabs>
 
       <div className="flex justify-center opacity-30 pt-10 pb-6 border-t border-dashed">
-         <p className="text-[9px] font-black uppercase tracking-[0.5em] italic">MesaDireta Global Settings v2.5 — Estabelecimento: {company?.id}</p>
+         <p className="text-[9px] font-black uppercase tracking-[0.5em] italic">MesaDireta Global Settings v2.5 — Estabelecimento: {company?.id || '...'}</p>
       </div>
     </div>
   );
