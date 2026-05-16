@@ -1,4 +1,3 @@
-
 "use client"
 
 import { useState, useMemo, useEffect, use } from 'react';
@@ -886,7 +885,6 @@ function MasterAdminDashboard({ profile, searchParamsData }: { profile: User, se
         </CardContent>
       </Card>
 
-      {/* Comprovante Térmico de Licença */}
       <Dialog open={!!certCompany} onOpenChange={() => setCertCompany(null)}>
         <DialogContent className="sm:max-w-2xl rounded-[2.5rem] p-0 border-none shadow-2xl overflow-hidden bg-white text-black">
           <DialogHeader className="sr-only">

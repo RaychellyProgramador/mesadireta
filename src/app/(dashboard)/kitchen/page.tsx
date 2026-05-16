@@ -1,4 +1,3 @@
-
 "use client"
 
 import { useState, useEffect, Suspense, useMemo, use } from 'react';
@@ -28,7 +27,7 @@ import {
   ShieldAlert,
   ChefHatIcon
 } from "lucide-react";
-import { Order, User as AppUser, OrderStatus, OrderItem, Company } from "@/lib/types";
+import { Order, User as AppUser, OrderStatus, OrderItem, Company } from "@/get/types";
 import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { doc, updateDoc, query, collection, where, addDoc, orderBy, limit, writeBatch } from 'firebase/firestore';
 import { signInWithEmailAndPassword } from 'firebase/auth';

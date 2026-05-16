@@ -1,6 +1,7 @@
 "use client"
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { 
   BarChart, 
   Bar, 
@@ -15,7 +16,7 @@ import {
   PieChart,
   Pie
 } from 'recharts';
-import { TrendingUp, Users, Building2, Wallet, ArrowUpRight, ArrowDownRight } from "lucide-react";
+import { TrendingUp, Users, Building2, Wallet, ArrowUpRight, ArrowDownRight, Printer, FileText, Download } from "lucide-react";
 
 const REVENUE_DATA = [
   { month: 'Jan', revenue: 4500 },
@@ -32,101 +33,150 @@ const PLAN_DISTRIBUTION = [
 ];
 
 export default function AnalyticsPage() {
+  const handlePrint = () => {
+    window.print();
+  };
+
   return (
-    <div className="p-4 md:p-6 lg:p-8">
-      <header className="mb-6 md:mb-8">
-        <h1 className="text-2xl font-bold md:text-3xl text-primary">Relatórios do Sistema</h1>
-        <p className="text-sm text-muted-foreground mt-1">Visão geral de crescimento e movimentação financeira.</p>
+    <div className="p-4 md:p-6 lg:p-8 space-y-8 max-w-7xl mx-auto">
+      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-6 print:pb-2 print:border-b-2 print:border-black">
+        <div>
+          <h1 className="text-2xl font-bold md:text-3xl text-primary uppercase font-headline">Relatórios do Sistema</h1>
+          <p className="text-sm text-muted-foreground mt-1 uppercase tracking-widest font-medium">Visão geral de crescimento e movimentação financeira global.</p>
+        </div>
+        <div className="flex gap-3 print:hidden">
+           <Button variant="outline" className="h-12 rounded-xl gap-2 font-bold uppercase text-[10px] tracking-widest" onClick={handlePrint}>
+              <Printer className="h-4 w-4" /> Imprimir
+           </Button>
+           <Button className="h-12 rounded-xl gap-2 font-black uppercase text-[10px] tracking-widest shadow-xl shadow-primary/20" onClick={handlePrint}>
+              <FileText className="h-4 w-4" /> Gerar Relatório PDF
+           </Button>
+        </div>
       </header>
 
       <div className="grid grid-cols-2 gap-3 md:gap-6 lg:grid-cols-4">
-        <Card className="rounded-2xl border-primary/20 bg-primary/5">
+        <Card className="rounded-[2rem] border-none shadow-xl bg-primary text-primary-foreground print:border-2 print:border-black print:bg-white print:text-black">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Receita Estimada</CardTitle>
-            <Wallet className="h-4 w-4 text-primary" />
+            <CardTitle className="text-[10px] font-black uppercase tracking-widest opacity-70">Receita Estimada</CardTitle>
+            <Wallet className="h-4 w-4 opacity-50" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">R$ 12.450,00</div>
-            <p className="flex items-center gap-1 text-xs text-emerald-400">
+            <div className="text-2xl md:text-3xl font-black font-headline">R$ 12.450,00</div>
+            <p className="flex items-center gap-1 text-[9px] font-bold text-emerald-400 mt-1 print:text-emerald-700">
               <ArrowUpRight className="h-3 w-3" /> +15.2% este mês
             </p>
           </CardContent>
         </Card>
         
-        <Card className="rounded-2xl">
+        <Card className="rounded-[2rem] border-none shadow-xl bg-card/60 backdrop-blur-sm print:border-2 print:border-black">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Novas Empresas</CardTitle>
-            <Building2 className="h-4 w-4 text-accent" />
+            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Novas Empresas</CardTitle>
+            <Building2 className="h-4 w-4 text-accent opacity-50" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">+12</div>
-            <p className="flex items-center gap-1 text-xs text-emerald-400">
+            <div className="text-2xl md:text-3xl font-black font-headline">+12</div>
+            <p className="flex items-center gap-1 text-[9px] font-bold text-emerald-500 mt-1">
               <ArrowUpRight className="h-3 w-3" /> +4 esta semana
             </p>
           </CardContent>
         </Card>
 
-        <Card className="rounded-2xl">
+        <Card className="rounded-[2rem] border-none shadow-xl bg-card/60 backdrop-blur-sm print:border-2 print:border-black">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Usuários Ativos</CardTitle>
-            <Users className="h-4 w-4 text-primary" />
+            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Usuários Ativos</CardTitle>
+            <Users className="h-4 w-4 text-primary opacity-50" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">1.240</div>
-            <p className="flex items-center gap-1 text-xs text-muted-foreground">Pico aos Sábados</p>
+            <div className="text-2xl md:text-3xl font-black font-headline">1.240</div>
+            <p className="flex items-center gap-1 text-[9px] font-bold text-muted-foreground mt-1">Pico aos Sábados</p>
           </CardContent>
         </Card>
 
-        <Card className="rounded-2xl">
+        <Card className="rounded-[2rem] border-none shadow-xl bg-card/60 backdrop-blur-sm print:border-2 print:border-black">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Taxa de Churn</CardTitle>
-            <TrendingUp className="h-4 w-4 text-destructive" />
+            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Taxa de Churn</CardTitle>
+            <TrendingUp className="h-4 w-4 text-destructive opacity-50" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">1.2%</div>
-            <p className="flex items-center gap-1 text-xs text-emerald-400">
+            <div className="text-2xl md:text-3xl font-black font-headline">1.2%</div>
+            <p className="flex items-center gap-1 text-[9px] font-bold text-emerald-500 mt-1">
               <ArrowDownRight className="h-3 w-3" /> -0.5%
             </p>
           </CardContent>
         </Card>
       </div>
 
-      <div className="mt-6 md:mt-8 grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-2">
-        <Card className="rounded-2xl border-border/50 bg-card/40">
+      <div className="mt-6 md:mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2 print:block">
+        <Card className="rounded-[2.5rem] border-none shadow-xl bg-card/40 backdrop-blur-md print:shadow-none print:border-2 print:border-black print:mb-8">
           <CardHeader>
-            <CardTitle>Crescimento de Receita</CardTitle>
-            <CardDescription>Faturamento mensal consolidado.</CardDescription>
+            <CardTitle className="text-lg font-black uppercase font-headline">Crescimento de Receita</CardTitle>
+            <CardDescription className="text-[10px] font-bold uppercase tracking-widest">Faturamento mensal consolidado (Últimos 6 meses).</CardDescription>
           </CardHeader>
-          <CardContent className="h-[220px] md:h-[300px]">
+          <CardContent className="h-[300px] md:h-[350px]">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={REVENUE_DATA}>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--muted)/0.2)" vertical={false} />
-                <XAxis dataKey="month" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-                <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickFormatter={(v) => `R$${v}`} />
-                <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))' }} />
-                <Line type="monotone" dataKey="revenue" stroke="hsl(var(--primary))" strokeWidth={3} />
+                <XAxis dataKey="month" stroke="hsl(var(--muted-foreground))" fontSize={10} tickLine={false} axisLine={false} />
+                <YAxis stroke="hsl(var(--muted-foreground))" fontSize={10} tickFormatter={(v) => `R$${v}`} tickLine={false} axisLine={false} />
+                <Tooltip 
+                  contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: '1rem', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
+                  itemStyle={{ fontWeight: 'bold', textTransform: 'uppercase', fontSize: '10px' }}
+                />
+                <Line type="monotone" dataKey="revenue" stroke="hsl(var(--primary))" strokeWidth={4} dot={{ r: 6, strokeWidth: 0, fill: 'hsl(var(--primary))' }} activeDot={{ r: 8 }} />
               </LineChart>
             </ResponsiveContainer>
           </CardContent>
         </Card>
 
-        <Card className="rounded-2xl border-border/50 bg-card/40">
+        <Card className="rounded-[2.5rem] border-none shadow-xl bg-card/40 backdrop-blur-md print:shadow-none print:border-2 print:border-black">
           <CardHeader>
-            <CardTitle>Ciclos de Cobrança</CardTitle>
-            <CardDescription>Distribuição de planos ativos.</CardDescription>
+            <CardTitle className="text-lg font-black uppercase font-headline">Ciclos de Cobrança</CardTitle>
+            <CardDescription className="text-[10px] font-bold uppercase tracking-widest">Distribuição percentual de planos ativos na base.</CardDescription>
           </CardHeader>
-          <CardContent className="flex h-[220px] md:h-[300px] items-center justify-center">
+          <CardContent className="flex h-[300px] md:h-[350px] items-center justify-center">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
-                <Pie data={PLAN_DISTRIBUTION} cx="50%" cy="50%" innerRadius={60} outerRadius={80} dataKey="value">
-                  {PLAN_DISTRIBUTION.map((entry, i) => <Cell key={i} fill={entry.color} />)}
+                <Pie 
+                  data={PLAN_DISTRIBUTION} 
+                  cx="50%" 
+                  cy="50%" 
+                  innerRadius={70} 
+                  outerRadius={100} 
+                  dataKey="value"
+                  paddingAngle={5}
+                >
+                  {PLAN_DISTRIBUTION.map((entry, i) => <Cell key={i} fill={entry.color} strokeWidth={0} />)}
                 </Pie>
                 <Tooltip />
               </PieChart>
             </ResponsiveContainer>
+            <div className="flex flex-col gap-2 ml-4">
+               {PLAN_DISTRIBUTION.map(p => (
+                 <div key={p.name} className="flex items-center gap-2">
+                    <div className="h-3 w-3 rounded-full" style={{ backgroundColor: p.color }} />
+                    <span className="text-[10px] font-black uppercase tracking-tighter">{p.name} ({p.value}%)</span>
+                 </div>
+               ))}
+            </div>
           </CardContent>
         </Card>
       </div>
+
+      <div className="hidden print:block text-center mt-10 opacity-50">
+        <p className="text-[10px] font-black uppercase tracking-[0.4em]">MesaDireta Smart Intelligence — Relatório Gerencial v2.5</p>
+        <p className="text-[8px] font-bold uppercase mt-1">Gerado em: {new Date().toLocaleString('pt-BR')}</p>
+      </div>
+
+      <style jsx global>{`
+        @media print {
+          @page { margin: 15mm; size: A4; }
+          body { background-color: white !important; color: black !important; }
+          nav, aside, header .print\:hidden, button { display: none !important; }
+          main { margin: 0 !important; padding: 0 !important; }
+          .recharts-responsive-container { width: 100% !important; height: 300px !important; }
+          * { box-shadow: none !important; backdrop-filter: none !important; }
+        }
+      `}</style>
     </div>
   );
 }
