@@ -44,35 +44,74 @@ export default function AnalyticsPage(props: { params: Promise<any>, searchParam
   const [isGenerating, setIsGenerating] = useState(false);
   const [currentDate, setCurrentDate] = useState("");
 
-  // Fix para erro de hidratação: define a data apenas no lado do cliente
   useEffect(() => {
     setCurrentDate(new Date().toLocaleString('pt-BR'));
   }, []);
 
-  const handleGeneratePDF = () => {
+  const handleGeneratePDF = async () => {
     setIsGenerating(true);
     toast({
-      title: "Preparando Relatório",
-      description: "Otimizando layout para download em PDF...",
+      title: "Gerando Relatório",
+      description: "Capturando dados para download automático...",
     });
     
-    // Pequeno delay para garantir que o toast seja exibido antes de abrir o print dialog
-    setTimeout(() => {
-      window.print();
+    try {
+      // Importações dinâmicas para evitar problemas de SSR
+      const html2canvas = (await import('html2canvas')).default;
+      const { jsPDF } = await import('jspdf');
+      
+      const element = document.querySelector('.printable-report') as HTMLElement;
+      if (!element) return;
+
+      // Oculta botões que não devem sair no PDF
+      const controls = element.querySelectorAll('.print\\:hidden');
+      controls.forEach(c => (c as HTMLElement).style.display = 'none');
+
+      const canvas = await html2canvas(element, {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: '#ffffff',
+        logging: false
+      });
+
+      // Restaura a exibição dos controles
+      controls.forEach(c => (c as HTMLElement).style.display = '');
+
+      const imgData = canvas.toDataURL('image/png');
+      const pdf = new jsPDF('p', 'mm', 'a4');
+      const imgProps = pdf.getImageProperties(imgData);
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+      
+      pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+      pdf.save(`relatorio-mesadireta-${new Date().getTime()}.pdf`);
+      
+      toast({
+        title: "Download Iniciado!",
+        description: "O PDF foi gerado e salvo em sua pasta de downloads.",
+      });
+    } catch (error) {
+      console.error("Erro na geração de PDF:", error);
+      toast({
+        variant: "destructive",
+        title: "Falha na Exportação",
+        description: "Não foi possível gerar o PDF automaticamente. Tente novamente.",
+      });
+    } finally {
       setIsGenerating(false);
-    }, 800);
+    }
   };
 
   return (
-    <div className="p-4 md:p-6 lg:p-8 space-y-8 max-w-7xl mx-auto printable-report">
-      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-6 print:pb-4 print:border-b-4 print:border-black">
+    <div className="p-4 md:p-6 lg:p-8 space-y-8 max-w-7xl mx-auto printable-report bg-background">
+      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-6">
         <div>
           <h1 className="text-2xl font-bold md:text-4xl text-primary uppercase font-headline">Relatório de Performance</h1>
           <p className="text-sm text-muted-foreground mt-1 uppercase tracking-widest font-black opacity-70">Consolidado Gerencial — MesaDireta Intelligence</p>
         </div>
         <div className="flex gap-3 print:hidden">
            <Button 
-            className="h-14 rounded-2xl gap-3 font-black uppercase text-xs tracking-widest shadow-2xl shadow-primary/20 transition-all hover:scale-105 active:scale-95" 
+            className="h-14 rounded-2xl gap-3 font-black uppercase text-xs tracking-widest shadow-2xl shadow-primary/20 transition-all hover:scale-105 active:scale-95 bg-primary text-primary-foreground" 
             onClick={handleGeneratePDF}
             disabled={isGenerating}
            >
@@ -83,20 +122,20 @@ export default function AnalyticsPage(props: { params: Promise<any>, searchParam
       </header>
 
       <div className="grid grid-cols-2 gap-3 md:gap-6 lg:grid-cols-4">
-        <Card className="rounded-[2.5rem] border-none shadow-xl bg-primary text-primary-foreground print:border-2 print:border-black print:bg-white print:text-black">
+        <Card className="rounded-[2.5rem] border-none shadow-xl bg-primary text-primary-foreground">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-[10px] font-black uppercase tracking-widest opacity-70">Receita Estimada</CardTitle>
             <Wallet className="h-4 w-4 opacity-50" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl md:text-3xl font-black font-headline">R$ 12.450,00</div>
-            <p className="flex items-center gap-1 text-[9px] font-bold text-emerald-400 mt-1 print:text-emerald-700">
+            <p className="flex items-center gap-1 text-[9px] font-bold text-emerald-400 mt-1">
               <ArrowUpRight className="h-3 w-3" /> +15.2% este mês
             </p>
           </CardContent>
         </Card>
         
-        <Card className="rounded-[2.5rem] border-none shadow-xl bg-card/60 backdrop-blur-sm print:border-2 print:border-black">
+        <Card className="rounded-[2.5rem] border-none shadow-xl bg-card/60 backdrop-blur-sm">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Novas Empresas</CardTitle>
             <Building2 className="h-4 w-4 text-accent opacity-50" />
@@ -109,7 +148,7 @@ export default function AnalyticsPage(props: { params: Promise<any>, searchParam
           </CardContent>
         </Card>
 
-        <Card className="rounded-[2.5rem] border-none shadow-xl bg-card/60 backdrop-blur-sm print:border-2 print:border-black">
+        <Card className="rounded-[2.5rem] border-none shadow-xl bg-card/60 backdrop-blur-sm">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Usuários Ativos</CardTitle>
             <Users className="h-4 w-4 text-primary opacity-50" />
@@ -120,7 +159,7 @@ export default function AnalyticsPage(props: { params: Promise<any>, searchParam
           </CardContent>
         </Card>
 
-        <Card className="rounded-[2.5rem] border-none shadow-xl bg-card/60 backdrop-blur-sm print:border-2 print:border-black">
+        <Card className="rounded-[2.5rem] border-none shadow-xl bg-card/60 backdrop-blur-sm">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Taxa de Churn</CardTitle>
             <TrendingUp className="h-4 w-4 text-destructive opacity-50" />
@@ -134,8 +173,8 @@ export default function AnalyticsPage(props: { params: Promise<any>, searchParam
         </Card>
       </div>
 
-      <div className="mt-6 md:mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2 print:block">
-        <Card className="rounded-[3rem] border-none shadow-xl bg-card/40 backdrop-blur-md print:shadow-none print:border-2 print:border-black print:mb-8">
+      <div className="mt-6 md:mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Card className="rounded-[3rem] border-none shadow-xl bg-card/40 backdrop-blur-md">
           <CardHeader>
             <CardTitle className="text-lg font-black uppercase font-headline">Crescimento de Receita</CardTitle>
             <CardDescription className="text-[10px] font-bold uppercase tracking-widest">Faturamento mensal consolidado (Últimos 6 meses).</CardDescription>
@@ -156,7 +195,7 @@ export default function AnalyticsPage(props: { params: Promise<any>, searchParam
           </CardContent>
         </Card>
 
-        <Card className="rounded-[3rem] border-none shadow-xl bg-card/40 backdrop-blur-md print:shadow-none print:border-2 print:border-black">
+        <Card className="rounded-[3rem] border-none shadow-xl bg-card/40 backdrop-blur-md">
           <CardHeader>
             <CardTitle className="text-lg font-black uppercase font-headline">Ciclos de Cobrança</CardTitle>
             <CardDescription className="text-[10px] font-bold uppercase tracking-widest">Distribuição percentual de planos ativos na base.</CardDescription>
@@ -190,23 +229,10 @@ export default function AnalyticsPage(props: { params: Promise<any>, searchParam
         </Card>
       </div>
 
-      <div className="hidden print:block text-center mt-12 pt-8 border-t border-dashed border-black/20 opacity-60">
+      <div className="text-center mt-12 pt-8 border-t border-dashed border-black/10 opacity-30">
         <p className="text-[10px] font-black uppercase tracking-[0.5em]">MesaDireta Smart Intelligence — Relatório Gerencial v2.5</p>
         {currentDate && <p className="text-[9px] font-bold uppercase mt-2">Documento gerado em: {currentDate}</p>}
       </div>
-
-      <style jsx global>{`
-        @media print {
-          @page { margin: 15mm; size: A4 portrait; }
-          body { background-color: white !important; color: black !important; }
-          nav, aside, [data-sidebar="trigger"], header .print\:hidden, button, .toaster-container { display: none !important; }
-          main { margin: 0 !important; padding: 0 !important; width: 100% !important; max-width: 100% !important; }
-          .printable-report { padding: 0 !important; margin: 0 !important; }
-          .recharts-responsive-container { width: 100% !important; height: 350px !important; }
-          * { box-shadow: none !important; backdrop-filter: none !important; border-radius: 0 !important; }
-          .rounded-\[2\.5rem\], .rounded-\[3rem\] { border-radius: 1rem !important; border: 1px solid #eee !important; }
-        }
-      `}</style>
     </div>
   );
 }
