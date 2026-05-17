@@ -160,11 +160,25 @@ function WaiterContent() {
   const filteredTables = useMemo(() => {
     if (!allTables) return [];
     const max = company?.settings?.maxTables || 1000;
-    return allTables
+    
+    // 1. Deduplicação por número de mesa (mostra apenas um registro por número)
+    const uniqueTablesMap = new Map<number, Table>();
+    
+    allTables.forEach(t => {
+      // Prioriza mesas que já estão com o ID no formato correto se houver colisão
+      const isStandardId = t.id === `${t.companyId}_table_${t.number}`;
+      if (!uniqueTablesMap.has(t.number) || isStandardId) {
+        uniqueTablesMap.set(t.number, t);
+      }
+    });
+
+    const uniqueTablesList = Array.from(uniqueTablesMap.values());
+
+    // 2. Filtros de busca, status e limite de mesas da empresa
+    return uniqueTablesList
       .filter(t => {
         const matchesSearch = searchTerm === '' || t.number.toString().includes(searchTerm);
         const matchesStatus = statusFilter === 'all' || t.status === statusFilter;
-        // Filtra para exibir apenas até a quantidade configurada no Admin
         const withinLimit = t.number <= max;
         return matchesSearch && matchesStatus && withinLimit;
       })

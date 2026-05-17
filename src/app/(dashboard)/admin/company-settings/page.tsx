@@ -12,7 +12,7 @@ import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase } from '@
 import { doc, updateDoc, collection, query, where, writeBatch, deleteDoc, orderBy } from 'firebase/firestore';
 import { Company, User, Table } from '@/lib/types';
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Save, LayoutGrid, Trash2, Percent, Eraser, Sparkles, Building2, MapPin, ImageIcon, DatabaseZap, Phone, Instagram, MessageCircle } from "lucide-react";
+import { Loader2, Save, LayoutGrid, Trash2, Percent, Eraser, Sparkles, Building2, MapPin, ImageIcon, DatabaseZap, MessageCircle, Instagram } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export default function CompanySettingsPage() {
@@ -66,18 +66,26 @@ export default function CompanySettingsPage() {
   const irregularTables = useMemo(() => {
     if (!tables || !profile?.companyId) return [];
     const seenNumbers = new Set();
-    return tables.map(t => {
+    const result: (Table & { irregularReason: string })[] = [];
+
+    tables.forEach(t => {
       const expectedId = `${profile.companyId}_table_${t.number}`;
       const isDuplicate = seenNumbers.has(t.number);
       const isWrongId = t.id !== expectedId;
       const isOverLimit = t.number > tableCount;
+
       let reason = "";
-      if (isDuplicate) reason = "Duplicada";
-      else if (isWrongId) reason = "ID Obsoleto";
-      else if (isOverLimit) reason = "Acima do Limite";
+      if (isDuplicate) reason = "Número Duplicado";
+      else if (isWrongId) reason = "ID Não-Padrão";
+      else if (isOverLimit) reason = "Fora do Limite";
+
+      if (reason) {
+        result.push({ ...t, irregularReason: reason });
+      }
       seenNumbers.add(t.number);
-      return reason ? { ...t, irregularReason: reason } : null;
-    }).filter(t => t !== null) as (Table & { irregularReason: string })[];
+    });
+
+    return result;
   }, [tables, profile?.companyId, tableCount]);
 
   const handleSaveSettings = async () => {
@@ -112,38 +120,46 @@ export default function CompanySettingsPage() {
       for (let i = 1; i <= tableCount; i++) {
         const tableId = `${profile.companyId}_table_${i}`;
         const tableDocRef = doc(db, 'tables', tableId);
-        if (!tables?.some(t => t.id === tableId)) {
-          batch.set(tableDocRef, { 
-            id: tableId,
-            number: i, 
-            capacity: 4, 
-            guestsCount: 0, 
-            status: 'available', 
-            companyId: profile.companyId, 
-            lastUpdated: Date.now() 
-          });
-          created++;
-        }
+        
+        // Sempre forçamos o set com o ID correto para evitar duplicidade
+        batch.set(tableDocRef, { 
+          id: tableId,
+          number: i, 
+          capacity: 4, 
+          guestsCount: 0, 
+          status: 'available', 
+          companyId: profile.companyId, 
+          lastUpdated: Date.now() 
+        }, { merge: true });
+        created++;
       }
       await batch.commit();
-      toast({ title: created > 0 ? `${created} mesas sincronizadas!` : "Sequência já está correta." });
+      toast({ title: `${created} mesas sincronizadas com IDs únicos!` });
     } catch (e) { toast({ variant: "destructive", title: "Erro na sincronização" }); }
     finally { setIsGenerating(false); }
   };
 
   const cleanupIrregularTables = async () => {
     if (!db || irregularTables.length === 0) return;
-    if (irregularTables.some(t => t.status !== 'available')) {
-      toast({ variant: "destructive", title: "Operação Bloqueada", description: "Libere as mesas ocupadas antes." });
+    
+    const occupiedIrregular = irregularTables.filter(t => t.status !== 'available');
+    if (occupiedIrregular.length > 0) {
+      toast({ 
+        variant: "destructive", 
+        title: "Operação Bloqueada", 
+        description: `Existem ${occupiedIrregular.length} mesas irregulares ocupadas. Libere-as antes de limpar.` 
+      });
       return;
     }
-    if (!confirm(`Remover ${irregularTables.length} registros irregulares?`)) return;
+
+    if (!confirm(`Remover ${irregularTables.length} registros duplicados ou inválidos?`)) return;
+    
     setIsGenerating(true);
     try {
       const batch = writeBatch(db);
       irregularTables.forEach(t => batch.delete(doc(db, 'tables', t.id)));
       await batch.commit();
-      toast({ title: "Mapa Técnico Purificado!" });
+      toast({ title: "Base de dados purificada!" });
     } catch (e) { toast({ variant: "destructive", title: "Erro ao limpar" }); }
     finally { setIsGenerating(false); }
   };
@@ -236,14 +252,26 @@ export default function CompanySettingsPage() {
                 <CardTitle className="text-2xl font-black uppercase font-headline">Sincronizar Mesas</CardTitle>
                 <div className="space-y-4">
                   <Label className="text-[10px] font-black uppercase">Capacidade Total</Label>
-                  <div className="flex gap-3"><Input type="number" value={tableCount} onChange={e => setTableCount(Number(e.target.value))} className="h-16 text-2xl font-black" /><Button className="h-16 px-8 rounded-2xl" onClick={syncTables} disabled={isGenerating}>{isGenerating ? <Loader2 className="animate-spin h-5 w-5" /> : <Sparkles className="h-5 w-5" />}</Button></div>
-                  {irregularTables.length > 0 && <Button variant="destructive" className="w-full h-14 rounded-2xl font-black uppercase text-[10px]" onClick={cleanupIrregularTables} disabled={isGenerating}><Eraser className="h-5 w-5 mr-2" /> Faxina no Banco</Button>}
+                  <div className="flex gap-3">
+                    <Input type="number" value={tableCount} onChange={e => setTableCount(Number(e.target.value))} className="h-16 text-2xl font-black" />
+                    <Button className="h-16 px-8 rounded-2xl" onClick={syncTables} disabled={isGenerating}>
+                      {isGenerating ? <Loader2 className="animate-spin h-5 w-5" /> : <Sparkles className="h-5 w-5" />}
+                    </Button>
+                  </div>
+                  {irregularTables.length > 0 && (
+                    <Button variant="destructive" className="w-full h-14 rounded-2xl font-black uppercase text-[10px]" onClick={cleanupIrregularTables} disabled={isGenerating}>
+                      <Eraser className="h-5 w-5 mr-2" /> Limpar Duplicatas ({irregularTables.length})
+                    </Button>
+                  )}
                 </div>
               </Card>
             </div>
             <div className="lg:col-span-8">
               <Card className="rounded-[3rem] border-none shadow-2xl bg-card/60 backdrop-blur-sm overflow-hidden h-full">
-                <CardHeader className="bg-muted/10 p-10 border-b border-dashed flex flex-row items-center justify-between"><CardTitle className="text-xl font-black uppercase font-headline">Mapa Técnico</CardTitle><Badge className="font-black text-xs px-5 py-2">{tables?.length || 0} Mesas</Badge></CardHeader>
+                <CardHeader className="bg-muted/10 p-10 border-b border-dashed flex flex-row items-center justify-between">
+                  <CardTitle className="text-xl font-black uppercase font-headline">Mapa Técnico</CardTitle>
+                  <Badge className="font-black text-xs px-5 py-2">{tables?.length || 0} Registros</Badge>
+                </CardHeader>
                 <CardContent className="p-0 overflow-x-auto">
                   <table className="w-full text-left">
                     <thead className="bg-muted/10 border-b"><tr className="text-[10px] uppercase font-black tracking-widest text-muted-foreground"><th className="px-10 py-6">Mesa</th><th className="px-10 py-6">Status</th><th className="px-10 py-6 text-right">Ação</th></tr></thead>
@@ -252,9 +280,16 @@ export default function CompanySettingsPage() {
                         const irregular = irregularTables.find(it => it.id === table.id);
                         return (
                           <tr key={table.id} className={cn("hover:bg-primary/5", irregular && "bg-destructive/5")}>
-                            <td className="px-10 py-6 font-black text-3xl">#{table.number} {irregular && <Badge variant="destructive" className="text-[8px] h-4">{irregular.irregularReason}</Badge>}</td>
+                            <td className="px-10 py-6 font-black text-3xl">
+                              #{table.number} 
+                              {irregular && <Badge variant="destructive" className="text-[8px] h-4 ml-2">{irregular.irregularReason}</Badge>}
+                            </td>
                             <td className="px-10 py-6"><Badge className={cn("text-[9px]", table.status === 'available' ? "bg-emerald-500/10 text-emerald-600" : "bg-primary text-white")}>{table.status === 'available' ? 'Livre' : 'Ocupada'}</Badge></td>
-                            <td className="px-10 py-6 text-right"><Button variant="ghost" size="icon" className="h-12 w-12" onClick={async () => { if(confirm('Excluir?')) await deleteDoc(doc(db, 'tables', table.id)) }}><Trash2 className="h-5 w-5" /></Button></td>
+                            <td className="px-10 py-6 text-right">
+                              <Button variant="ghost" size="icon" className="h-12 w-12" onClick={async () => { if(confirm('Excluir este registro?')) await deleteDoc(doc(db, 'tables', table.id)) }}>
+                                <Trash2 className="h-5 w-5" />
+                              </Button>
+                            </td>
                           </tr>
                         )
                       })}
