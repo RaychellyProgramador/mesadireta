@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, Suspense, useMemo, use } from 'react';
+import { useState, useEffect, Suspense, useMemo, use, useRef } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -26,7 +26,7 @@ import {
   ShieldAlert,
   RefreshCw
 } from "lucide-react";
-import { Order, User as AppUser, OrderStatus, OrderItem, Company } from "@/lib/types";
+import { Order, OrderStatus, OrderItem, Company, User as AppUser } from "@/lib/types";
 import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { doc, updateDoc, query, collection, where, addDoc, limit } from 'firebase/firestore';
 import { signInWithEmailAndPassword } from 'firebase/auth';
@@ -157,6 +157,32 @@ function KitchenContent() {
       })
       .sort((a, b) => (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt));
   }, [allOrders]);
+
+  // Lógica de Som: Toca ao receber novos itens para preparar
+  const totalItemsToPrepare = useMemo(() => {
+    return productionOrders.reduce((acc, order) => {
+      return acc + order.items.filter(i => i.status === 'pending' || i.status === 'preparing').length;
+    }, 0);
+  }, [productionOrders]);
+
+  const lastItemsCount = useRef(0);
+  const isFirstLoad = useRef(true);
+
+  useEffect(() => {
+    if (!loadingOrders && totalItemsToPrepare > lastItemsCount.current) {
+      // Evita tocar na primeira carga se já houver itens
+      if (!isFirstLoad.current && soundEnabled) {
+        const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3');
+        audio.volume = volume[0] / 100;
+        audio.play().catch(e => console.warn("Áudio bloqueado pelo navegador. Interação necessária."));
+      }
+      lastItemsCount.current = totalItemsToPrepare;
+      isFirstLoad.current = false;
+    } else if (!loadingOrders) {
+      lastItemsCount.current = totalItemsToPrepare;
+      isFirstLoad.current = false;
+    }
+  }, [totalItemsToPrepare, soundEnabled, volume, loadingOrders]);
 
   const handleKitchenLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -453,7 +479,7 @@ function KitchenContent() {
            <div className="flex items-center justify-between bg-muted/20 p-8 rounded-[3rem] border-2 border-dashed">
               <div className="flex items-center gap-4">
                 <div className="h-14 w-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shadow-inner">
-                  <History className="h-7 w-7" />
+                  <History className="h-7 v-7" />
                 </div>
                 <div>
                   <h2 className="text-2xl font-black uppercase tracking-widest font-headline">Histórico Recente</h2>
