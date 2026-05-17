@@ -1,4 +1,3 @@
-
 "use client"
 
 import { useState, useEffect, useMemo } from 'react';
@@ -115,7 +114,15 @@ export default function CompanySettingsPage() {
         const tableId = `${profile.companyId}_table_${i}`;
         const tableDocRef = doc(db, 'tables', tableId);
         if (!tables?.some(t => t.id === tableId)) {
-          batch.set(tableDocRef, { number: i, capacity: 4, guestsCount: 0, status: 'available', companyId: profile.companyId, lastUpdated: Date.now() });
+          batch.set(tableDocRef, { 
+            id: tableId,
+            number: i, 
+            capacity: 4, 
+            guestsCount: 0, 
+            status: 'available', 
+            companyId: profile.companyId, 
+            lastUpdated: Date.now() 
+          });
           created++;
         }
       }
