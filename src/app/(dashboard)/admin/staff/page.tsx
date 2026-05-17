@@ -2,22 +2,21 @@
 "use client"
 
 import { useState, useMemo } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Users, UserPlus, Loader2, Search, Link as LinkIcon, QrCode, Copy, Check, Save, Download } from "lucide-react";
+import { Users, UserPlus, Loader2, Search, Link as LinkIcon, QrCode, Copy, Check, Trash2, AlertTriangle } from "lucide-react";
 import { useUser, useFirestore, useCollection, useDoc, useMemoFirebase } from '@/firebase';
-import { collection, doc, query, where, addDoc } from 'firebase/firestore';
+import { collection, doc, query, where, addDoc, deleteDoc } from 'firebase/firestore';
 import { User, Role } from '@/lib/types';
 import { useToast } from "@/hooks/use-toast";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -29,6 +28,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 
@@ -47,7 +56,9 @@ export default function StaffManagementPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isQrDialogOpen, setIsQrDialogOpen] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [selectedUserForQr, setSelectedUserForQr] = useState<User | null>(null);
+  const [memberToDelete, setMemberToDelete] = useState<User | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Form states
@@ -101,6 +112,21 @@ export default function StaffManagementPage() {
       .finally(() => setIsSubmitting(false));
   };
 
+  const handleDeleteMember = async () => {
+    if (!db || !memberToDelete) return;
+    setIsSubmitting(true);
+    try {
+      await deleteDoc(doc(db, 'users', memberToDelete.id));
+      toast({ title: "Colaborador Removido", description: "O acesso foi revogado com sucesso." });
+      setIsDeleteDialogOpen(false);
+      setMemberToDelete(null);
+    } catch (e) {
+      toast({ variant: "destructive", title: "Erro ao excluir", description: "Verifique suas permissões." });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const getAccessUrl = (member: User) => {
     if (typeof window === 'undefined') return '';
     const baseUrl = window.location.origin;
@@ -119,11 +145,6 @@ export default function StaffManagementPage() {
       title: "Link Copiado!",
       description: `O link de acesso para ${member.name} está na área de transferência.`,
     });
-  };
-
-  const openQrModal = (member: User) => {
-    setSelectedUserForQr(member);
-    setIsQrDialogOpen(true);
   };
 
   return (
@@ -201,28 +222,40 @@ export default function StaffManagementPage() {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
-                      {(member.role === 'waiter' || member.role === 'kitchen') && (
-                        <div className="flex justify-end gap-2">
+                      <div className="flex justify-end gap-2">
+                        {(member.role === 'waiter' || member.role === 'kitchen') && (
+                          <>
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="h-9 w-9 rounded-lg hover:bg-primary/10 hover:text-primary"
+                              onClick={() => { setSelectedUserForQr(member); setIsQrDialogOpen(true); }}
+                              title="Gerar QR Code"
+                            >
+                              <QrCode className="h-4 w-4" />
+                            </Button>
+                            <Button 
+                              variant="ghost" 
+                              className="h-9 gap-2 rounded-lg hover:bg-primary/10 hover:text-primary"
+                              onClick={() => copyAccessLink(member)}
+                            >
+                              <LinkIcon className="h-4 w-4" />
+                              <span className="hidden lg:inline text-xs font-bold uppercase tracking-wider">Link</span>
+                            </Button>
+                          </>
+                        )}
+                        {member.id !== currentUser?.uid && (
                           <Button 
                             variant="ghost" 
                             size="icon" 
-                            className="h-9 w-9 rounded-lg hover:bg-primary/10 hover:text-primary"
-                            onClick={() => openQrModal(member)}
-                            title="Gerar QR Code de Acesso"
+                            className="h-9 w-9 rounded-lg hover:bg-destructive/10 text-destructive/40 hover:text-destructive transition-all"
+                            onClick={() => { setMemberToDelete(member); setIsDeleteDialogOpen(true); }}
+                            title="Remover Colaborador"
                           >
-                            <QrCode className="h-4 w-4" />
+                            <Trash2 className="h-4 w-4" />
                           </Button>
-                          <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            className="h-9 gap-2 rounded-lg hover:bg-primary/10 hover:text-primary"
-                            onClick={() => copyAccessLink(member)}
-                          >
-                            <LinkIcon className="h-4 w-4" />
-                            <span className="hidden lg:inline text-xs font-bold uppercase tracking-wider">Copiar Link</span>
-                          </Button>
-                        </div>
-                      )}
+                        )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -232,14 +265,10 @@ export default function StaffManagementPage() {
         </CardContent>
       </Card>
 
-      {/* Modal QR Code */}
       <Dialog open={isQrDialogOpen} onOpenChange={setIsQrDialogOpen}>
         <DialogContent className="sm:max-w-[400px] rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl">
           <DialogHeader className="p-8 pb-4 bg-primary/10 border-b">
             <DialogTitle className="text-2xl font-black uppercase tracking-tight font-headline">Acesso via <span className="text-primary">QR Code</span></DialogTitle>
-            <DialogDescription className="text-[10px] font-black uppercase text-muted-foreground tracking-widest mt-1">
-              Escaneie para entrar no painel de {selectedUserForQr?.role === 'kitchen' ? 'Cozinha' : 'Garçom'}
-            </DialogDescription>
           </DialogHeader>
           <div className="p-10 flex flex-col items-center gap-8">
             <div className="p-6 bg-white rounded-[2rem] shadow-xl border-4 border-primary/20">
@@ -251,32 +280,35 @@ export default function StaffManagementPage() {
                 />
               )}
             </div>
-            
-            <div className="text-center space-y-2">
-              <p className="font-black text-xl uppercase tracking-tighter leading-none">{selectedUserForQr?.name}</p>
-              <Badge variant="outline" className="font-black text-[10px] uppercase tracking-widest border-primary/30 text-primary">
-                {roleLabels[selectedUserForQr?.role || ''] || ''}
-              </Badge>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 w-full">
-              <Button 
-                variant="outline" 
-                className="h-14 rounded-2xl gap-2 font-black uppercase text-[10px] tracking-widest"
-                onClick={() => selectedUserForQr && copyAccessLink(selectedUserForQr)}
-              >
-                <Copy className="h-4 w-4" /> Copiar Link
-              </Button>
-              <Button 
-                className="h-14 rounded-2xl gap-2 font-black uppercase text-[10px] tracking-widest"
-                onClick={() => setIsQrDialogOpen(false)}
-              >
-                <Check className="h-4 w-4" /> Entendido
-              </Button>
-            </div>
+            <p className="font-black text-xl uppercase text-center">{selectedUserForQr?.name}</p>
+            <Button className="w-full h-14 rounded-2xl" onClick={() => setIsQrDialogOpen(false)}>Fechar</Button>
           </div>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent className="rounded-[2.5rem] p-8 border-none shadow-2xl">
+          <AlertDialogHeader className="flex flex-col items-center text-center gap-4">
+             <div className="h-20 w-20 rounded-3xl bg-destructive/10 text-destructive flex items-center justify-center animate-pulse">
+                <AlertTriangle className="h-10 w-10" />
+             </div>
+             <AlertDialogTitle className="text-2xl font-black uppercase font-headline">Remover Colaborador?</AlertDialogTitle>
+             <AlertDialogDescription className="text-sm font-medium text-muted-foreground uppercase tracking-tight">
+               Deseja realmente revogar o acesso de <span className="text-foreground font-black">{memberToDelete?.name}</span>? Esta ação impedirá logins imediatos.
+             </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="grid grid-cols-2 gap-4 mt-6">
+            <AlertDialogCancel className="h-14 rounded-2xl border-2 font-black uppercase text-[10px]">Cancelar</AlertDialogCancel>
+            <AlertDialogAction 
+              className="h-14 rounded-2xl bg-destructive hover:bg-destructive/90 text-white font-black uppercase text-[10px]"
+              onClick={handleDeleteMember}
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? <Loader2 className="animate-spin h-4 w-4" /> : "Sim, Excluir"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

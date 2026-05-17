@@ -1,3 +1,4 @@
+
 "use client"
 
 import { useState, useEffect, use, useMemo } from 'react';
@@ -60,16 +61,14 @@ const TOP_ESTABLISHMENTS = [
 ];
 
 export default function AnalyticsPage(props: { params: Promise<any>, searchParams: Promise<any> }) {
-  // Unwrapping params for Next.js 15
-  use(props.params);
-  use(props.searchParams);
+  const resolvedParams = use(props.params);
+  const resolvedSearchParams = use(props.searchParams);
   
   const { toast } = useToast();
   const [isGenerating, setIsGenerating] = useState(false);
   const [currentDate, setCurrentDate] = useState("");
 
   useEffect(() => {
-    // Avoid hydration mismatch by setting date on client mount
     setCurrentDate(new Date().toLocaleString('pt-BR'));
   }, []);
 

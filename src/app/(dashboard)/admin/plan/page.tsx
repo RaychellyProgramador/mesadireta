@@ -1,3 +1,4 @@
+
 "use client"
 
 import { useMemo, useState, useEffect } from 'react';
@@ -214,7 +215,7 @@ export default function MyPlanPage() {
                   
                   <div className="space-y-4">
                      <div className="space-y-2">
-                        <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Chave de Pagamento</Label>
+                        <Label className="text-[10px) font-black uppercase text-muted-foreground ml-1">Chave de Pagamento</Label>
                         <div className="flex items-center gap-2 bg-background p-4 rounded-2xl shadow-inner border group">
                            <span className="font-mono font-bold text-primary truncate flex-1 text-xs">{systemConfig.pixKey}</span>
                            <Button size="icon" variant="ghost" className="h-10 w-10 rounded-xl hover:bg-primary/10" onClick={() => copyPix(systemConfig.pixKey!)}>

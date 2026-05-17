@@ -1,3 +1,4 @@
+
 "use client"
 
 import { useState, useEffect, Suspense, useMemo, use } from 'react';
@@ -597,122 +598,25 @@ function KitchenContent() {
         }
 
         @media print {
-          @page { 
-            margin: 0; 
-            size: 80mm auto;
-          }
-          body { 
-            background-color: white !important; 
-            margin: 0 !important; 
-            padding: 0 !important; 
-            color: black !important; 
-          }
-          body * { 
-            visibility: hidden !important; 
-          }
-          .kitchen-print-container, .kitchen-print-container * { 
-            visibility: visible !important; 
-            display: block !important;
-          }
-          .kitchen-print-container { 
-            position: absolute !important; 
-            top: 0 !important; 
-            left: 0 !important; 
-            width: 72mm !important; 
-            margin: 0 !important; 
-            padding: 4mm !important; 
-            background: white !important; 
-            color: black !important; 
-            font-family: 'Courier New', Courier, monospace !important;
-            z-index: 9999 !important;
-          }
-
-          .print-thermal-wrapper {
-            width: 100%;
-          }
-
-          .thermal-header {
-            text-align: center;
-            margin-bottom: 5mm;
-          }
-
-          .thermal-title {
-            font-size: 8px;
-            font-weight: 900;
-            letter-spacing: 0.5mm;
-          }
-
-          .thermal-table-big {
-            font-size: 48px;
-            font-weight: 900;
-            margin: 2mm 0;
-            line-height: 1;
-            border: 1mm solid black;
-            display: inline-block;
-            padding: 2mm 6mm;
-          }
-
-          .thermal-divider-heavy {
-            height: 1.5mm;
-            background: black;
-            width: 100%;
-            margin: 2mm 0;
-          }
-
-          .thermal-divider-dots {
-             border-top: 0.5mm dotted black;
-             margin: 3mm 0;
-          }
-
-          .thermal-row-flex {
-            display: flex;
-            justify-content: space-between;
-            font-size: 11px;
-            margin-bottom: 1mm;
-          }
-
-          .thermal-info-grid {
-            margin-bottom: 4mm;
-          }
-
-          .thermal-item-block {
-            margin-bottom: 4mm;
-            padding-bottom: 2mm;
-          }
-
-          .thermal-item-row-big {
-            display: flex;
-            align-items: flex-start;
-            gap: 2mm;
-          }
-
-          .thermal-item-qty {
-            font-size: 28px;
-            font-weight: 900;
-            min-width: 12mm;
-          }
-
-          .thermal-item-name {
-            font-size: 20px;
-            font-weight: 900;
-            line-height: 1.1;
-          }
-
-          .thermal-observation {
-            font-size: 16px;
-            font-weight: 900;
-            margin-top: 2mm;
-            padding: 2mm;
-            background: #eee;
-            border: 0.5mm solid black;
-          }
-
-          .thermal-footer {
-            text-align: center;
-            font-size: 9px;
-            font-weight: 900;
-            margin-top: 8mm;
-          }
+          @page { margin: 0; size: 80mm auto; }
+          body { background-color: white !important; margin: 0 !important; padding: 0 !important; color: black !important; }
+          body * { visibility: hidden !important; }
+          .kitchen-print-container, .kitchen-print-container * { visibility: visible !important; display: block !important; }
+          .kitchen-print-container { position: absolute !important; top: 0 !important; left: 0 !important; width: 72mm !important; margin: 0 !important; padding: 4mm !important; background: white !important; color: black !important; font-family: 'Courier New', Courier, monospace !important; z-index: 9999 !important; }
+          .print-thermal-wrapper { width: 100%; }
+          .thermal-header { text-align: center; margin-bottom: 5mm; }
+          .thermal-title { font-size: 8px; font-weight: 900; letter-spacing: 0.5mm; }
+          .thermal-table-big { font-size: 48px; font-weight: 900; margin: 2mm 0; line-height: 1; border: 1mm solid black; display: inline-block; padding: 2mm 6mm; }
+          .thermal-divider-heavy { height: 1.5mm; background: black; width: 100%; margin: 2mm 0; }
+          .thermal-divider-dots { border-top: 0.5mm dotted black; margin: 3mm 0; }
+          .thermal-row-flex { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 1mm; }
+          .thermal-info-grid { margin-bottom: 4mm; }
+          .thermal-item-block { margin-bottom: 4mm; padding-bottom: 2mm; }
+          .thermal-item-row-big { display: flex; align-items: flex-start; gap: 2mm; }
+          .thermal-item-qty { font-size: 28px; font-weight: 900; min-width: 12mm; }
+          .thermal-item-name { font-size: 20px; font-weight: 900; line-height: 1.1; }
+          .thermal-observation { font-size: 16px; font-weight: 900; margin-top: 2mm; padding: 2mm; background: #eee; border: 0.5mm solid black; }
+          .thermal-footer { text-align: center; font-size: 9px; font-weight: 900; margin-top: 8mm; }
           .thermal-brand { font-size: 8px; opacity: 0.5; margin-top: 1mm; }
         }
       `}</style>
