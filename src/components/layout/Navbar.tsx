@@ -11,7 +11,7 @@ import { ModeToggle } from '@/components/ModeToggle';
 import { Button } from "@/components/ui/button";
 import { signOut } from "firebase/auth";
 import { useRouter, usePathname } from "next/navigation";
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 
 const roleLabels: Record<string, string> = {
   admin: 'Administrador',
@@ -33,16 +33,21 @@ export default function Navbar() {
     setMounted(true);
   }, []);
 
-  const userDocRef = db && user ? doc(db, 'users', user.uid) : null;
+  const userDocRef = useMemo(() => 
+    db && user ? doc(db, 'users', user.uid) : null
+  , [db, user?.uid]);
+  
   const { data: profile } = useDoc<User>(userDocRef);
 
   const isOperationalRoute = pathname.startsWith('/kitchen') || pathname.startsWith('/waiter') || pathname.startsWith('/cashier');
-  const isStaffUser = profile && (profile.role === 'kitchen' || profile.role === 'waiter');
+  
+  // Garantimos que isStaffUser seja falso durante a hidratação inicial
+  const isStaffUser = mounted && profile && (profile.role === 'kitchen' || profile.role === 'waiter');
   
   // Interface limpa para staff ou rotas de operação
   const isStaffMode = isOperationalRoute || isStaffUser;
 
-  // Páginas que não devem mostrar o botão de voltar (páginas raiz do dashboard)
+  // Páginas que não devem mostrar o botão de voltar
   const isRootDashboardPage = ['/admin', '/waiter', '/kitchen', '/cashier'].includes(pathname);
 
   const handleLogout = async () => {
@@ -79,7 +84,7 @@ export default function Navbar() {
 
           <nav className="hidden md:block">
             <h2 className="text-sm font-semibold text-muted-foreground">
-              {mounted && profile?.role ? `Painel ${roleLabels[profile.role] || profile.role}` : isOperationalRoute ? 'Acesso Restrito' : 'Carregando...'}
+              {mounted && profile?.role ? `Painel ${roleLabels[profile.role] || profile.role}` : isOperationalRoute ? 'Acesso Operacional' : ''}
             </h2>
           </nav>
         </div>
@@ -90,11 +95,11 @@ export default function Navbar() {
             {mounted && user && <NotificationBell />}
           </div>
           
-          {mounted && user && (
-            <div className="hidden flex-col items-end text-right md:flex">
-              <span className="text-xs font-semibold leading-none">{profile?.name || 'Usuário'}</span>
+          {mounted && user && profile && (
+            <div className="hidden flex-col items-end text-right md:flex animate-in fade-in duration-300">
+              <span className="text-xs font-semibold leading-none">{profile.name}</span>
               <span className="text-[10px] text-muted-foreground uppercase tracking-wider mt-1">
-                {profile?.role ? (roleLabels[profile.role] || profile.role) : ''}
+                {roleLabels[profile.role] || profile.role}
               </span>
             </div>
           )}
@@ -109,7 +114,7 @@ export default function Navbar() {
             >
               <LogOut className="h-5 w-5" />
             </Button>
-          ) : !user && (
+          ) : !user && !isOperationalRoute && (
              <Button variant="ghost" className="text-xs font-bold uppercase" onClick={() => router.push('/login')}>Login</Button>
           ))}
         </div>

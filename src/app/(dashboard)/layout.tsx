@@ -33,13 +33,15 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     pathname.startsWith('/waiter') ||
     pathname.startsWith('/cashier');
 
-  const isStaffUser = profile && (profile.role === 'kitchen' || profile.role === 'waiter');
+  // isStaffUser deve ser estritamente controlado pelo estado 'mounted' para evitar erro de hidratação
+  const isStaffUser = mounted && profile && (profile.role === 'kitchen' || profile.role === 'waiter');
+  
   const showSidebar = mounted && !isOperationalRoute && !isStaffUser && (profile?.role === 'admin' || profile?.role === 'master');
 
   return (
-    <SidebarProvider>
+    <SidebarProvider defaultOpen={true}>
       {showSidebar && <AppSidebar />}
-      <div className="flex flex-col min-h-screen flex-1 w-full" suppressHydrationWarning>
+      <div className="flex flex-col min-h-screen flex-1 w-full overflow-hidden">
         <Navbar />
         <main className="flex-1 overflow-y-auto w-full">
           {children}
