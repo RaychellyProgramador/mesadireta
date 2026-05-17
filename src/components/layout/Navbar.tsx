@@ -79,8 +79,10 @@ export default function Navbar() {
         </div>
 
         <div className="flex items-center gap-3">
-          <ModeToggle />
-          {user && <NotificationBell />}
+          <div className="flex items-center gap-2">
+            <ModeToggle />
+            {user && <NotificationBell />}
+          </div>
           
           {user && (
             <div className="hidden flex-col items-end text-right md:flex">
