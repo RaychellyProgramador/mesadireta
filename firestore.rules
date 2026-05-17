@@ -37,7 +37,11 @@ service cloud.firestore {
         resource.data.companyId == getUserData().companyId &&
         request.resource.data.companyId == resource.data.companyId
       );
-      allow delete: if isMaster();
+      allow delete: if isMaster() || (
+        request.auth != null && 
+        getUserData().role == 'admin' &&
+        resource.data.companyId == getUserData().companyId
+      );
     }
 
     // Regras para Empresas

@@ -13,7 +13,7 @@ import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase } from '@
 import { doc, updateDoc, collection, query, where, writeBatch, deleteDoc, orderBy } from 'firebase/firestore';
 import { Company, User, Table } from '@/lib/types';
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Save, LayoutGrid, Trash2, Percent, Eraser, ShieldAlert, Sparkles, Building2, MapPin, Phone, Instagram, Image as ImageIcon, DatabaseZap } from "lucide-react";
+import { Loader2, Save, LayoutGrid, Trash2, Percent, Eraser, Sparkles, Building2, MapPin, ImageIcon, DatabaseZap } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export default function CompanySettingsPage() {
@@ -23,10 +23,10 @@ export default function CompanySettingsPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
 
-  const userDocRef = db && user ? doc(db, 'users', user.uid) : null;
+  const userDocRef = useMemo(() => db && user ? doc(db, 'users', user.uid) : null, [db, user?.uid]);
   const { data: profile } = useDoc<User>(userDocRef);
 
-  const companyRef = db && profile?.companyId ? doc(db, 'companies', profile.companyId) : null;
+  const companyRef = useMemo(() => db && profile?.companyId ? doc(db, 'companies', profile.companyId) : null, [db, profile?.companyId]);
   const { data: company, loading: companyLoading } = useDoc<Company>(companyRef);
 
   const tablesQuery = useMemoFirebase(() => {

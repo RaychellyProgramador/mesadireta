@@ -38,8 +38,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/firebase/errors';
 
 const roleLabels: Record<string, string> = {
   admin: 'Administrador',
@@ -98,18 +96,16 @@ export default function StaffManagementPage() {
       active: true,
       createdAt: Date.now(),
     };
-    addDoc(collection(db, 'users'), newUser)
-      .then(() => {
-        toast({ title: "Integrante Adicionado" });
-        setIsDialogOpen(false);
-        setNewName(''); setNewEmail(''); setNewRole('waiter'); setNewCode('');
-      })
-      .catch((error) => {
-        errorEmitter.emit('permission-error', new FirestorePermissionError({
-          path: 'users', operation: 'create', requestResourceData: newUser
-        }));
-      })
-      .finally(() => setIsSubmitting(false));
+    try {
+      await addDoc(collection(db, 'users'), newUser);
+      toast({ title: "Integrante Adicionado" });
+      setIsDialogOpen(false);
+      setNewName(''); setNewEmail(''); setNewRole('waiter'); setNewCode('');
+    } catch (error) {
+      toast({ variant: "destructive", title: "Erro ao adicionar", description: "Verifique suas permissões." });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleDeleteMember = async () => {
