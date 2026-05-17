@@ -32,17 +32,15 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     pathname.startsWith('/waiter') ||
     pathname.startsWith('/cashier');
 
-  // showSidebar deve ser calculado de forma que não quebre a hidratação
-  // A sidebar só aparece se estivermos montados e não for rota operacional
   const isStaffUser = profile && (profile.role === 'kitchen' || profile.role === 'waiter');
   const showSidebar = mounted && !isOperationalRoute && !isStaffUser && (profile?.role === 'admin' || profile?.role === 'master');
 
   return (
     <SidebarProvider defaultOpen={true}>
       {showSidebar && <AppSidebar />}
-      <div className="flex flex-col min-h-screen flex-1 w-full overflow-hidden">
+      <div className="flex flex-col min-h-screen flex-1 w-full">
         <Navbar />
-        <main className="flex-1 overflow-y-auto w-full">
+        <main className="flex-1 overflow-y-auto w-full overflow-hidden">
           {children}
         </main>
       </div>

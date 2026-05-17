@@ -42,7 +42,6 @@ export default function Navbar() {
   const isStaffUser = profile && (profile.role === 'kitchen' || profile.role === 'waiter');
   const isStaffMode = isOperationalRoute || isStaffUser;
 
-  // Páginas que não devem mostrar o botão de voltar
   const isRootDashboardPage = ['/admin', '/waiter', '/kitchen', '/cashier'].includes(pathname);
 
   const handleLogout = async () => {
@@ -56,7 +55,7 @@ export default function Navbar() {
     <header className="sticky top-0 z-40 w-full border-b border-border/50 bg-background/80 backdrop-blur-lg">
       <div className="flex h-14 md:h-16 items-center justify-between px-3 md:px-6">
         <div className="flex items-center gap-2 md:gap-4">
-          {mounted && !isRootDashboardPage && (
+          <div style={{ visibility: (mounted && !isRootDashboardPage) ? 'visible' : 'hidden' }}>
             <Button 
               variant="ghost" 
               size="icon" 
@@ -66,11 +65,11 @@ export default function Navbar() {
             >
               <ArrowLeft className="h-5 w-5" />
             </Button>
-          )}
+          </div>
 
-          {mounted && !isOperationalRoute && !isStaffUser && (profile?.role === 'admin' || profile?.role === 'master') && (
+          <div style={{ visibility: (mounted && !isOperationalRoute && !isStaffUser && (profile?.role === 'admin' || profile?.role === 'master')) ? 'visible' : 'hidden' }}>
             <SidebarTrigger className="h-9 w-9" />
-          )}
+          </div>
           
           <div className="flex items-center gap-2">
             <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary">
@@ -81,7 +80,9 @@ export default function Navbar() {
 
           <nav className="hidden md:block">
             <h2 className="text-sm font-semibold text-muted-foreground">
-              {mounted && profile?.role ? `Painel ${roleLabels[profile.role] || profile.role}` : isOperationalRoute ? 'Acesso Operacional' : ''}
+              <span style={{ visibility: mounted ? 'visible' : 'hidden' }}>
+                {profile?.role ? `Painel ${roleLabels[profile.role] || profile.role}` : isOperationalRoute ? 'Acesso Operacional' : ''}
+              </span>
             </h2>
           </nav>
         </div>
@@ -89,31 +90,33 @@ export default function Navbar() {
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
             <ModeToggle />
-            {mounted && user && <NotificationBell />}
+            <div style={{ visibility: (mounted && user) ? 'visible' : 'hidden' }}>
+               <NotificationBell />
+            </div>
           </div>
           
-          {mounted && user && profile && (
-            <div className="hidden flex-col items-end text-right md:flex animate-in fade-in duration-300">
-              <span className="text-xs font-semibold leading-none">{profile.name}</span>
-              <span className="text-[10px] text-muted-foreground uppercase tracking-wider mt-1">
-                {roleLabels[profile.role] || profile.role}
-              </span>
-            </div>
-          )}
+          <div style={{ visibility: (mounted && user && profile) ? 'visible' : 'hidden' }} className="hidden flex-col items-end text-right md:flex animate-in fade-in duration-300">
+            <span className="text-xs font-semibold leading-none">{profile?.name}</span>
+            <span className="text-[10px] text-muted-foreground uppercase tracking-wider mt-1">
+              {profile?.role ? (roleLabels[profile.role] || profile.role) : ''}
+            </span>
+          </div>
 
-          {mounted && (isStaffMode ? (
-            <Button 
-              variant="ghost" 
-              size="icon" 
-              className="h-9 w-9 text-destructive hover:bg-destructive/10"
-              onClick={handleLogout}
-              title="Encerrar Turno"
-            >
-              <LogOut className="h-5 w-5" />
-            </Button>
-          ) : !user && !isOperationalRoute && (
-             <Button variant="ghost" className="text-xs font-bold uppercase" onClick={() => router.push('/login')}>Login</Button>
-          ))}
+          <div style={{ visibility: mounted ? 'visible' : 'hidden' }}>
+            {isStaffMode ? (
+              <Button 
+                variant="ghost" 
+                size="icon" 
+                className="h-9 w-9 text-destructive hover:bg-destructive/10"
+                onClick={handleLogout}
+                title="Encerrar Turno"
+              >
+                <LogOut className="h-5 w-5" />
+              </Button>
+            ) : !user && !isOperationalRoute ? (
+               <Button variant="ghost" className="text-xs font-bold uppercase" onClick={() => router.push('/login')}>Login</Button>
+            ) : null}
+          </div>
         </div>
       </div>
     </header>
