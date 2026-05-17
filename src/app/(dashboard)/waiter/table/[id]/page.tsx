@@ -43,9 +43,13 @@ export default function TablePage(props: {
   const { data: profile } = useDoc<User>(userDocRef);
 
   const tableQuery = useMemoFirebase(() => {
-    if (!db || !profile?.companyId || !tableNumber) return null;
+    if (!db || !tableNumber) return null;
+    if (profile?.role === 'master') {
+      return query(collection(db, 'tables'), where('number', '==', tableNumber));
+    }
+    if (!profile?.companyId) return null;
     return query(collection(db, 'tables'), where('companyId', '==', profile.companyId), where('number', '==', tableNumber));
-  }, [db, profile?.companyId, tableNumber]);
+  }, [db, profile?.companyId, profile?.role, tableNumber]);
   const { data: tables, loading: tableLoading } = useCollection<Table>(tableQuery);
   const table = tables?.[0] ?? null;
 
@@ -56,15 +60,19 @@ export default function TablePage(props: {
   const { data: currentOrder } = useDoc<Order>(orderRef as any);
 
   const productsQuery = useMemoFirebase(() => {
-    if (!db || !profile?.companyId) return null;
+    if (!db) return null;
+    if (profile?.role === 'master') return query(collection(db, 'products'), where('available', '==', true));
+    if (!profile?.companyId) return null;
     return query(collection(db, 'products'), where('companyId', '==', profile.companyId), where('available', '==', true));
-  }, [db, profile?.companyId]);
+  }, [db, profile?.companyId, profile?.role]);
   const { data: products, loading: productsLoading } = useCollection<Product>(productsQuery);
 
   const categoriesQuery = useMemoFirebase(() => {
-    if (!db || !profile?.companyId) return null;
+    if (!db) return null;
+    if (profile?.role === 'master') return query(collection(db, 'categories'));
+    if (!profile?.companyId) return null;
     return query(collection(db, 'categories'), where('companyId', '==', profile.companyId));
-  }, [db, profile?.companyId]);
+  }, [db, profile?.companyId, profile?.role]);
   const { data: categories } = useCollection<Category>(categoriesQuery);
 
   const [cart, setCart] = useState<{ product: Product; quantity: number; observation: string }[]>([]);
@@ -150,7 +158,7 @@ export default function TablePage(props: {
 
         const notifRef = doc(collection(db, 'notifications'));
         batch.set(notifRef, {
-          companyId: profile.companyId,
+          companyId: table.companyId,
           type: 'new_order',
           targetRole: 'admin',
           tableNumber: table.number,
@@ -168,7 +176,7 @@ export default function TablePage(props: {
           clientName,
           waiterId: profile.id,
           waiterName: profile.name,
-          companyId: profile.companyId,
+          companyId: table.companyId,
           items: newItems,
           status: 'open',
           paymentStatus: 'pending',
@@ -191,7 +199,7 @@ export default function TablePage(props: {
 
         const notifRef = doc(collection(db, 'notifications'));
         batch.set(notifRef, {
-          companyId: profile.companyId,
+          companyId: table.companyId,
           type: 'table_activated',
           targetRole: 'cashier',
           tableNumber: table.number,
@@ -230,7 +238,7 @@ export default function TablePage(props: {
         lastUpdated: now
       });
       await addDoc(collection(db, 'notifications'), {
-        companyId: profile.companyId,
+        companyId: table.companyId,
         type: 'payment_requested',
         targetRole: 'cashier',
         tableNumber: table.number,

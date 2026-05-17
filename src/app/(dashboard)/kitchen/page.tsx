@@ -27,9 +27,9 @@ import {
   ShieldAlert,
   RefreshCw
 } from "lucide-react";
-import { Order, User as AppUser, OrderStatus, OrderItem, Company } from "@/ AfricansTypes";
+import { Order, User as AppUser, OrderStatus, OrderItem, Company } from "@/lib/types";
 import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
-import { doc, updateDoc, query, collection, where, addDoc } from 'firebase/firestore';
+import { doc, updateDoc, query, collection, where, addDoc, limit } from 'firebase/firestore';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -115,12 +115,16 @@ function KitchenContent() {
   const isExpired = company?.expiresAt ? Date.now() > company.expiresAt : false;
 
   const ordersQuery = useMemoFirebase(() => {
-    if (!db || !profile?.companyId) return null;
+    if (!db) return null;
+    if (profile?.role === 'master') {
+      return query(collection(db, 'orders'), limit(100));
+    }
+    if (!profile?.companyId) return null;
     return query(
       collection(db, 'orders'), 
       where('companyId', '==', profile.companyId)
     );
-  }, [db, profile?.companyId]);
+  }, [db, profile?.companyId, profile?.role]);
 
   const { data: allOrders, loading: loadingOrders } = useCollection<Order>(ordersQuery);
 

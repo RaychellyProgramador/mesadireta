@@ -30,7 +30,7 @@ import {
 } from "lucide-react";
 import { Table, User as AppUser, Notification, Company, Order } from "@/lib/types";
 import { useUser, useDoc, useFirestore, useAuth, useCollection, useMemoFirebase } from '@/firebase';
-import { doc, collection, query, where, orderBy, updateDoc } from 'firebase/firestore';
+import { doc, collection, query, where, orderBy, updateDoc, limit } from 'firebase/firestore';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -116,24 +116,31 @@ function WaiterContent() {
   const isExpired = company?.expiresAt ? Date.now() > company.expiresAt : false;
 
   const tablesQuery = useMemoFirebase(() => {
-    if (!db || !profile?.companyId) return null;
+    if (!db) return null;
+    // Se for Master, vê as primeiras 100 mesas de qualquer empresa
+    if (profile?.role === 'master') {
+      return query(collection(db, 'tables'), limit(100));
+    }
+    if (!profile?.companyId) return null;
     return query(
       collection(db, 'tables'), 
       where('companyId', '==', profile.companyId)
     );
-  }, [db, profile?.companyId]);
+  }, [db, profile?.companyId, profile?.role]);
 
   const { data: allTables, loading: loadingTables } = useCollection<Table>(tablesQuery);
 
   const tipsQuery = useMemoFirebase(() => {
-    if (!db || !user?.uid || !profile?.companyId) return null;
+    if (!db || !user?.uid) return null;
+    if (profile?.role === 'master') return query(collection(db, 'orders'), where('status', '==', 'closed'), limit(50));
+    if (!profile?.companyId) return null;
     return query(
       collection(db, 'orders'),
       where('companyId', '==', profile.companyId),
       where('waiterId', '==', user.uid),
       where('status', '==', 'closed')
     );
-  }, [db, user?.uid, profile?.companyId]);
+  }, [db, user?.uid, profile?.companyId, profile?.role]);
 
   const { data: myClosedOrders } = useCollection<Order>(tipsQuery);
 
@@ -164,16 +171,23 @@ function WaiterContent() {
   }, [allTables, searchTerm, statusFilter]);
 
   const waiterNotifsQuery = useMemoFirebase(() => {
-    if (!db || !profile?.companyId || !user?.uid) return null;
+    if (!db || !profile?.role) return null;
+    
+    const baseQuery = collection(db, 'notifications');
+    if (profile.role === 'master') {
+      return query(baseQuery, where('read', '==', false), orderBy('createdAt', 'desc'), limit(20));
+    }
+    
+    if (!profile.companyId || !user?.uid) return null;
     return query(
-      collection(db, 'notifications'),
+      baseQuery,
       where('companyId', '==', profile.companyId),
       where('targetRole', '==', 'waiter'),
       where('targetUserId', '==', user.uid),
       where('read', '==', false),
       orderBy('createdAt', 'desc')
     );
-  }, [db, profile?.companyId, user?.uid]);
+  }, [db, profile?.companyId, profile?.role, user?.uid]);
   const { data: waiterNotifs } = useCollection<Notification>(waiterNotifsQuery);
 
   const handleWaiterLogin = async (e: React.FormEvent) => {
