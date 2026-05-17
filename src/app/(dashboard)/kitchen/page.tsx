@@ -158,7 +158,6 @@ function KitchenContent() {
       .sort((a, b) => (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt));
   }, [allOrders]);
 
-  // Lógica de Som: Toca ao receber novos itens para preparar
   const totalItemsToPrepare = useMemo(() => {
     return productionOrders.reduce((acc, order) => {
       return acc + order.items.filter(i => i.status === 'pending' || i.status === 'preparing').length;
@@ -170,11 +169,10 @@ function KitchenContent() {
 
   useEffect(() => {
     if (!loadingOrders && totalItemsToPrepare > lastItemsCount.current) {
-      // Evita tocar na primeira carga se já houver itens
       if (!isFirstLoad.current && soundEnabled) {
         const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3');
         audio.volume = volume[0] / 100;
-        audio.play().catch(e => console.warn("Áudio bloqueado pelo navegador. Interação necessária."));
+        audio.play().catch(e => console.warn("Áudio requer interação inicial com a página."));
       }
       lastItemsCount.current = totalItemsToPrepare;
       isFirstLoad.current = false;

@@ -1,4 +1,3 @@
-
 "use client"
 
 import { SidebarTrigger } from "@/components/ui/sidebar";
@@ -40,11 +39,7 @@ export default function Navbar() {
   const { data: profile } = useDoc<User>(userDocRef);
 
   const isOperationalRoute = pathname.startsWith('/kitchen') || pathname.startsWith('/waiter') || pathname.startsWith('/cashier');
-  
-  // Garantimos que isStaffUser seja falso durante a hidratação inicial
-  const isStaffUser = mounted && profile && (profile.role === 'kitchen' || profile.role === 'waiter');
-  
-  // Interface limpa para staff ou rotas de operação
+  const isStaffUser = profile && (profile.role === 'kitchen' || profile.role === 'waiter');
   const isStaffMode = isOperationalRoute || isStaffUser;
 
   // Páginas que não devem mostrar o botão de voltar
@@ -73,13 +68,15 @@ export default function Navbar() {
             </Button>
           )}
 
-          {mounted && !isStaffMode && <SidebarTrigger className="h-9 w-9" />}
+          {mounted && !isOperationalRoute && !isStaffUser && (profile?.role === 'admin' || profile?.role === 'master') && (
+            <SidebarTrigger className="h-9 w-9" />
+          )}
           
-          <div className={isStaffMode ? "flex items-center gap-2" : "flex items-center gap-2 md:hidden"}>
+          <div className="flex items-center gap-2">
             <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary">
               <Utensils className="h-4 w-4 text-primary-foreground" />
             </div>
-            <span className="font-headline text-base font-bold">MesaDireta</span>
+            <span className="font-headline text-base font-bold hidden sm:inline">MesaDireta</span>
           </div>
 
           <nav className="hidden md:block">

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useMemo, useState, useEffect } from 'react';
@@ -33,9 +32,9 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     pathname.startsWith('/waiter') ||
     pathname.startsWith('/cashier');
 
-  // isStaffUser deve ser estritamente controlado pelo estado 'mounted' para evitar erro de hidratação
-  const isStaffUser = mounted && profile && (profile.role === 'kitchen' || profile.role === 'waiter');
-  
+  // showSidebar deve ser calculado de forma que não quebre a hidratação
+  // A sidebar só aparece se estivermos montados e não for rota operacional
+  const isStaffUser = profile && (profile.role === 'kitchen' || profile.role === 'waiter');
   const showSidebar = mounted && !isOperationalRoute && !isStaffUser && (profile?.role === 'admin' || profile?.role === 'master');
 
   return (
