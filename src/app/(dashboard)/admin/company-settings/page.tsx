@@ -40,7 +40,7 @@ export default function CompanySettingsPage() {
   const [serviceCharge, setServiceCharge] = useState(10);
   
   const [profileData, setProfileData] = useState({
-    name: '', logo: '', street: '', number: '', neighborhood: '', city: '', zip: '', phone: '', whatsapp: '', instagram: ''
+    name: '', logo: '', street: '', number: '', neighborhood: '', city: '', zip: '', whatsapp: '', instagram: ''
   });
 
   useEffect(() => {
@@ -57,7 +57,6 @@ export default function CompanySettingsPage() {
         neighborhood: company.settings.address?.neighborhood || '',
         city: company.settings.address?.city || '',
         zip: company.settings.address?.zip || '',
-        phone: company.settings.contact?.phone || '',
         whatsapp: company.settings.contact?.whatsapp || '',
         instagram: company.settings.social?.instagram || ''
       });
@@ -93,7 +92,7 @@ export default function CompanySettingsPage() {
       'settings.maxTables': tableCount,
       'settings.serviceCharge': serviceCharge,
       'settings.address': { street: profileData.street, number: profileData.number, neighborhood: profileData.neighborhood, city: profileData.city, zip: profileData.zip },
-      'settings.contact': { phone: profileData.phone, whatsapp: profileData.whatsapp },
+      'settings.contact': { whatsapp: profileData.whatsapp },
       'settings.social': { instagram: profileData.instagram }
     };
     try {
@@ -187,20 +186,9 @@ export default function CompanySettingsPage() {
               </Card>
 
               <Card className="rounded-[3rem] border-none shadow-2xl bg-card/60 backdrop-blur-sm overflow-hidden">
-                <CardHeader className="bg-muted/10 border-b border-dashed p-10"><CardTitle className="text-xl font-black uppercase font-headline flex items-center gap-4"><Phone className="h-6 w-6" /> Contato & Redes Sociais</CardTitle></CardHeader>
+                <CardHeader className="bg-muted/10 border-b border-dashed p-10"><CardTitle className="text-xl font-black uppercase font-headline flex items-center gap-4"><MessageCircle className="h-6 w-6" /> Contato & Redes Sociais</CardTitle></CardHeader>
                 <CardContent className="p-10 space-y-6">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div className="space-y-2">
-                      <Label className="text-[10px] font-black uppercase text-muted-foreground flex items-center gap-2">
-                        <Phone className="h-3 w-3" /> Telefone Comercial
-                      </Label>
-                      <Input 
-                        placeholder="(00) 0000-0000" 
-                        value={profileData.phone} 
-                        onChange={e => setProfileData({...profileData, phone: e.target.value})} 
-                        className="h-14 rounded-2xl bg-background border-none shadow-inner" 
-                      />
-                    </div>
                     <div className="space-y-2">
                       <Label className="text-[10px] font-black uppercase text-muted-foreground flex items-center gap-2">
                         <MessageCircle className="h-3 w-3" /> WhatsApp
