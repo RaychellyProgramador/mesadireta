@@ -12,7 +12,7 @@ import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase } from '@
 import { doc, updateDoc, collection, query, where, writeBatch, deleteDoc, orderBy } from 'firebase/firestore';
 import { Company, User, Table } from '@/lib/types';
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Save, LayoutGrid, Trash2, Percent, Eraser, Sparkles, Building2, MapPin, ImageIcon, DatabaseZap } from "lucide-react";
+import { Loader2, Save, LayoutGrid, Trash2, Percent, Eraser, Sparkles, Building2, MapPin, ImageIcon, DatabaseZap, Phone, Instagram, MessageCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export default function CompanySettingsPage() {
@@ -182,6 +182,47 @@ export default function CompanySettingsPage() {
                     <div className="md:col-span-12 space-y-2"><Label className="text-[10px] font-black uppercase text-muted-foreground">Nome Comercial</Label><Input value={profileData.name} onChange={e => setProfileData({...profileData, name: e.target.value})} className="h-14 rounded-2xl bg-background border-none shadow-inner" /></div>
                     <div className="md:col-span-9 space-y-2"><Label className="text-[10px] font-black uppercase text-muted-foreground">Rua</Label><Input value={profileData.street} onChange={e => setProfileData({...profileData, street: e.target.value})} className="h-14 rounded-2xl bg-background border-none shadow-inner" /></div>
                     <div className="md:col-span-3 space-y-2"><Label className="text-[10px] font-black uppercase text-muted-foreground">Nº</Label><Input value={profileData.number} onChange={e => setProfileData({...profileData, number: e.target.value})} className="h-14 rounded-2xl bg-background border-none shadow-inner" /></div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="rounded-[3rem] border-none shadow-2xl bg-card/60 backdrop-blur-sm overflow-hidden">
+                <CardHeader className="bg-muted/10 border-b border-dashed p-10"><CardTitle className="text-xl font-black uppercase font-headline flex items-center gap-4"><Phone className="h-6 w-6" /> Contato & Redes Sociais</CardTitle></CardHeader>
+                <CardContent className="p-10 space-y-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="space-y-2">
+                      <Label className="text-[10px] font-black uppercase text-muted-foreground flex items-center gap-2">
+                        <Phone className="h-3 w-3" /> Telefone Comercial
+                      </Label>
+                      <Input 
+                        placeholder="(00) 0000-0000" 
+                        value={profileData.phone} 
+                        onChange={e => setProfileData({...profileData, phone: e.target.value})} 
+                        className="h-14 rounded-2xl bg-background border-none shadow-inner" 
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-[10px] font-black uppercase text-muted-foreground flex items-center gap-2">
+                        <MessageCircle className="h-3 w-3" /> WhatsApp
+                      </Label>
+                      <Input 
+                        placeholder="(00) 90000-0000" 
+                        value={profileData.whatsapp} 
+                        onChange={e => setProfileData({...profileData, whatsapp: e.target.value})} 
+                        className="h-14 rounded-2xl bg-background border-none shadow-inner" 
+                      />
+                    </div>
+                    <div className="md:col-span-2 space-y-2">
+                      <Label className="text-[10px] font-black uppercase text-muted-foreground flex items-center gap-2">
+                        <Instagram className="h-3 w-3" /> Instagram (@seu.perfil)
+                      </Label>
+                      <Input 
+                        placeholder="https://instagram.com/seu.perfil" 
+                        value={profileData.instagram} 
+                        onChange={e => setProfileData({...profileData, instagram: e.target.value})} 
+                        className="h-14 rounded-2xl bg-background border-none shadow-inner" 
+                      />
+                    </div>
                   </div>
                 </CardContent>
               </Card>
