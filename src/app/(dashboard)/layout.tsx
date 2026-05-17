@@ -1,6 +1,7 @@
+
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { AppSidebar } from '@/components/layout/AppSidebar';
 import Navbar from '@/components/layout/Navbar';
@@ -15,6 +16,11 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const { user } = useUser();
   const db = useFirestore();
   const pathname = usePathname();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const userDocRef = useMemo(() =>
     db && user ? doc(db, 'users', user.uid) : null
@@ -28,7 +34,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     pathname.startsWith('/cashier');
 
   const isStaffUser = profile && (profile.role === 'kitchen' || profile.role === 'waiter');
-  const showSidebar = !isOperationalRoute && !isStaffUser && (profile?.role === 'admin' || profile?.role === 'master');
+  const showSidebar = mounted && !isOperationalRoute && !isStaffUser && (profile?.role === 'admin' || profile?.role === 'master');
 
   return (
     <SidebarProvider>

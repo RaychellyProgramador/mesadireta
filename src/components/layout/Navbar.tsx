@@ -11,6 +11,7 @@ import { ModeToggle } from '@/components/ModeToggle';
 import { Button } from "@/components/ui/button";
 import { signOut } from "firebase/auth";
 import { useRouter, usePathname } from "next/navigation";
+import { useState, useEffect } from 'react';
 
 const roleLabels: Record<string, string> = {
   admin: 'Administrador',
@@ -26,6 +27,11 @@ export default function Navbar() {
   const auth = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const userDocRef = db && user ? doc(db, 'users', user.uid) : null;
   const { data: profile } = useDoc<User>(userDocRef);
@@ -50,7 +56,7 @@ export default function Navbar() {
     <header className="sticky top-0 z-40 w-full border-b border-border/50 bg-background/80 backdrop-blur-lg">
       <div className="flex h-14 md:h-16 items-center justify-between px-3 md:px-6">
         <div className="flex items-center gap-2 md:gap-4">
-          {!isRootDashboardPage && (
+          {mounted && !isRootDashboardPage && (
             <Button 
               variant="ghost" 
               size="icon" 
@@ -62,7 +68,7 @@ export default function Navbar() {
             </Button>
           )}
 
-          {!isStaffMode && <SidebarTrigger className="h-9 w-9" />}
+          {mounted && !isStaffMode && <SidebarTrigger className="h-9 w-9" />}
           
           <div className={isStaffMode ? "flex items-center gap-2" : "flex items-center gap-2 md:hidden"}>
             <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary">
@@ -73,7 +79,7 @@ export default function Navbar() {
 
           <nav className="hidden md:block">
             <h2 className="text-sm font-semibold text-muted-foreground">
-              {profile?.role ? `Painel ${roleLabels[profile.role] || profile.role}` : isOperationalRoute ? 'Acesso Restrito' : 'Carregando...'}
+              {mounted && profile?.role ? `Painel ${roleLabels[profile.role] || profile.role}` : isOperationalRoute ? 'Acesso Restrito' : 'Carregando...'}
             </h2>
           </nav>
         </div>
@@ -81,10 +87,10 @@ export default function Navbar() {
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
             <ModeToggle />
-            {user && <NotificationBell />}
+            {mounted && user && <NotificationBell />}
           </div>
           
-          {user && (
+          {mounted && user && (
             <div className="hidden flex-col items-end text-right md:flex">
               <span className="text-xs font-semibold leading-none">{profile?.name || 'Usuário'}</span>
               <span className="text-[10px] text-muted-foreground uppercase tracking-wider mt-1">
@@ -93,7 +99,7 @@ export default function Navbar() {
             </div>
           )}
 
-          {isStaffMode ? (
+          {mounted && (isStaffMode ? (
             <Button 
               variant="ghost" 
               size="icon" 
@@ -105,7 +111,7 @@ export default function Navbar() {
             </Button>
           ) : !user && (
              <Button variant="ghost" className="text-xs font-bold uppercase" onClick={() => router.push('/login')}>Login</Button>
-          )}
+          ))}
         </div>
       </div>
     </header>
