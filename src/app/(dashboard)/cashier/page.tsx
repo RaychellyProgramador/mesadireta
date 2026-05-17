@@ -43,7 +43,8 @@ import {
   Eraser,
   MapPin,
   Phone,
-  Download
+  Download,
+  Instagram
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Order, User, Company, Notification, Product, Category, OrderItem, Table } from '@/lib/types';
@@ -199,7 +200,7 @@ export default function CashierPage() {
     const html2canvas = (await import('html2canvas')).default;
     const { jsPDF } = await import('jspdf');
 
-    toast({ title: "Processando PDF", description: "Gerando comprovante de venda..." });
+    toast({ title: "Processando PDF", description: "Gerando comprovante detalhado..." });
 
     // Create a hidden container for the receipt
     const container = document.createElement('div');
@@ -213,43 +214,85 @@ export default function CashierPage() {
     container.style.fontFamily = 'monospace';
     
     const itemsHtml = order.items.map(i => `
-      <div style="display:flex; justify-content:space-between; margin-bottom:1mm; font-size:10px;">
-        <span>${i.quantity}x ${i.productName.toUpperCase()}</span>
-        <span>${fmt(i.price * i.quantity)}</span>
+      <div style="display:flex; flex-direction:column; margin-bottom:2mm; font-size:10px;">
+        <span style="font-weight:bold;">${i.quantity}x ${i.productName.toUpperCase()}</span>
+        <div style="display:flex; justify-content:space-between; opacity:0.8;">
+          <span>V. UNIT: ${fmt(i.price)}</span>
+          <span>${fmt(i.price * i.quantity)}</span>
+        </div>
       </div>
     `).join('');
 
+    const addr = company?.settings?.address;
+    const addrHtml = addr?.street ? `
+      <div style="font-size:8px; line-height:1.2; margin-bottom:2mm; opacity:0.8;">
+        ${addr.street}, ${addr.number || ''} - ${addr.neighborhood || ''}<br/>
+        ${addr.city || ''} ${addr.zip ? `- CEP: ${addr.zip}` : ''}
+      </div>
+    ` : '';
+
+    const contact = company?.settings?.contact;
+    const social = company?.settings?.social;
+    const contactHtml = (contact?.whatsapp || social?.instagram) ? `
+      <div style="font-size:8px; margin-bottom:2mm; opacity:0.8;">
+        ${contact?.whatsapp ? `WHATSAPP: ${contact.whatsapp}<br/>` : ''}
+        ${social?.instagram ? `INSTAGRAM: ${social.instagram}` : ''}
+      </div>
+    ` : '';
+
+    const logoHtml = company?.settings?.logo ? `
+      <img src="${company.settings.logo}" style="width:30mm; height:auto; display:block; margin:0 auto 3mm auto;"/>
+    ` : '';
+
     container.innerHTML = `
       <div style="text-align:center; margin-bottom:4mm;">
-        <h2 style="margin:0; font-size:14px;">${company?.name?.toUpperCase() || 'MESA DIRETA'}</h2>
-        <p style="margin:2mm 0; font-size:10px; border:1px solid black; display:inline-block; padding:1px 4px;">COMPROVANTE</p>
-        <p style="margin:0; font-size:8px;">${new Date(order.closedAt || Date.now()).toLocaleString('pt-BR')}</p>
+        ${logoHtml}
+        <h2 style="margin:0; font-size:16px; font-weight:900;">${company?.name?.toUpperCase() || 'MESA DIRETA'}</h2>
+        ${addrHtml}
+        ${contactHtml}
+        <div style="margin:2mm 0; border:0.5mm solid black; display:inline-block; padding:1mm 3mm; font-weight:900; font-size:10px;">COMPROVANTE DE PAGAMENTO</div>
+        <p style="margin:1mm 0 0 0; font-size:9px;">${new Date(order.closedAt || Date.now()).toLocaleString('pt-BR')}</p>
       </div>
-      <div style="border-top:1px dotted black; margin:2mm 0;"></div>
-      <div style="font-size:10px; margin-bottom:2mm;">
-        <div>MESA: #${order.tableNumber}</div>
-        <div>CLIENTE: ${order.clientName?.toUpperCase() || 'CONSUMIDOR'}</div>
-        <div>PAGAMENTO: ${order.paymentMethod?.toUpperCase()}</div>
+      
+      <div style="border-top:1px dashed black; margin:3mm 0;"></div>
+      
+      <div style="font-size:10px; line-height:1.4;">
+        <div style="display:flex; justify-content:space-between;"><span>MESA:</span> <strong>#${order.tableNumber}</strong></div>
+        <div style="display:flex; justify-content:space-between;"><span>CLIENTE:</span> <strong>${order.clientName?.toUpperCase() || 'CONSUMIDOR'}</strong></div>
+        <div style="display:flex; justify-content:space-between;"><span>ATENDENTE:</span> <strong>${order.waiterName?.toUpperCase() || '-'}</strong></div>
+        <div style="display:flex; justify-content:space-between;"><span>FORMA PGTO:</span> <strong>${order.paymentMethod?.toUpperCase()}</strong></div>
       </div>
-      <div style="border-top:1px dotted black; margin:2mm 0;"></div>
+      
+      <div style="border-top:1px dashed black; margin:3mm 0;"></div>
+      
+      <div style="margin-bottom:2mm; font-weight:900; font-size:10px;">ITENS DO PEDIDO</div>
       ${itemsHtml}
-      <div style="border-top:1px solid black; margin:2mm 0;"></div>
-      <div style="display:flex; justify-content:space-between; font-weight:bold; font-size:12px;">
-        <span>TOTAL PAGO:</span>
-        <span>${fmt(order.total)}</span>
+      
+      <div style="border-top:1.5mm solid black; margin:3mm 0;"></div>
+      
+      <div style="font-size:11px;">
+        <div style="display:flex; justify-content:space-between;"><span>SUBTOTAL ITENS:</span> <span>${fmt(order.totalItems || (order.total - (order.serviceChargePaid || 0)))}</span></div>
+        <div style="display:flex; justify-content:space-between;"><span>TAXA SERVICO:</span> <span>${fmt(order.serviceChargePaid || 0)}</span></div>
+        <div style="display:flex; justify-content:space-between; margin-top:3mm; font-weight:900; font-size:14px; border:0.8mm solid black; padding:2mm;">
+          <span>TOTAL PAGO:</span>
+          <span>${fmt(order.total)}</span>
+        </div>
       </div>
-      <div style="text-align:center; margin-top:6mm; font-size:8px;">
-        OBRIGADO PELA PREFERENCIA!<br>MESA DIRETA v2.5
+
+      <div style="text-align:center; margin-top:8mm; font-size:9px; font-weight:900;">
+        OBRIGADO PELA PREFERENCIA!<br/>
+        <span style="font-size:7px; opacity:0.5;">SISTEMA MESA DIRETA SMART intelligence v2.5</span>
       </div>
     `;
 
     document.body.appendChild(container);
     try {
-      const canvas = await html2canvas(container, { scale: 2 });
+      const canvas = await html2canvas(container, { scale: 2, useCORS: true });
       const imgData = canvas.toDataURL('image/png');
-      const pdf = new jsPDF('p', 'mm', [72, (canvas.height * 72) / canvas.width]);
-      pdf.addImage(imgData, 'PNG', 0, 0, 72, (canvas.height * 72) / canvas.width);
-      pdf.save(`Recibo_Mesa_${order.tableNumber}_${order.id.slice(0, 6)}.pdf`);
+      const pdfHeight = (canvas.height * 72) / canvas.width;
+      const pdf = new jsPDF('p', 'mm', [72, pdfHeight]);
+      pdf.addImage(imgData, 'PNG', 0, 0, 72, pdfHeight);
+      pdf.save(`Comprovante_Mesa_${order.tableNumber}_${order.id.slice(0, 6)}.pdf`);
       toast({ title: "Download Concluído!" });
     } catch (e) {
       toast({ variant: "destructive", title: "Erro na geração", description: "Não foi possível criar o arquivo PDF." });
@@ -970,6 +1013,10 @@ export default function CashierPage() {
                               <br />{company.settings.address.city} - CEP: {company.settings.address.zip}
                            </p>
                         )}
+                        <div style={{ fontSize: '8px', marginTop: '1mm', opacity: 0.8 }}>
+                          {company?.settings?.contact?.whatsapp && <span>WHATSAPP: {company.settings.contact.whatsapp}<br/></span>}
+                          {company?.settings?.social?.instagram && <span>INSTAGRAM: {company.settings.social.instagram}</span>}
+                        </div>
                         <p className="thermal-sub">COMPROVANTE DE PAGAMENTO</p>
                         <p className="thermal-date">{formatDateTime(receiptData.paidAt)}</p>
                       </div>
