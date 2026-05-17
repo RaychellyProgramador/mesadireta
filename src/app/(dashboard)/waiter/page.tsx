@@ -1,4 +1,3 @@
-
 "use client"
 
 import { useState, useEffect, Suspense, useMemo, use } from 'react';
@@ -117,7 +116,6 @@ function WaiterContent() {
 
   const tablesQuery = useMemoFirebase(() => {
     if (!db) return null;
-    // Se for Master, vê as primeiras 100 mesas de qualquer empresa
     if (profile?.role === 'master') {
       return query(collection(db, 'tables'), limit(100));
     }
@@ -161,14 +159,17 @@ function WaiterContent() {
 
   const filteredTables = useMemo(() => {
     if (!allTables) return [];
+    const max = company?.settings?.maxTables || 1000;
     return allTables
       .filter(t => {
         const matchesSearch = searchTerm === '' || t.number.toString().includes(searchTerm);
         const matchesStatus = statusFilter === 'all' || t.status === statusFilter;
-        return matchesSearch && matchesStatus;
+        // Filtra para exibir apenas até a quantidade configurada no Admin
+        const withinLimit = t.number <= max;
+        return matchesSearch && matchesStatus && withinLimit;
       })
       .sort((a, b) => a.number - b.number);
-  }, [allTables, searchTerm, statusFilter]);
+  }, [allTables, searchTerm, statusFilter, company?.settings?.maxTables]);
 
   const waiterNotifsQuery = useMemoFirebase(() => {
     if (!db || !profile?.role) return null;
