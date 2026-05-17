@@ -1,3 +1,4 @@
+
 "use client"
 
 import { useState, useEffect, use, useMemo } from 'react';
@@ -161,7 +162,7 @@ export default function AnalyticsPage(props: { params: Promise<any>, searchParam
         
         <Card className="rounded-[2.5rem] border-none shadow-xl bg-card/60 backdrop-blur-sm border-l-4 border-l-accent">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Ticket Médio (Licença)</CardTitle>
+            <CardTitle className="text-[10px) font-black uppercase tracking-widest text-muted-foreground">Ticket Médio (Licença)</CardTitle>
             <DollarSign className="h-4 w-4 text-accent opacity-50" />
           </CardHeader>
           <CardContent>
@@ -172,7 +173,7 @@ export default function AnalyticsPage(props: { params: Promise<any>, searchParam
 
         <Card className="rounded-[2.5rem] border-none shadow-xl bg-card/60 backdrop-blur-sm">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Usuários Ativos</CardTitle>
+            <CardTitle className="text-[10px) font-black uppercase tracking-widest text-muted-foreground">Usuários Ativos</CardTitle>
             <Users className="h-4 w-4 text-primary opacity-50" />
           </CardHeader>
           <CardContent>
@@ -183,7 +184,7 @@ export default function AnalyticsPage(props: { params: Promise<any>, searchParam
 
         <Card className="rounded-[2.5rem] border-none shadow-xl bg-card/60 backdrop-blur-sm">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Novos Parceiros</CardTitle>
+            <CardTitle className="text-[10px) font-black uppercase tracking-widest text-muted-foreground">Novos Parceiros</CardTitle>
             <Building2 className="h-4 w-4 text-destructive opacity-50" />
           </CardHeader>
           <CardContent>
@@ -227,7 +228,7 @@ export default function AnalyticsPage(props: { params: Promise<any>, searchParam
         <Card className="lg:col-span-4 rounded-[3rem] border-none shadow-xl bg-card/40 backdrop-blur-md">
           <CardHeader className="p-8">
             <CardTitle className="text-xl font-black uppercase font-headline">Mix de Planos</CardTitle>
-            <CardDescription className="text-[10px] font-bold uppercase tracking-widest">Distribuição percentual da base ativa.</CardDescription>
+            <CardDescription className="text-[10px) font-bold uppercase tracking-widest">Distribuição percentual da base ativa.</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col h-[350px] items-center justify-between pb-10">
             <div className="flex-1 w-full">
@@ -254,7 +255,7 @@ export default function AnalyticsPage(props: { params: Promise<any>, searchParam
                  <div key={p.name} className="flex items-center justify-between p-3 rounded-2xl bg-muted/30 border border-dashed">
                     <div className="flex items-center gap-2">
                        <div className="h-3 w-3 rounded-full" style={{ backgroundColor: p.color }} />
-                       <span className="text-[10px] font-black uppercase tracking-tighter">{p.name}</span>
+                       <span className="text-[10px) font-black uppercase tracking-tighter">{p.name}</span>
                     </div>
                     <span className="text-xs font-black">{p.value}%</span>
                  </div>
@@ -311,16 +312,16 @@ export default function AnalyticsPage(props: { params: Promise<any>, searchParam
            <div className="space-y-6">
               <div className="flex items-center justify-between">
                  <Target className="h-10 w-10 text-white/40" />
-                 <span className="text-[10px] font-black uppercase tracking-[0.3em] bg-white/20 px-3 py-1 rounded-full">Meta Mensal</span>
+                 <span className="text-[10px) font-black uppercase tracking-[0.3em] bg-white/20 px-3 py-1 rounded-full">Meta Mensal</span>
               </div>
               <div className="space-y-2">
                  <div className="flex justify-between items-baseline">
                     <p className="text-5xl font-black font-headline tracking-tighter">72%</p>
-                    <p className="text-[10px] font-bold uppercase opacity-60 text-right">R$ 18.000 / R$ 25.000</p>
+                    <p className="text-[10px) font-bold uppercase opacity-60 text-right">R$ 18.000 / R$ 25.000</p>
                  </div>
                  <Progress value={72} className="h-4 bg-white/20 rounded-full" />
               </div>
-              <p className="text-[11px] font-bold leading-relaxed uppercase tracking-tight opacity-80">
+              <p className="text-[11px) font-bold leading-relaxed uppercase tracking-tight opacity-80">
                 O ecossistema MesaDireta está com performance 12% superior ao mesmo período de 2023. A retenção de parceiros (Churn) permanece em níveis saudáveis abaixo de 2%.
               </p>
            </div>
@@ -338,7 +339,7 @@ export default function AnalyticsPage(props: { params: Promise<any>, searchParam
       </div>
 
       <div className="text-center mt-12 pt-8 border-t border-dashed border-black/10 opacity-30">
-        <p className="text-[10px] font-black uppercase tracking-[0.5em]">MesaDireta Smart Intelligence — Relatório Gerencial v2.5</p>
+        <p className="text-[10px) font-black uppercase tracking-[0.5em]">MesaDireta Smart Intelligence — Relatório Gerencial v2.5</p>
         {currentDate && <p className="text-[9px] font-bold uppercase mt-2">Documento gerado em: {currentDate}</p>}
       </div>
 

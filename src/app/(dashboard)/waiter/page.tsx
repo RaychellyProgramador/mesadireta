@@ -61,7 +61,7 @@ function ExpiredLicenseView({ companyName }: { companyName: string }) {
       <div className="max-w-md space-y-4">
         <h1 className="text-4xl font-black uppercase font-headline tracking-tighter">Acesso Suspenso</h1>
         <p className="text-lg font-bold text-muted-foreground uppercase tracking-tight">
-          A licença da empresa <span className="text-foreground">{companyName}</span> expirou or atingiu o limite de dias contratados.
+          A licença da empresa <span className="text-foreground">{companyName}</span> expirou ou atingiu o limite de dias contratados.
         </p>
         <div className="p-6 bg-destructive/5 rounded-3xl border-2 border-dashed border-destructive/20">
           <p className="text-xs font-black uppercase text-destructive tracking-widest leading-relaxed">
@@ -154,27 +154,14 @@ function WaiterContent() {
 
   const filteredTables = useMemo(() => {
     if (!allTables) return [];
-    const maxTables = company?.settings?.maxTables || 999;
-    
-    const tablesMap = new Map<number, Table>();
-    allTables.forEach(t => {
-      if (t.number <= maxTables) {
-        const current = tablesMap.get(t.number);
-        const expectedId = `${profile?.companyId}_table_${t.number}`;
-        if (!current || t.id === expectedId) {
-          tablesMap.set(t.number, t);
-        }
-      }
-    });
-
-    return Array.from(tablesMap.values())
+    return allTables
       .filter(t => {
         const matchesSearch = searchTerm === '' || t.number.toString().includes(searchTerm);
         const matchesStatus = statusFilter === 'all' || t.status === statusFilter;
         return matchesSearch && matchesStatus;
       })
       .sort((a, b) => a.number - b.number);
-  }, [allTables, company?.settings?.maxTables, searchTerm, statusFilter, profile?.companyId]);
+  }, [allTables, searchTerm, statusFilter]);
 
   const waiterNotifsQuery = useMemoFirebase(() => {
     if (!db || !profile?.companyId || !user?.uid) return null;
@@ -294,7 +281,7 @@ function WaiterContent() {
              <Coins className="h-8 w-8" />
            </div>
            <div className="space-y-1">
-             <p className="text-[10px] font-black uppercase text-emerald-600 tracking-[0.2em] leading-none mb-1">Ganhos do Turno</p>
+             <p className="text-[10px] font-black uppercase text-emerald-600 tracking-[0.2em] mb-1">Ganhos do Turno</p>
              <div className="flex items-baseline gap-1">
                 <span className="text-4xl font-black text-emerald-700 tracking-tighter leading-none">{fmt(todayTipsData.total)}</span>
                 <ChevronRight className="h-5 w-5 text-emerald-400 group-hover:translate-x-1 transition-transform" />

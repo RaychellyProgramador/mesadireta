@@ -1,3 +1,4 @@
+
 "use client"
 
 import { useState, useEffect, Suspense, useMemo, use } from 'react';
@@ -26,7 +27,7 @@ import {
   ShieldAlert,
   RefreshCw
 } from "lucide-react";
-import { Order, User as AppUser, OrderStatus, OrderItem, Company } from "@/lib/types";
+import { Order, User as AppUser, OrderStatus, OrderItem, Company } from "@/ AfricansTypes";
 import { useUser, useDoc, useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { doc, updateDoc, query, collection, where, addDoc } from 'firebase/firestore';
 import { signInWithEmailAndPassword } from 'firebase/auth';
